@@ -5,7 +5,7 @@
   const STORAGE_KEY = "protocolo-monjaro-video-progress-v2";
   const video = document.getElementById("video");
   const offer = document.getElementById("offer");
-  const hint = document.getElementById("videoHint");
+  const soundPrompt = document.getElementById("soundPrompt");
   const resumePanel = document.getElementById("resumePanel");
   const progressFill = document.getElementById("progressFill");
   const progressTrack = document.getElementById("progressTrack");
@@ -64,8 +64,7 @@
     } else {
       // Autoplay is attempted muted to comply with browser autoplay policies.
       video.play().catch(() => {
-        hint.textContent = "Toque no vídeo para começar. Depois pode ativar o som.";
-        hint.style.opacity = "1";
+        soundPrompt.classList.remove("hidden");
       });
     }
     updateProgress();
@@ -104,15 +103,20 @@
     saveProgress();
   }, 1000);
 
+  async function activateSound() {
+    video.muted = false;
+    try { await video.play(); } catch (_) {}
+    updateSoundButton();
+    soundPrompt.classList.add("hidden");
+  }
+
+  soundPrompt.addEventListener("click", activateSound);
   soundToggle.addEventListener("click", async () => {
     video.muted = !video.muted;
-    if (!video.paused) {
-      try { await video.play(); } catch (_) {}
-    } else {
-      try { await video.play(); } catch (_) {}
-    }
+    try { await video.play(); } catch (_) {}
     updateSoundButton();
-    hint.style.opacity = "0";
+    if (video.muted) soundPrompt.classList.remove("hidden");
+    else soundPrompt.classList.add("hidden");
   });
   playToggle.addEventListener("click", async () => {
     if (video.paused) {
@@ -124,7 +128,7 @@
       video.muted = false;
       try { await video.play(); } catch (_) {}
       updateSoundButton();
-      hint.style.opacity = "0";
+      soundPrompt.classList.add("hidden");
     } else if (video.paused) {
       try { await video.play(); } catch (_) {}
     }
@@ -152,12 +156,11 @@
     hlsInstance.attachMedia(video);
     hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
       if (data && data.fatal) {
-        hint.textContent = "Não foi possível carregar o vídeo. Atualize a página ou tente novamente.";
-        hint.style.opacity = "1";
+        soundPrompt.classList.remove("hidden");
       }
     });
   } else {
-    hint.textContent = "Este navegador não suporta a reprodução deste vídeo.";
+    soundPrompt.classList.remove("hidden");
   }
 
   document.getElementById("checkout").addEventListener("click", () => {
@@ -167,5 +170,6 @@
   });
 
   updateSoundButton();
+  if (video.muted) soundPrompt.classList.remove("hidden");
   updateProgress();
 })();
