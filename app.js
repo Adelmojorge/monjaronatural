@@ -106,19 +106,7 @@
   async function activateSound() {
     video.muted = false;
     try { await video.play(); } catch (_) {}
-  
-  // Contador demonstrativo, identificado na interface como simulado.
-  const viewerCount = document.getElementById("viewerCount");
-  if (viewerCount) {
-    let simulatedViews = 656;
-    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    setInterval(() => {
-      simulatedViews = Math.ceil(simulatedViews * 1.01);
-      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    }, 20000);
-  }
-
-  updateSoundButton();
+    updateSoundButton();
     soundPrompt.classList.add("hidden");
   }
 
@@ -126,19 +114,7 @@
   soundToggle.addEventListener("click", async () => {
     video.muted = !video.muted;
     try { await video.play(); } catch (_) {}
-  
-  // Contador demonstrativo, identificado na interface como simulado.
-  const viewerCount = document.getElementById("viewerCount");
-  if (viewerCount) {
-    let simulatedViews = 656;
-    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    setInterval(() => {
-      simulatedViews = Math.ceil(simulatedViews * 1.01);
-      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    }, 20000);
-  }
-
-  updateSoundButton();
+    updateSoundButton();
     if (video.muted) soundPrompt.classList.remove("hidden");
     else soundPrompt.classList.add("hidden");
   });
@@ -151,19 +127,7 @@
     if (video.muted) {
       video.muted = false;
       try { await video.play(); } catch (_) {}
-    
-  // Contador demonstrativo, identificado na interface como simulado.
-  const viewerCount = document.getElementById("viewerCount");
-  if (viewerCount) {
-    let simulatedViews = 656;
-    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    setInterval(() => {
-      simulatedViews = Math.ceil(simulatedViews * 1.01);
-      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    }, 20000);
-  }
-
-  updateSoundButton();
+      updateSoundButton();
       soundPrompt.classList.add("hidden");
     } else if (video.paused) {
       try { await video.play(); } catch (_) {}
@@ -199,24 +163,11 @@
     soundPrompt.classList.remove("hidden");
   }
 
-  ["checkout", "videoCheckout"].forEach((id) => {
-    const button = document.getElementById(id);
-    if (button) button.addEventListener("click", () => {
-      try { if (typeof window.fbq === "function") window.fbq("track", "Lead"); } catch (_) {}
-    });
+  document.getElementById("checkout").addEventListener("click", () => {
+    try {
+      if (typeof window.fbq === "function") window.fbq("track", "Lead");
+    } catch (_) {}
   });
-
-
-  // Contador demonstrativo, identificado na interface como simulado.
-  const viewerCount = document.getElementById("viewerCount");
-  if (viewerCount) {
-    let simulatedViews = 656;
-    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    setInterval(() => {
-      simulatedViews = Math.ceil(simulatedViews * 1.01);
-      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
-    }, 20000);
-  }
 
   updateSoundButton();
   if (video.muted) soundPrompt.classList.remove("hidden");
