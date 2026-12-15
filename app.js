@@ -163,11 +163,10 @@
     soundPrompt.classList.remove("hidden");
   }
 
-  ["checkout", "videoCheckout"].forEach((id) => {
-    const button = document.getElementById(id);
-    if (button) button.addEventListener("click", () => {
-      try { if (typeof window.fbq === "function") window.fbq("track", "Lead"); } catch (_) {}
-    });
+  document.getElementById("checkout").addEventListener("click", () => {
+    try {
+      if (typeof window.fbq === "function") window.fbq("track", "Lead");
+    } catch (_) {}
   });
 
   updateSoundButton();

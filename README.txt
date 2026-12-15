@@ -1,22 +1,39 @@
-SITE ATUALIZADO — PRONTO PARA PUBLICAÇÃO
+PROTOCOLO MONJARO NATURAL — VERSÃO ESTÁTICA INDEPENDENTE
 
-Este pacote contém a versão estática do site com as alterações solicitadas.
+Esta versão não utiliza Lovable, React, TanStack Router ou um processo de build.
+É servida diretamente como HTML/CSS/JavaScript estático pela Vercel.
 
-PUBLICAÇÃO
-1. Extraia todos os ficheiros deste ZIP.
-2. Envie o conteúdo da pasta site-atualizado para a raiz do repositório GitHub (incluindo index.html, assets/ e os dois ficheiros de pixel).
-3. Faça commit e push.
-4. Se usar GitHub Pages, configure a publicação a partir da branch/pasta onde colocou o index.html. Se usar Vercel, importe o repositório sem comando de build (Output Directory: .).
+PUBLICAÇÃO NO GITHUB
+1. Descompacte este ZIP.
+2. Abra a pasta e selecione TODO o conteúdo interno (index.html, app.js, styles.css, vercel.json, ficheiros de pixel, favicon e assets/).
+3. No repositório GitHub, escolha Add file > Upload files.
+4. Arraste o conteúdo para a raiz do repositório.
+5. Faça Commit changes.
 
-ALTERAÇÕES
-- Headline atualizada para a versão fornecida.
-- Metadados SEO/Open Graph atualizados.
-- Rodapé atualizado com “Matéria publicada em:” e os logótipos locais ZAP, TPA e TV Zimbo.
+VERCEL
+- Framework Preset: Other
+- Build Command: deixar vazio
+- Output Directory: . (ponto)
+- Install Command: deixar vazio
 
-NOTAS
-- O vídeo, temporizador, comentários, CTA/checkout, Facebook Pixel e UTMify foram mantidos a partir dos ficheiros fornecidos.
-- O endereço do checkout e o conteúdo do vídeo permanecem os originais do projeto.
+FUNCIONALIDADES
+- Player Mux HLS (HLS nativo ou hls.js).
+- O CTA e a secção da oferta surgem após 17 minutos de reprodução efetiva.
+- Checkout original preservado.
+- Temporizador de 4 minutos, contador visual, imagens, selo, logótipos e favicon.
+- Scripts existentes de Facebook Pixel e UTMify preservados.
+
+NOTAS IMPORTANTES
+- O contador de espectadores é apenas um elemento visual dinâmico, não uma medição real.
+- A secção usa as imagens fornecidas; confirme autorização de utilização e a veracidade das condições de garantia antes de publicar.
+- Esta versão é uma reconstrução estática independente, não uma conversão automática do código-fonte original.
+- Teste a reprodução do stream e o evento de conversão após publicar.
 
 
-ATUALIZAÇÃO: aos 17 minutos de reprodução, é apresentada uma secção com as imagens fornecidas, selo de garantia e botão para a oferta. Confirme que as imagens têm autorização de utilização e que a política de reembolso descrita é efetivamente cumprida.
-\n- Removidas as referências ao ícone/favicon e metadados de marca Lovable.\n\n\nATUALIZAÇÃO DE VÍDEO E FAVICON\n- O player agora reproduz o stream HLS Mux fornecido pelo utilizador. Em navegadores sem suporte HLS nativo, carrega hls.js para reprodução.\n- O botão de compra continua a surgir após 17 minutos (1020 segundos) de reprodução efetiva.\n- O favicon foi substituído pela imagem Protocolo Monjaro Natural fornecida.\n
+ATUALIZAÇÕES DE EXPERIÊNCIA DO VÍDEO
+- Player vertical 9:16 com preenchimento do quadro (pode cortar partes laterais de um vídeo horizontal).
+- Autoplay tentado sem som, conforme as políticas dos navegadores; o utilizador pode ativar o som com um toque.
+- Barra de progresso real, sem mostrar os minutos/tempo numérico do vídeo.
+- Posição e tempo assistido guardados localmente no navegador; ao regressar, a pessoa pode continuar ou recomeçar.
+- O progresso visual corresponde ao tempo real do vídeo; não é acelerado artificialmente para induzir uma duração falsa.
+- A headline foi ajustada para não apresentar como garantido um resultado de perda de peso que não esteja comprovado.
