@@ -37,3 +37,13 @@ ATUALIZAÇÕES DE EXPERIÊNCIA DO VÍDEO
 - Posição e tempo assistido guardados localmente no navegador; ao regressar, a pessoa pode continuar ou recomeçar.
 - O progresso visual corresponde ao tempo real do vídeo; não é acelerado artificialmente para induzir uma duração falsa.
 - A headline foi ajustada para não apresentar como garantido um resultado de perda de peso que não esteja comprovado.
+
+
+ATUALIZAÇÕES DE COPY E CONVERSÃO
+- CTA principal colocado imediatamente abaixo do vídeo e CTA final mantido no fim da página.
+- A apresentação da Dra. Sara aparece antes da galeria de relatos.
+- O contador visual começa em 656 e aumenta 1% a cada 20 segundos durante a sessão; não representa medição real de audiência.
+- A barra de progresso visual foi ampliada, mantendo o progresso real do vídeo.
+- O chat informativo original foi preservado.
+
+- Vídeo de testemunho da Dra. Sara incorporado localmente antes dos relatos das pacientes.

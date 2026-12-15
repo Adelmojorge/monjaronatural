@@ -13,6 +13,7 @@
   const soundIcon = document.getElementById("soundIcon");
   const soundText = document.getElementById("soundText");
   const playToggle = document.getElementById("playToggle");
+  const viewerCount = document.getElementById("viewerCount");
   let watchedSeconds = 0;
   let lastTick = 0;
   let savedTime = 0;
@@ -23,6 +24,21 @@
   document.getElementById("deadline").textContent =
     tomorrow.toLocaleDateString("pt-PT", {day:"2-digit",month:"2-digit",year:"numeric"});
   document.getElementById("year").textContent = new Date().getFullYear();
+
+  // Contador visual da página: começa em 656 e cresce 1% a cada 20 segundos.
+  // Não representa uma medição real de audiência.
+  let viewers = 656;
+  const storedViewers = Number(sessionStorage.getItem("monjaro-viewer-count"));
+  if (Number.isFinite(storedViewers) && storedViewers >= 656) viewers = Math.round(storedViewers);
+  function renderViewerCount() {
+    viewerCount.textContent = viewers.toLocaleString("pt-PT");
+    sessionStorage.setItem("monjaro-viewer-count", String(viewers));
+  }
+  renderViewerCount();
+  setInterval(() => {
+    viewers = Math.max(viewers + 1, Math.round(viewers * 1.01));
+    renderViewerCount();
+  }, 20000);
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -163,10 +179,11 @@
     soundPrompt.classList.remove("hidden");
   }
 
-  document.getElementById("checkout").addEventListener("click", () => {
-    try {
-      if (typeof window.fbq === "function") window.fbq("track", "Lead");
-    } catch (_) {}
+  ["checkout", "videoCheckout"].forEach((id) => {
+    const button = document.getElementById(id);
+    if (button) button.addEventListener("click", () => {
+      try { if (typeof window.fbq === "function") window.fbq("track", "Lead"); } catch (_) {}
+    });
   });
 
   updateSoundButton();
