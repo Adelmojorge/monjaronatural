@@ -4,3 +4,16 @@
 /* Secção de apresentação revelada após 17 minutos de vídeo */
 #apresentacao-oferta img{height:auto;max-height:340px;object-fit:cover}
 #apresentacao-oferta a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+
+/* Ajustes pontuais do player solicitados */
+.expert-player-video{object-fit:cover}
+.expert-player-progress{height:9px;background:#ffffff55;z-index:8}
+.expert-player-progress-fill{height:100%;background:#e50914;transition:width .35s linear;box-shadow:0 0 8px #e50914}
+.expert-player-overlay{z-index:3;background:transparent;border:0;width:100%;height:100%}
+.expert-sound-prompt{z-index:6;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:min(78%,330px);padding:24px 18px;border:2px solid #fff;border-radius:18px;background:#000b;color:#fff;font-size:14px;font-weight:900;box-shadow:0 8px 35px #0009;cursor:pointer}
+.expert-sound-icon{display:flex;align-items:center;justify-content:center;width:88px;height:88px;border-radius:50%;background:#e50914;font-size:48px;box-shadow:0 0 0 12px #e5091444}
+.expert-resume-modal{z-index:9;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:22px;background:#000d;color:#fff;text-align:center}
+.expert-resume-modal p{font-size:17px;font-weight:800}
+.expert-resume-modal button{border:0;border-radius:9px;padding:13px 18px;background:#e50914;color:#fff;font-weight:900;cursor:pointer}
+.expert-resume-modal .expert-resume-secondary{background:#fff;color:#171717}
+.expert-player-controls{z-index:7}

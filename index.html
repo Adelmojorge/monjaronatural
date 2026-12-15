@@ -1,104 +1,23 @@
 <!doctype html>
 <html lang="pt">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nutricionista: Revela receita de chá caseiro para emagrecerem até 14kg em 21 dias sem exercícios e sem dieta.</title>
-  <meta name="description" content="Nutricionista: Revela receita de chá caseiro para emagrecerem até 14kg em 21 dias sem exercícios e sem dieta.">
-  <meta property="og:title" content="Nutricionista: Revela receita de chá caseiro para emagrecerem até 14kg em 21 dias sem exercícios e sem dieta.">
-  <meta property="og:description" content="Assista ao vídeo até ao final.">
-  <meta property="og:type" content="website">
-  <link rel="icon" type="image/png" href="/protocolo-monjaro-favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/fb-pixel.js"></script>
-  <script src="/utmify-pixel.js"></script>
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="topbar-title"><span>EMAGRECIMENTO</span><span class="menu-mark" aria-hidden="true">☰</span></div>
-      <p>Você e algumas pessoas próximo a <strong>Luanda</strong> foram selecionadas para ver este vídeo até ao dia <strong id="deadline"></strong></p>
-    </div>
-  </header>
-
-  <main class="container">
-    <h1><span>Nutricionista:</span> Revela receita de chá caseiro para emagrecerem até <em class="red-highlight">14KG em 21 dias</em> sem exercícios e sem dieta.</h1>
-    <p class="watch-note">ASSISTA O VÍDEO ATÉ AO FINAL</p>
-
-    <section class="video-wrap" aria-label="Vídeo">
-      <video id="video" playsinline webkit-playsinline muted autoplay preload="auto" poster="" crossorigin="anonymous"></video>
-      <button type="button" class="sound-prompt" id="soundPrompt" aria-label="Ativar som do vídeo"><span class="sound-prompt-icon" aria-hidden="true">🔊</span><span class="sound-prompt-label">TOQUE PARA ATIVAR O SOM</span></button>
-      <div class="video-controls" aria-label="Controlos do vídeo">
-        <button type="button" id="soundToggle" class="sound-toggle"> <span id="soundIcon">🔇</span> <span id="soundText">Ativar som</span></button>
-        <div class="progress-track" role="progressbar" aria-label="Progresso do vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
-        <button type="button" id="playToggle" class="play-toggle" aria-label="Reproduzir ou pausar">Ⅱ</button>
-      </div>
-      <div class="resume-panel hidden" id="resumePanel">
-        <p>Encontrámos o ponto onde paraste.</p>
-        <button type="button" id="resumeButton">Continuar</button>
-        <button type="button" id="restartButton">Recomeçar</button>
-      </div>
-    </section>
-
-    <div class="video-cta-wrap">
-      <a class="cta" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener noreferrer" id="videoCheckout">QUERO CONHECER O PROTOCOLO</a>
-      <p class="cta-caption">Veja os detalhes da oferta e confirme se é adequada para si.</p>
-    </div>
-    <section class="social-proof">
-      <div class="countdown-line"><span class="live-dot"></span> Continue a assistir para conhecer a apresentação completa.</div>
-      <div class="viewers" aria-live="polite">Contador demonstrativo: <strong id="viewerCount">656</strong> visualizações simuladas</div>
-    </section>
-
-    <section class="offer hidden" id="offer">
-      <section class="doctor-feature">
-        <p class="eyebrow">PRIMEIRO, CONHEÇA A APRESENTAÇÃO</p>
-        <h2>O que a Dra. Sara partilha sobre o Monjaro Natural</h2>
-        <p class="section-lead">Veja a apresentação atribuída à Dra. Sara e conheça as informações disponibilizadas sobre o protocolo antes de analisar os restantes materiais.</p>
-        <img class="doctor-reference" src="https://saranutricionista.lovable.app/__l5e/assets-v1/74a206ee-9dcd-4365-a09c-db122d0122a1/referencias.png" alt="Material de referência da apresentação da Dra. Sara" loading="lazy">
-        <p class="disclaimer">Material de apresentação. A imagem, por si só, não comprova resultados clínicos nem garante perda de peso.</p>
-      </section>
-      <section class="testimonials-intro">
-        <p class="eyebrow">EXPERIÊNCIAS PARTILHADAS</p>
-        <h2>Veja os relatos e materiais partilhados por outras pessoas</h2>
-        <p class="section-lead">Cada organismo responde de forma diferente. Analise os materiais com atenção e lembre-se de que fotografias não garantem que terá os mesmos resultados.</p>
-      </section>
-      <div class="gallery">
-        <img src="/assets/relato-visual-01.webp" alt="Material visual 1" loading="lazy">
-        <img src="/assets/relato-visual-02.webp" alt="Material visual 2" loading="lazy">
-        <img src="/assets/relato-visual-03.jpg" alt="Material visual 3" loading="lazy">
-        <img src="/assets/relato-visual-04.webp" alt="Material visual 4" loading="lazy">
-        <img src="/assets/relato-visual-05.webp" alt="Material visual 5" loading="lazy">
-        <img src="/assets/relato-visual-06.jpg" alt="Material visual 6" loading="lazy">
-      </div>
-      <img class="guarantee" src="/assets/garantia-21-dias.webp" alt="Selo de garantia apresentado na oferta" loading="lazy">
-      <p class="refund-copy">Leia as condições completas de garantia, utilização e reembolso antes de efetuar a compra.</p>
-      <a class="cta" id="checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener noreferrer">QUERO VER COMO FUNCIONA</a>
-      <p class="disclaimer">A perda de peso depende de vários fatores individuais. Não existe garantia de perder 14 kg em 21 dias. Procure aconselhamento de um profissional de saúde antes de iniciar qualquer plano de emagrecimento.</p>
-    </section>
-
-    <section class="chat-panel" aria-label="Exemplos ilustrativos de dúvidas">
-      <div class="chat-head"><strong>Dúvidas frequentes sobre o protocolo</strong><span class="chat-status">EXEMPLOS</span></div>
-      <p class="chat-disclaimer chat-notice">As mensagens abaixo são exemplos ilustrativos, não comentários reais de clientes.</p>
-      <div class="chat-bubble"><strong>“Como posso conhecer melhor o protocolo?”</strong><p>Consulte a apresentação completa e leia os detalhes antes de decidir.</p></div>
-      <div class="chat-bubble"><strong>“Todas as pessoas têm o mesmo resultado?”</strong><p>Não. A resposta varia de pessoa para pessoa e não há resultados garantidos.</p></div>
-      <div class="chat-bubble"><strong>“Onde encontro as condições?”</strong><p>Consulte as condições de compra, utilização e reembolso na página de checkout.</p></div>
-    </section>
-    <div class="final-cta"><h2>Quer conhecer todos os detalhes?</h2><p>Veja a apresentação completa e consulte a oferta antes de tomar a sua decisão.</p><a class="cta" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener noreferrer">CONSULTAR A OFERTA</a></div>
-
-    <section class="references">
-      <p>Material publicado em:</p>
-      <div class="logos">
-        <img src="/assets/zap.webp" alt="ZAP" loading="lazy">
-        <img src="/assets/tpa.png" alt="TPA" loading="lazy">
-        <img src="/assets/tv-zimbo.webp" alt="TV Zimbo" loading="lazy">
-      </div>
-    </section>
-  </main>
-  <footer>© <span id="year"></span> Protocolo Monjaro Natural</footer>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
-  <script src="/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nutricionista: Revela receita de chá natural caseiro para emagrecer até 14kg em 21 dias sem exercícios e sem dieta</title>
+    <meta name="description" content="Descubra a receita de chá natural caseiro para emagrecer até 14kg em 21 dias sem exercícios e sem dieta. Assista o vídeo até ao final." />
+    <meta property="og:title" content="Nutricionista: Revela receita de chá natural caseiro para emagrecer até 14kg em 21 dias sem exercícios e sem dieta" />
+    <meta property="og:description" content="Descubra a receita de chá natural caseiro para emagrecer até 14kg em 21 dias sem exercícios e sem dieta." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" sizes="256x256" href="/protocolo-monjaro-favicon.png" />\n    <link rel="stylesheet" href="/assets/styles-BB0E6AQQ.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
+    <script src="/fb-pixel.js"></script>
+    <script src="/utmify-pixel.js"></script>
+  </head>
+  <body>
+    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1066925756024597&ev=PageView&noscript=1" alt="" /></noscript>
+    <script type="module" src="/assets/index-CyxyTc_0.js"></script>
+  </body>
 </html>
