@@ -25,12 +25,22 @@
   </header>
 
   <main class="container">
-    <h1><span>Nutricionista:</span> Revela receita de um chá caseiro para mulheres angolanas emagrecerem <span>até 14kg em 21 dias</span> sem exercícios e sem dieta</h1>
+    <h1><span>Nutricionista:</span> Revela receita de chá caseiro e explica como incluí-lo numa rotina saudável</h1>
     <p class="watch-note">ASSISTA O VÍDEO ATÉ AO FINAL</p>
 
     <section class="video-wrap" aria-label="Vídeo">
-      <video id="video" controls playsinline preload="metadata" poster="" crossorigin="anonymous"></video>
-      <div class="video-hint" id="videoHint">Carregue no play para assistir ao vídeo</div>
+      <video id="video" playsinline webkit-playsinline muted autoplay preload="auto" poster="" crossorigin="anonymous"></video>
+      <div class="video-hint" id="videoHint">O vídeo começa automaticamente sem som. Toque para ativar o áudio.</div>
+      <div class="video-controls" aria-label="Controlos do vídeo">
+        <button type="button" id="soundToggle" class="sound-toggle"> <span id="soundIcon">🔇</span> <span id="soundText">Ativar som</span></button>
+        <div class="progress-track" role="progressbar" aria-label="Progresso real do vídeo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
+        <button type="button" id="playToggle" class="play-toggle" aria-label="Reproduzir ou pausar">Ⅱ</button>
+      </div>
+      <div class="resume-panel hidden" id="resumePanel">
+        <p>Encontrámos o ponto onde paraste.</p>
+        <button type="button" id="resumeButton">Continuar</button>
+        <button type="button" id="restartButton">Recomeçar</button>
+      </div>
     </section>
 
     <section class="social-proof">

@@ -2,12 +2,21 @@
   "use strict";
   const STREAM = "https://stream.mux.com/Ma02eTCrXfmBW02cKg1jPz5yI018aH901Dd6yKw6RC5oXL00.m3u8";
   const REVEAL_AFTER = 17 * 60;
+  const STORAGE_KEY = "protocolo-monjaro-video-progress-v2";
   const video = document.getElementById("video");
   const offer = document.getElementById("offer");
   const hint = document.getElementById("videoHint");
-  let playedSeconds = 0;
+  const resumePanel = document.getElementById("resumePanel");
+  const progressFill = document.getElementById("progressFill");
+  const progressTrack = document.getElementById("progressTrack");
+  const soundToggle = document.getElementById("soundToggle");
+  const soundIcon = document.getElementById("soundIcon");
+  const soundText = document.getElementById("soundText");
+  const playToggle = document.getElementById("playToggle");
+  let watchedSeconds = 0;
   let lastTick = 0;
-  let lastCountdown = 240;
+  let savedTime = 0;
+  let hlsInstance = null;
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -15,55 +24,133 @@
     tomorrow.toLocaleDateString("pt-PT", {day:"2-digit",month:"2-digit",year:"numeric"});
   document.getElementById("year").textContent = new Date().getFullYear();
 
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    savedTime = Number(saved.currentTime) || 0;
+    watchedSeconds = Number(saved.watchedSeconds) || 0;
+    if (watchedSeconds >= REVEAL_AFTER) offer.classList.remove("hidden");
+  } catch (_) {}
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+        watchedSeconds,
+        savedAt: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function updateProgress() {
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    const percent = duration > 0 ? Math.min(100, (video.currentTime / duration) * 100) : 0;
+    progressFill.style.width = percent + "%";
+    progressTrack.setAttribute("aria-valuenow", String(Math.round(percent)));
+  }
+
+  function updateSoundButton() {
+    soundIcon.textContent = video.muted ? "🔇" : "🔊";
+    soundText.textContent = video.muted ? "Ativar som" : "Som ativo";
+  }
+
   function revealOffer() {
     offer.classList.remove("hidden");
-    if (playedSeconds >= REVEAL_AFTER) {
-      hint.textContent = "A oferta já está disponível abaixo do vídeo";
+  }
+
+  video.addEventListener("loadedmetadata", () => {
+    if (savedTime > 3 && savedTime < video.duration - 2) {
+      resumePanel.classList.remove("hidden");
+      video.pause();
+    } else {
+      // Autoplay is attempted muted to comply with browser autoplay policies.
+      video.play().catch(() => {
+        hint.textContent = "Toque no vídeo para começar. Depois pode ativar o som.";
+        hint.style.opacity = "1";
+      });
     }
-  }
+    updateProgress();
+  });
 
-  function updateCountdown() {
-    const remaining = Math.max(0, REVEAL_AFTER - Math.floor(playedSeconds));
-    const mm = String(Math.floor(remaining / 60)).padStart(2,"0");
-    const ss = String(remaining % 60).padStart(2,"0");
-    document.getElementById("countdown").textContent = `${mm}:${ss}`;
-  }
-
+  video.addEventListener("timeupdate", updateProgress);
   video.addEventListener("play", () => {
     video.parentElement.classList.add("playing");
     lastTick = Date.now();
+    playToggle.textContent = "Ⅱ";
   });
   video.addEventListener("pause", () => {
     video.parentElement.classList.remove("playing");
     lastTick = 0;
+    playToggle.textContent = "▶";
+    saveProgress();
   });
   video.addEventListener("ended", () => {
-    video.parentElement.classList.remove("playing");
     lastTick = 0;
+    saveProgress();
   });
+  video.addEventListener("volumechange", updateSoundButton);
+  window.addEventListener("pagehide", saveProgress);
   document.addEventListener("visibilitychange", () => {
     lastTick = (!document.hidden && !video.paused) ? Date.now() : 0;
+    if (document.hidden) saveProgress();
   });
 
   setInterval(() => {
     const now = Date.now();
     if (!video.paused && !video.ended && !document.hidden && lastTick) {
-      const elapsed = Math.min((now - lastTick) / 1000, 1.5);
-      playedSeconds += elapsed;
-      if (playedSeconds >= REVEAL_AFTER) revealOffer();
+      watchedSeconds += Math.min((now - lastTick) / 1000, 1.5);
+      if (watchedSeconds >= REVEAL_AFTER) revealOffer();
     }
     lastTick = (!video.paused && !video.ended && !document.hidden) ? now : 0;
-    updateCountdown();
-  }, 500);
+    saveProgress();
+  }, 1000);
+
+  soundToggle.addEventListener("click", async () => {
+    video.muted = !video.muted;
+    if (!video.paused) {
+      try { await video.play(); } catch (_) {}
+    } else {
+      try { await video.play(); } catch (_) {}
+    }
+    updateSoundButton();
+    hint.style.opacity = "0";
+  });
+  playToggle.addEventListener("click", async () => {
+    if (video.paused) {
+      try { await video.play(); } catch (_) {}
+    } else video.pause();
+  });
+  video.addEventListener("click", async () => {
+    if (video.muted) {
+      video.muted = false;
+      try { await video.play(); } catch (_) {}
+      updateSoundButton();
+      hint.style.opacity = "0";
+    } else if (video.paused) {
+      try { await video.play(); } catch (_) {}
+    }
+  });
+
+  document.getElementById("resumeButton").addEventListener("click", async () => {
+    resumePanel.classList.add("hidden");
+    if (savedTime > 0) video.currentTime = savedTime;
+    try { await video.play(); } catch (_) {}
+  });
+  document.getElementById("restartButton").addEventListener("click", async () => {
+    resumePanel.classList.add("hidden");
+    video.currentTime = 0;
+    watchedSeconds = 0;
+    saveProgress();
+    try { await video.play(); } catch (_) {}
+  });
 
   // HLS: native support on Safari; hls.js elsewhere.
   if (video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = STREAM;
   } else if (window.Hls && Hls.isSupported()) {
-    const hls = new Hls({enableWorker:true});
-    hls.loadSource(STREAM);
-    hls.attachMedia(video);
-    hls.on(Hls.Events.ERROR, (_event, data) => {
+    hlsInstance = new Hls({enableWorker:true});
+    hlsInstance.loadSource(STREAM);
+    hlsInstance.attachMedia(video);
+    hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
       if (data && data.fatal) {
         hint.textContent = "Não foi possível carregar o vídeo. Atualize a página ou tente novamente.";
         hint.style.opacity = "1";
@@ -79,10 +166,6 @@
     } catch (_) {}
   });
 
-  let viewers = 656;
-  setInterval(() => {
-    viewers = Math.max(600, Math.min(700, viewers + (Math.random() > .5 ? 1 : -1)));
-    document.getElementById("viewers").textContent = viewers;
-  }, 3000);
-  updateCountdown();
+  updateSoundButton();
+  updateProgress();
 })();
