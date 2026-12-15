@@ -13,7 +13,6 @@
   const soundIcon = document.getElementById("soundIcon");
   const soundText = document.getElementById("soundText");
   const playToggle = document.getElementById("playToggle");
-  const viewerCount = document.getElementById("viewerCount");
   let watchedSeconds = 0;
   let lastTick = 0;
   let savedTime = 0;
@@ -24,21 +23,6 @@
   document.getElementById("deadline").textContent =
     tomorrow.toLocaleDateString("pt-PT", {day:"2-digit",month:"2-digit",year:"numeric"});
   document.getElementById("year").textContent = new Date().getFullYear();
-
-  // Contador visual da página: começa em 656 e cresce 1% a cada 20 segundos.
-  // Não representa uma medição real de audiência.
-  let viewers = 656;
-  const storedViewers = Number(sessionStorage.getItem("monjaro-viewer-count"));
-  if (Number.isFinite(storedViewers) && storedViewers >= 656) viewers = Math.round(storedViewers);
-  function renderViewerCount() {
-    viewerCount.textContent = viewers.toLocaleString("pt-PT");
-    sessionStorage.setItem("monjaro-viewer-count", String(viewers));
-  }
-  renderViewerCount();
-  setInterval(() => {
-    viewers = Math.max(viewers + 1, Math.round(viewers * 1.01));
-    renderViewerCount();
-  }, 20000);
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -122,7 +106,19 @@
   async function activateSound() {
     video.muted = false;
     try { await video.play(); } catch (_) {}
-    updateSoundButton();
+  
+  // Contador demonstrativo, identificado na interface como simulado.
+  const viewerCount = document.getElementById("viewerCount");
+  if (viewerCount) {
+    let simulatedViews = 656;
+    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    setInterval(() => {
+      simulatedViews = Math.ceil(simulatedViews * 1.01);
+      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    }, 20000);
+  }
+
+  updateSoundButton();
     soundPrompt.classList.add("hidden");
   }
 
@@ -130,7 +126,19 @@
   soundToggle.addEventListener("click", async () => {
     video.muted = !video.muted;
     try { await video.play(); } catch (_) {}
-    updateSoundButton();
+  
+  // Contador demonstrativo, identificado na interface como simulado.
+  const viewerCount = document.getElementById("viewerCount");
+  if (viewerCount) {
+    let simulatedViews = 656;
+    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    setInterval(() => {
+      simulatedViews = Math.ceil(simulatedViews * 1.01);
+      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    }, 20000);
+  }
+
+  updateSoundButton();
     if (video.muted) soundPrompt.classList.remove("hidden");
     else soundPrompt.classList.add("hidden");
   });
@@ -143,7 +151,19 @@
     if (video.muted) {
       video.muted = false;
       try { await video.play(); } catch (_) {}
-      updateSoundButton();
+    
+  // Contador demonstrativo, identificado na interface como simulado.
+  const viewerCount = document.getElementById("viewerCount");
+  if (viewerCount) {
+    let simulatedViews = 656;
+    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    setInterval(() => {
+      simulatedViews = Math.ceil(simulatedViews * 1.01);
+      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    }, 20000);
+  }
+
+  updateSoundButton();
       soundPrompt.classList.add("hidden");
     } else if (video.paused) {
       try { await video.play(); } catch (_) {}
@@ -185,6 +205,18 @@
       try { if (typeof window.fbq === "function") window.fbq("track", "Lead"); } catch (_) {}
     });
   });
+
+
+  // Contador demonstrativo, identificado na interface como simulado.
+  const viewerCount = document.getElementById("viewerCount");
+  if (viewerCount) {
+    let simulatedViews = 656;
+    viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    setInterval(() => {
+      simulatedViews = Math.ceil(simulatedViews * 1.01);
+      viewerCount.textContent = simulatedViews.toLocaleString("pt-PT");
+    }, 20000);
+  }
 
   updateSoundButton();
   if (video.muted) soundPrompt.classList.remove("hidden");
