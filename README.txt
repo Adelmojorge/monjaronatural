@@ -29,3 +29,9 @@ NOTAS IMPORTANTES
 - A secção usa as imagens fornecidas; confirme autorização de utilização e a veracidade das condições de garantia antes de publicar.
 - Esta versão é uma reconstrução estática independente, não uma conversão automática do código-fonte original.
 - Teste a reprodução do stream e o evento de conversão após publicar.
+
+UPSELL / DOWNSELL (TSL)
+- /upsell   -> Consulta presencial com a Dra. Sara: 15.000 Kz (valor normal 80.000 Kz)
+- /downsell -> Acompanhamento de 21 dias pelo WhatsApp: 4.900 Kz
+- /obrigado -> Página final para quem recusa o downsell
+- Os links de checkout configuram-se no topo de tsl.js (LINKS).
