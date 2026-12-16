@@ -17,11 +17,12 @@ VERCEL
 - Install Command: deixar vazio
 
 FUNCIONALIDADES
-- Player Mux HLS (HLS nativo ou hls.js).
-- O CTA e a secção da oferta surgem após 17 minutos de reprodução efetiva.
-- Checkout original preservado.
-- Temporizador de 4 minutos, contador visual, imagens, selo, logótipos e favicon.
-- Scripts existentes de Facebook Pixel e UTMify preservados.
+- VSL vertical (9:16) limpa, sem cabeçalho nem texto. Autoplay sem som com "O teu vídeo já começou / Clica para ouvir".
+- Barra de progresso própria (rápida no início, lenta no fim), a barra real fica escondida.
+- Memória no navegador: quem volta escolhe "Continuar a assistir" ou "Ver desde o início".
+- Aos 17 minutos aparece o botão de compra e o resto da página de vendas. Quem já chegou aos 17 min vê a página completa sempre que volta.
+- Pré-visualização para o dono: abrir a página com ?pv=1 mostra logo a página completa (fica memorizado nesse navegador).
+- UTMs do URL são passadas para o link do checkout. Pixels de Facebook e UTMify preservados.
 
 NOTAS IMPORTANTES
 - O contador de espectadores é apenas um elemento visual dinâmico, não uma medição real.

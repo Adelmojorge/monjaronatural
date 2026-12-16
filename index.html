@@ -2,68 +2,223 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Nutricionista: Revela receita de chá natural caseiro</title>
   <meta name="description" content="Assista ao vídeo até ao final.">
   <meta property="og:title" content="Nutricionista: Revela receita de chá natural caseiro">
   <meta property="og:description" content="Assista ao vídeo até ao final.">
   <meta property="og:type" content="website">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" type="image/png" href="/protocolo-monjaro-favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://stream.mux.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=2">
   <script src="/fb-pixel.js"></script>
   <script src="/utmify-pixel.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="topbar-title"><span>EMAGRECIMENTO</span><span class="menu-mark" aria-hidden="true">☰</span></div>
-      <p>Você e algumas pessoas próximo a <strong>Luanda</strong> foram selecionadas para ver este vídeo até ao dia <strong id="deadline"></strong></p>
+
+  <!-- ============ VSL ============ -->
+  <section class="stage" aria-label="Vídeo">
+    <div class="player" id="player">
+      <video id="video" playsinline webkit-playsinline preload="auto" crossorigin="anonymous"></video>
+
+      <!-- Barra de progresso própria (esconde a real) -->
+      <div class="fakebar" aria-hidden="true"><div class="fakebar-fill" id="fakebar"></div></div>
+
+      <!-- Vídeo já começou (mudo) -->
+      <button class="ov ov-unmute" id="ovUnmute" type="button" hidden>
+        <span class="ov-card">
+          <span class="ov-title">O teu vídeo já começou</span>
+          <span class="ov-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="54" height="54"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+          </span>
+          <span class="ov-sub">Clica para ouvir</span>
+        </span>
+      </button>
+
+      <!-- Play / pausa -->
+      <button class="ov ov-play" id="ovPlay" type="button" hidden aria-label="Reproduzir">
+        <span class="play-ring"><svg viewBox="0 0 24 24" width="44" height="44"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></span>
+      </button>
+
+      <!-- Retomar -->
+      <div class="ov ov-resume" id="ovResume" hidden>
+        <div class="resume-card">
+          <p class="resume-title">Já começaste a ver este vídeo</p>
+          <button type="button" class="rbtn rbtn-main" id="btnContinue">▶ Continuar a assistir</button>
+          <button type="button" class="rbtn rbtn-alt" id="btnRestart">↺ Ver desde o início</button>
+        </div>
+      </div>
+
+      <div class="ov-error" id="ovError" hidden>Não foi possível carregar o vídeo. Atualiza a página.</div>
     </div>
-  </header>
+  </section>
 
-  <main class="container">
-    <h1><span>Nutricionista:</span> Revela receita de um chá caseiro para mulheres angolanas emagrecerem <span>até 14kg em 21 dias</span> sem exercícios e sem dieta</h1>
-    <p class="watch-note">ASSISTA O VÍDEO ATÉ AO FINAL</p>
+  <!-- ============ PÁGINA DE VENDAS (aparece aos 17 min) ============ -->
+  <main class="sales" id="sales" hidden>
 
-    <section class="video-wrap" aria-label="Vídeo">
-      <video id="video" controls playsinline preload="metadata" poster="" crossorigin="anonymous"></video>
-      <div class="video-hint" id="videoHint">Carregue no play para assistir ao vídeo</div>
+    <!-- CTA principal, logo abaixo do vídeo -->
+    <section class="sec sec-cta-main">
+      <a class="cta cta-xl js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">
+        SIM! QUERO O PROTOCOLO AGORA
+        <small>Acesso imediato após o pagamento</small>
+      </a>
+      <ul class="trust">
+        <li>🔒 Pagamento seguro</li>
+        <li>⚡ Acesso imediato</li>
+        <li>🛡️ Garantia de 21 dias</li>
+      </ul>
     </section>
 
-    <section class="social-proof">
-      <div class="countdown-line"><span class="live-dot"></span> A receita será revelada em <strong id="countdown">04:00</strong></div>
-      <div class="viewers"><span aria-hidden="true">◉</span> <strong id="viewers">656</strong> assistindo agora</div>
-    </section>
-
-    <section class="offer hidden" id="offer">
-      <h2>QUERO ACEDER À OFERTA</h2>
-      <div class="gallery">
-        <img src="/assets/relato-visual-01.webp" alt="Material visual 1" loading="lazy">
-        <img src="/assets/relato-visual-02.webp" alt="Material visual 2" loading="lazy">
-        <img src="/assets/relato-visual-03.jpg" alt="Material visual 3" loading="lazy">
-        <img src="/assets/relato-visual-04.webp" alt="Material visual 4" loading="lazy">
-        <img src="/assets/relato-visual-05.webp" alt="Material visual 5" loading="lazy">
-        <img src="/assets/relato-visual-06.jpg" alt="Material visual 6" loading="lazy">
-      </div>
-      <img class="guarantee" src="/assets/garantia-21-dias.webp" alt="Selo de garantia de 21 dias" loading="lazy">
-      <p class="refund-copy">Consulte as condições de garantia e reembolso apresentadas na oferta.</p>
-      <a class="cta" id="checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener noreferrer">EU QUERO EMAGRECER</a>
-    </section>
-
-    <section class="references">
-      <p>Material publicado em:</p>
-      <div class="logos">
-        <img src="/assets/zap.webp" alt="ZAP" loading="lazy">
-        <img src="/assets/tpa.png" alt="TPA" loading="lazy">
-        <img src="/assets/tv-zimbo.webp" alt="TV Zimbo" loading="lazy">
+    <!-- Para quem é -->
+    <section class="sec sec-pain">
+      <div class="wrap">
+        <p class="eyebrow">Sê honesta contigo mesma</p>
+        <h2>Isto é para ti se…</h2>
+        <ul class="checks">
+          <li>Já tentaste dietas que te deixaram com fome, cansada e sem resultados que durassem.</li>
+          <li>A barriga incha, a roupa aperta e evitas fotografias inteiras.</li>
+          <li>Começas cheia de força na segunda-feira e na quarta já desististe.</li>
+          <li>Não tens tempo nem dinheiro para ginásios caros ou produtos importados.</li>
+          <li>Queres um método simples, com ingredientes que já conheces, para seguir em casa.</li>
+        </ul>
+        <p class="bridge">Se te identificaste com pelo menos uma destas frases, a culpa <strong>não é tua</strong>. Só te faltava um método simples que conseguisses seguir no dia a dia.</p>
+        <a class="cta js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">QUERO COMEÇAR HOJE</a>
       </div>
     </section>
+
+    <!-- História da Dra. Sara -->
+    <section class="sec sec-story">
+      <div class="wrap">
+        <p class="eyebrow">A história por trás do protocolo</p>
+        <h2>Antes de transformar vidas, <span>transformei a minha</span></h2>
+        <figure class="story-photo">
+          <img src="/assets/relato-visual-06.jpg" alt="Dra. Sara antes e depois" loading="lazy" width="447" height="447">
+        </figure>
+        <div class="story-text">
+          <p>Durante anos, a Dra. Sara viveu a mesma luta que tu: o corpo inchado, a roupa que já não servia, e a frustração de começar uma dieta atrás da outra sem ver o resultado que queria.</p>
+          <p>Foi quando deixou de procurar soluções milagrosas e passou a juntar o que funciona de verdade, um chá caseiro preparado de forma específica e uma rotina simples, que tudo mudou.</p>
+          <p><strong>O mesmo passo a passo que ela usou na sua própria transformação está agora no Protocolo Monjaro Natural.</strong></p>
+        </div>
+        <div class="story-video">
+          <video src="/assets/testemunho-dra-sara.mp4" poster="/assets/doctor-video/preview.jpg" muted loop playsinline webkit-playsinline preload="none" id="storyVideo"></video>
+          <span class="story-video-tag">Dra. Sara hoje</span>
+        </div>
+        <a class="cta js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">QUERO O MESMO PROTOCOLO</a>
+      </div>
+    </section>
+
+    <!-- Resultados das clientes -->
+    <section class="sec sec-results">
+      <div class="wrap">
+        <p class="eyebrow">Antes e depois</p>
+        <h2>Mulheres que seguiram o protocolo</h2>
+        <p class="lead">Fotografias enviadas por clientes da Dra. Sara.</p>
+        <div class="ba-grid">
+          <figure><img src="/assets/relato-visual-01.webp" alt="Antes e depois de cliente" loading="lazy"></figure>
+          <figure><img src="/assets/relato-visual-05.webp" alt="Antes e depois de cliente" loading="lazy"></figure>
+          <figure><img src="/assets/relato-visual-04.webp" alt="Antes e depois de cliente" loading="lazy"></figure>
+          <figure><img src="/assets/relato-visual-02.webp" alt="Antes e depois de cliente" loading="lazy"></figure>
+          <figure class="span2"><img src="/assets/relato-visual-03.jpg" alt="Antes e depois de cliente" loading="lazy"></figure>
+        </div>
+        <p class="fine">Os resultados variam de pessoa para pessoa e dependem de cada organismo e da forma como o protocolo é seguido.</p>
+        <a class="cta js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">QUERO SER A PRÓXIMA</a>
+      </div>
+    </section>
+
+    <!-- O que recebes -->
+    <section class="sec sec-offer">
+      <div class="wrap">
+        <p class="eyebrow">Tudo o que recebes hoje</p>
+        <h2>Protocolo Monjaro Natural</h2>
+        <ul class="gets">
+          <li><span>🍵</span><div><strong>A receita completa do chá</strong>Os ingredientes, as quantidades e a forma certa de preparar, sem segredos.</div></li>
+          <li><span>🗓️</span><div><strong>O passo a passo do protocolo</strong>Como e quando tomar, dia após dia, tal como a Dra. Sara faz.</div></li>
+          <li><span>🛒</span><div><strong>Ingredientes fáceis de encontrar</strong>Nada de produtos importados ou caros.</div></li>
+          <li><span>📱</span><div><strong>Acesso pelo telemóvel</strong>Recebes tudo logo após a confirmação do pagamento.</div></li>
+        </ul>
+        <a class="cta cta-xl js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">
+          QUERO ACEDER AO PROTOCOLO
+          <small>Pagamento único · Acesso imediato</small>
+        </a>
+      </div>
+    </section>
+
+    <!-- Garantia -->
+    <section class="sec sec-guarantee">
+      <div class="wrap g-wrap">
+        <img src="/assets/garantia-21-dias.webp" alt="Garantia de 21 dias" loading="lazy" width="220" height="220">
+        <div>
+          <h2>O risco é todo nosso</h2>
+          <p>Segue o protocolo durante 21 dias. Se, por qualquer motivo, não ficares satisfeita, pedes o reembolso e recebes <strong>100% do teu dinheiro de volta</strong>. Sem perguntas e sem complicações.</p>
+          <p>Ou ficas feliz com o teu resultado, ou não pagas nada. É simples assim.</p>
+        </div>
+      </div>
+      <div class="wrap center">
+        <a class="cta js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">EXPERIMENTAR SEM RISCO</a>
+      </div>
+    </section>
+
+    <!-- Duas escolhas -->
+    <section class="sec sec-choice">
+      <div class="wrap">
+        <h2>Agora tens duas escolhas</h2>
+        <div class="choices">
+          <div class="choice bad">
+            <p class="choice-h">Fechar esta página</p>
+            <p>E continuar a fazer o que sempre fizeste, à espera de um resultado diferente.</p>
+          </div>
+          <div class="choice good">
+            <p class="choice-h">Começar hoje</p>
+            <p>Ter nas mãos o mesmo protocolo da Dra. Sara, com 21 dias de garantia para experimentar.</p>
+          </div>
+        </div>
+        <a class="cta cta-xl js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">
+          EU ESCOLHO COMEÇAR HOJE
+          <small>Garantia de 21 dias</small>
+        </a>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="sec sec-faq">
+      <div class="wrap">
+        <h2>Perguntas frequentes</h2>
+        <details><summary>Como recebo o protocolo?</summary><p>Logo após a confirmação do pagamento, recebes as instruções de acesso. Consegues ver tudo pelo telemóvel, onde e quando quiseres.</p></details>
+        <details><summary>Preciso de ingredientes caros ou difíceis de encontrar?</summary><p>Não. A receita usa ingredientes naturais e simples, que encontras no mercado ou no supermercado.</p></details>
+        <details><summary>Em quanto tempo vou ver resultados?</summary><p>Cada organismo reage de forma diferente. Muitas clientes notam diferença nas primeiras semanas, mas o resultado depende de cada pessoa e de seguires o protocolo com constância. É por isso que tens 21 dias de garantia.</p></details>
+        <details><summary>Tenho mais de 40 anos. Também posso fazer?</summary><p>Sim. O protocolo foi pensado para mulheres adultas de várias idades.</p></details>
+        <details><summary>É seguro?</summary><p>O chá é feito com ingredientes naturais. Mesmo assim, se estás grávida, a amamentar, tens alguma doença ou tomas medicação, fala primeiro com o teu médico antes de começar.</p></details>
+        <details><summary>E se eu não gostar?</summary><p>Tens 21 dias de garantia. Se não ficares satisfeita, pedes o reembolso e devolvemos 100% do valor pago.</p></details>
+        <details><summary>O pagamento é seguro?</summary><p>Sim. O pagamento é feito numa plataforma segura e os teus dados ficam protegidos.</p></details>
+      </div>
+    </section>
+
+    <!-- CTA final -->
+    <section class="sec sec-final">
+      <div class="wrap center">
+        <h2>A tua transformação começa com um clique</h2>
+        <p>Daqui a 21 dias vais desejar ter começado hoje.</p>
+        <a class="cta cta-xl js-checkout" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener">
+          QUERO O PROTOCOLO MONJARO NATURAL
+          <small>🔒 Compra segura · Garantia de 21 dias</small>
+        </a>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>© <span id="year"></span> Protocolo Monjaro Natural</p>
+      <p class="disc">Este produto não substitui o acompanhamento médico ou nutricional. Os resultados variam de pessoa para pessoa. Produto natural, sem qualquer relação com medicamentos.</p>
+    </footer>
   </main>
-  <footer>© <span id="year"></span> Protocolo Monjaro Natural</footer>
+
+  <!-- CTA fixo no telemóvel -->
+  <a class="sticky-cta js-checkout" id="stickyCta" href="https://pay.kursinha.com/c/6a7f8600ae9a75cbec8bee65" target="_blank" rel="noopener" hidden>QUERO O PROTOCOLO AGORA</a>
+
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=2"></script>
 </body>
 </html>
