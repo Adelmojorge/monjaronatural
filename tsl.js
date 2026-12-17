@@ -26,7 +26,6 @@
       a.target = "_self";
       a.addEventListener("click", (e) => {
         if (url.indexOf("COLOCA_AQUI") === 0) { e.preventDefault(); alert("Link de checkout ainda não configurado em tsl.js"); return; }
-        try { if (typeof window.fbq === "function") window.fbq("track", "InitiateCheckout", { content_name: key }); } catch (_) {}
       });
     }
   });
