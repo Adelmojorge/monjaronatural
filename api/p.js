@@ -1,5 +1,6 @@
 // API pública da Midas (usada pelo checkout)
-import { q, one, getSettings, expireOld } from "./_lib/db.js";
+import { q, one, getSettings, expireOld, limited, hit } from "./_lib/db.js";
+import { clientIp } from "./_lib/auth.js";
 import { send, fail, readJson, readRaw, query, siteUrl, orderId, rid, clean, normPhone, isEmail, wrap } from "./_lib/util.js";
 import { fire } from "./_lib/hooks.js";
 import { sendEmail, saleEmail } from "./_lib/email.js";
@@ -68,6 +69,8 @@ export default wrap(async (req, res) => {
   }
 
   if (a === "order" && req.method === "POST") {
+    const ip = clientIp(req);
+    if (await limited("order:" + ip, 15, 3600)) return fail(res, 429, "Muitos pedidos seguidos a partir desta ligação. Espera um pouco e tenta outra vez.");
     const b = await readJson(req);
     const r = await loadCheckout(b.slug);
     if (!r) return fail(res, 404, "Este checkout não existe ou está desativado.");
@@ -78,6 +81,8 @@ export default wrap(async (req, res) => {
     if (name.length < 3) return fail(res, 400, "Escreve o teu nome completo.");
     if (!/^9\d{8}$/.test(phone)) return fail(res, 400, "Confirma o número de telefone (9 dígitos, começa por 9).");
     if (r.cfg.ask_email !== false && !isEmail(email)) return fail(res, 400, "Confirma o teu e-mail: é para lá que enviamos o acesso.");
+    if (await limited("orderphone:" + phone, 6, 3600)) return fail(res, 429, "Já fizeste vários pedidos com este número. Usa a referência que já recebeste ou espera um pouco.");
+    await hit("order:" + ip); await hit("orderphone:" + phone);
     const chosen = new Set((Array.isArray(b.bumps) ? b.bumps : []).map(Number));
     const items = [{ product_id: c.product_id, name: c.p_name, price: c.p_price, bump: false }];
     for (const x of bumps) if (chosen.has(x.product_id)) items.push({ product_id: x.product_id, name: x.name, price: x.price, bump: true });
@@ -87,10 +92,17 @@ export default wrap(async (req, res) => {
     const utm = {};
     if (b.utm && typeof b.utm === "object") for (const [k, v] of Object.entries(b.utm).slice(0, 12)) utm[clean(k, 40)] = clean(v, 200);
     const id = orderId(), token = rid(18);
+    // Afiliado (link com ?ref=CODIGO)
+    let affId = null, commission = 0;
+    const ref = clean(b.ref, 40).toLowerCase();
+    if (ref) {
+      const af = await one(`SELECT id, commission_pct FROM affiliates WHERE code = $1 AND status = 'active'`, [ref]);
+      if (af) { affId = af.id; commission = Math.round((total * af.commission_pct) / 100); }
+    }
     const [o] = await q(
-      `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval) RETURNING *`,
-      [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours)]);
+      `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at, affiliate_id, commission)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval, $12, $13) RETURNING *`,
+      [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours), affId, commission]);
     await fire("order.created", o);
     return send(res, 200, publicOrder(o, s));
   }
@@ -104,6 +116,8 @@ export default wrap(async (req, res) => {
   }
 
   if (a === "proof" && req.method === "POST") {
+    if (await limited("proof:" + clientIp(req), 20, 3600)) return fail(res, 429, "Muitos envios seguidos. Espera um pouco e tenta outra vez.");
+    await hit("proof:" + clientIp(req));
     const o = await one(`SELECT * FROM orders WHERE id = $1`, [String(qs.id || "")]);
     if (!o || o.token !== qs.t) return fail(res, 404, "Pedido não encontrado.");
     if (o.status === "paid") return fail(res, 409, "Este pedido já está pago.");
@@ -127,6 +141,50 @@ export default wrap(async (req, res) => {
     const ck = u.checkout_id ? await one(`SELECT config FROM checkouts WHERE id = $1`, [u.checkout_id]) : null;
     if (ck && ck.config && ck.config.redirect_url) redirect = ck.config.redirect_url;
     return send(res, 200, { ok: true, status: u.status, redirect });
+  }
+
+  // ---------- Afiliados (público) ----------
+  if (a === "brand" && req.method === "GET") {
+    const s = await getSettings();
+    return send(res, 200, { business_name: s.business_name, affiliate_pct: Number(s.affiliate_pct) || 30 });
+  }
+  if (a === "affiliate_apply" && req.method === "POST") {
+    const ip = clientIp(req);
+    if (await limited("aff:" + ip, 5, 3600)) return fail(res, 429, "Muitos pedidos seguidos. Tenta mais tarde.");
+    const b = await readJson(req);
+    const name = clean(b.name, 120), phone = normPhone(b.phone), email = clean(b.email, 160).toLowerCase(), channel = clean(b.channel, 300);
+    if (name.length < 3) return fail(res, 400, "Escreve o teu nome completo.");
+    if (!/^9\d{8}$/.test(phone)) return fail(res, 400, "Confirma o número de telefone (9 dígitos, começa por 9).");
+    if (email && !isEmail(email)) return fail(res, 400, "Confirma o teu e-mail.");
+    const dup = await one(`SELECT id FROM affiliates WHERE phone = $1`, [phone]);
+    if (dup) return fail(res, 409, "Este número já tem um pedido de afiliado. Fala connosco pelo WhatsApp se precisares de ajuda.");
+    await hit("aff:" + ip);
+    const s = await getSettings();
+    const base = (name.split(/\s+/)[0] || "aliado").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) || "aliado";
+    const code = base + Math.floor(100 + Math.random() * 900);
+    await q(`INSERT INTO affiliates (code, token, name, phone, email, channel, commission_pct) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [code, rid(18), name, phone, email, channel, Number(s.affiliate_pct) || 30]);
+    return send(res, 200, { ok: true });
+  }
+  if (a === "affiliate" && req.method === "GET") {
+    const af = await one(`SELECT * FROM affiliates WHERE token = $1`, [String(qs.k || "")]);
+    if (!af) return fail(res, 404, "Link de afiliado inválido.");
+    if (af.status !== "active") return send(res, 200, { status: af.status, name: af.name });
+    const st = await one(`SELECT COUNT(*) FILTER (WHERE status='paid')::int AS sales,
+        COALESCE(SUM(commission) FILTER (WHERE status='paid' AND commission_paid_at IS NULL),0)::bigint AS due,
+        COALESCE(SUM(commission) FILTER (WHERE status='paid' AND commission_paid_at IS NOT NULL),0)::bigint AS paid_out,
+        COALESCE(SUM(commission) FILTER (WHERE status IN ('pending','review')),0)::bigint AS waiting
+      FROM orders WHERE affiliate_id = $1`, [af.id]);
+    const recent = await q(`SELECT o.created_at, o.total, o.commission, o.status, o.commission_paid_at, p.name AS product
+      FROM orders o LEFT JOIN products p ON p.id = o.product_id WHERE o.affiliate_id = $1 ORDER BY o.created_at DESC LIMIT 30`, [af.id]);
+    const cks = await q(`SELECT c.slug, p.name, p.price FROM checkouts c JOIN products p ON p.id=c.product_id WHERE c.active AND p.active AND p.price > 0 ORDER BY c.id`);
+    const s = await getSettings();
+    return send(res, 200, {
+      status: af.status, name: af.name, code: af.code, commission_pct: af.commission_pct, business_name: s.business_name, site: siteUrl(req),
+      sales: st.sales, due: Number(st.due), paid_out: Number(st.paid_out), waiting: Number(st.waiting),
+      recent: recent.map((r) => ({ ...r, status: r.status === "paid" ? (r.commission_paid_at ? "pago" : "a receber") : r.status === "cancelled" || r.status === "expired" ? "sem venda" : "a aguardar" })),
+      links: cks,
+    });
   }
 
   if (a === "file" && req.method === "GET") {

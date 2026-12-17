@@ -70,34 +70,70 @@
     plus: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
     out: "M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z",
     open: "M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7zm5 16H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z",
+    crown: "M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z",
+    people: "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z",
+    down: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
+    shield: "M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z",
   };
   const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 
   const NAV = [
-    ["painel", "Painel", "dash"], ["vendas", "Vendas", "sales"], ["recuperacao", "Recuperação", "rec"], ["produtos", "Produtos", "prod"],
+    ["painel", "Painel", "dash"], ["vendas", "Vendas", "sales"], ["jornada", "Jornada", "crown"], ["recuperacao", "Recuperação", "rec"], ["produtos", "Produtos", "prod"], ["afiliados", "Afiliados", "people"],
     ["checkouts", "Checkouts", "cart"], ["rastreamento", "Rastreamento", "track"], ["webhooks", "Webhooks", "hook"], ["definicoes", "Definições", "gear"],
   ];
-  const TABS = ["painel", "vendas", "recuperacao", "produtos"];
+  const TABS = ["painel", "vendas", "jornada", "recuperacao"];
   let reviewCount = 0;
   let cache = {};
 
   // ---------- Entrar ----------
+  let storyTimer = null;
   function showLogin() {
+    const S = window.MidasStory;
+    clearTimeout(storyTimer);
     root.innerHTML = `
-      <div class="login"><form class="login-box" id="loginForm">
-        <img class="login-mark" src="/midas/mark.svg" alt="">
-        <h1>Midas</h1>
-        <p>Tudo o que tocas vira venda.</p>
-        <input type="password" name="password" placeholder="Palavra-passe" autocomplete="current-password" required autofocus>
-        <button class="btn gold" type="submit">Entrar</button>
-        <div class="err" id="loginErr"></div>
-      </form></div>`;
+      <div class="story" id="story">
+        <div class="scenes">${S.SCENES.map((sc, i) => `<div class="scene" data-i="${i}">${sc.svg}</div>`).join("")}</div>
+        <div class="story-shade"></div>
+        <div class="story-bars" aria-hidden="true">${S.SCENES.map(() => `<span><i></i></span>`).join("")}</div>
+        <div class="story-text" aria-live="polite"><p class="ch"></p><h2 class="st"></h2><p class="ss"></p></div>
+        <button type="button" class="story-nav prev" aria-label="Cena anterior"></button>
+        <button type="button" class="story-nav next" aria-label="Cena seguinte"></button>
+        <form class="story-login" id="loginForm">
+          <div class="brand-row">${S.MARK(42, "lg")}<b>Midas</b></div>
+          <input type="password" name="password" placeholder="Palavra-passe" autocomplete="current-password" required aria-label="Palavra-passe">
+          <button class="btn gold" type="submit">Entrar no reino</button>
+          <div class="err" id="loginErr" role="alert"></div>
+          <button type="button" class="install-btn" data-act="install" hidden>${ic("down")} Instalar a app Midas</button>
+        </form>
+      </div>`;
+    const story = document.getElementById("story");
+    let cur = -1;
+    const show = (i) => {
+      const n = S.SCENES.length;
+      i = (i + n) % n;
+      cur = i;
+      story.querySelectorAll(".scene").forEach((el, k) => el.classList.toggle("on", k === i));
+      story.querySelectorAll(".story-bars span").forEach((el, k) => { el.className = k < i ? "done" : k === i ? "now" : ""; });
+      const t = story.querySelector(".story-text");
+      t.classList.remove("txt-in"); void t.offsetWidth; t.classList.add("txt-in");
+      const form = document.getElementById("loginForm");
+      if (form && innerWidth < 900) t.style.bottom = (form.offsetHeight + 34) + "px"; else t.style.bottom = "";
+      t.querySelector(".ch").textContent = S.SCENES[i].ch;
+      t.querySelector(".st").textContent = S.SCENES[i].t;
+      t.querySelector(".ss").textContent = S.SCENES[i].s;
+      clearTimeout(storyTimer);
+      storyTimer = setTimeout(() => { if (document.getElementById("story")) show(cur + 1); }, 6500);
+    };
+    story.querySelector(".prev").addEventListener("click", () => show(cur - 1));
+    story.querySelector(".next").addEventListener("click", () => show(cur + 1));
+    show(0);
+    updateInstallButtons();
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const btn = e.target.querySelector("button");
-      btn.disabled = true;
-      try { await api("login", { password: e.target.password.value }); shell(); route(); }
-      catch (x) { document.getElementById("loginErr").textContent = x.message; btn.disabled = false; }
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true; btn.textContent = "A abrir os portões…";
+      try { await api("login", { password: e.target.password.value }); clearTimeout(storyTimer); shell(); route(); }
+      catch (x) { document.getElementById("loginErr").textContent = x.message; btn.disabled = false; btn.textContent = "Entrar no reino"; }
     });
   }
 
@@ -107,14 +143,80 @@
       <aside class="side">
         <div class="brand"><img src="/midas/logo-dark.svg" alt="Midas"></div>
         <nav class="nav" id="nav"></nav>
+        <a class="jmini" href="#/jornada" id="jminiSide"></a>
         <button class="out" data-act="logout">Sair</button>
       </aside>
       <main class="main">
         <div class="mtop"><img src="/midas/logo-dark.svg" alt="Midas"><button data-act="logout">Sair</button></div>
         <div id="view"></div>
       </main>
+      <a class="jstrip" href="#/jornada" id="jminiMob" aria-label="A tua jornada"></a>
       <nav class="tabbar" id="tabbar"></nav>`;
     paintNav();
+    loadJourney();
+  }
+
+  // ---------- Jornada de Midas (barra global + celebrações) ----------
+  let journey = null;
+  async function loadJourney(celebrate = true) {
+    try { journey = await api("journey"); } catch (_) { return; }
+    paintJourney();
+    if (celebrate) checkMilestones();
+  }
+  function paintJourney() {
+    if (!journey) return;
+    const S = window.MidasStory, p = S.progress(journey.total);
+    const pct = Math.round(p.pct * 100);
+    const label = p.next ? `Rumo a ${p.next.name}` : "Lenda do Pactolo alcançada";
+    const side = document.getElementById("jminiSide"), mob = document.getElementById("jminiMob");
+    if (side) side.innerHTML = `<span class="jm-k">${ic("crown")} ${esc(label)}</span><span class="jm-bar"><i style="width:${p.next ? pct : 100}%"></i></span><span class="jm-v">${kz(journey.total)}${p.next ? ` <em>/ ${p.next.short}</em>` : ""}</span>`;
+    if (mob) mob.innerHTML = `<span class="js-bar"><i style="width:${p.next ? pct : 100}%"></i></span><span class="js-t">${p.next ? `${pct}% · ${esc(p.next.name)} · faltam ${kz(p.remaining)}` : "És lenda: 25 milhões alcançados"}</span>`;
+  }
+  function checkMilestones() {
+    const S = window.MidasStory;
+    const reached = S.MILESTONES.filter((m) => journey.total >= m.value);
+    const fresh = reached.filter((m) => !journey.seen.includes(m.id));
+    if (!fresh.length) return;
+    const m = fresh[fresh.length - 1];
+    celebrate(m);
+    api("journey_seen", { ids: reached.map((x) => x.id) }).catch(() => {});
+    journey.seen = reached.map((x) => x.id);
+  }
+  function celebrate(m) {
+    const S = window.MidasStory;
+    const bg = document.createElement("div");
+    bg.className = "celebrate";
+    bg.innerHTML = `<div class="cel-rays"></div><div class="cel-box" role="dialog" aria-label="${esc(m.name)}">
+      <p class="cel-ch">${esc(m.ch)} desbloqueado</p>
+      <div class="cel-plaque">${S.plaque(m, { owner: (cache.settings && cache.settings.business_name) || "", uid: "cel" })}</div>
+      <h2>${esc(m.name)}</h2>
+      <p class="cel-story">${esc(m.story)}</p>
+      <div class="row" style="justify-content:center"><button class="btn sm" data-dl="${m.id}">${ic("down")} Guardar a placa</button><button class="btn gold" data-act="celClose">Continuar a jornada</button></div>
+    </div>`;
+    document.body.appendChild(bg);
+    coinBurst(innerWidth / 2, innerHeight / 2, 34);
+    bg.addEventListener("click", (e) => { if (e.target.closest('[data-act="celClose"]')) bg.remove(); });
+  }
+  function coinBurst(x, y, n = 16) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement("span");
+      c.className = "coin-fx";
+      const ang = Math.random() * Math.PI * 2, dist = 80 + Math.random() * 180;
+      c.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(ang) * dist}px;--dy:${Math.sin(ang) * dist - 120}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 120}ms`;
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 1500);
+    }
+  }
+  async function downloadPlaque(id) {
+    const S = window.MidasStory, m = S.MILESTONES.find((x) => x.id === id);
+    const svg = S.plaque(m, { owner: (cache.settings && cache.settings.business_name) || "", uid: "dl" });
+    const img = new Image();
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await new Promise((r, j) => { img.onload = r; img.onerror = j; });
+    const cv = document.createElement("canvas"); cv.width = 1200; cv.height = 1600;
+    cv.getContext("2d").drawImage(img, 0, 0, 1200, 1600);
+    const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = `midas-${m.id}.png`; a.click();
   }
   function paintNav() {
     const cur = (location.hash.slice(2).split("/")[0]) || "painel";
@@ -151,6 +253,8 @@
         case "rastreamento": await pageTracking(); break;
         case "webhooks": await pageHooks(); break;
         case "definicoes": await pageSettings(); break;
+        case "jornada": await pageJourney(); break;
+        case "afiliados": await pageAffiliates(); break;
         default: location.hash = "#/painel";
       }
     } catch (x) {
@@ -161,38 +265,108 @@
 
   // ---------- Painel ----------
   let period = 30;
+  const ORACLE = [
+    "O rio não para: cada referência gerada é ouro a caminho.",
+    "Midas não esperou pelo ouro. Tocou. Hoje, toca no teu próximo cliente.",
+    "Um comprovativo por confirmar é ouro parado. Confirma e deixa-o correr.",
+    "Os que ficaram a meio também são ouro: a Recuperação está à tua espera.",
+    "Cada venda é um toque. Cada toque, um passo para a próxima placa.",
+    "O Pactolo começou como um fio de água. Hoje corre sobre areias de ouro.",
+    "Reis não contam moedas. Contam clientes satisfeitos.",
+  ];
+  function greeting() {
+    const h = new Date().getHours();
+    return h < 5 ? "Ainda acordado, Midas?" : h < 12 ? "Bom dia, Midas." : h < 19 ? "Boa tarde, Midas." : "Boa noite, Midas.";
+  }
   async function pageDash() {
-    const [s, h] = await Promise.all([api("stats", undefined, `&days=${period}`), api("health")]);
+    const [s, h, st] = await Promise.all([api("stats", undefined, `&days=${period}`), api("health"), cache.settings ? Promise.resolve(cache.settings) : api("settings")]);
+    cache.settings = st;
     const by = s.by;
     const totalOrders = Object.values(by).reduce((t, x) => t + x.n, 0);
     const conv = totalOrders ? Math.round((by.paid.n / totalOrders) * 100) : 0;
     const ticket = by.paid.n ? by.paid.v / by.paid.n : 0;
     reviewCount = by.review.n; paintNav();
     const needsSetup = !h.db || !h.resend || !h.notify_email;
-    view().innerHTML = top("Painel", "O teu negócio num relance", `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
+    const oracle = ORACLE[new Date().getDate() % ORACLE.length];
+    view().innerHTML = top(greeting(), esc(oracle), `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
       ${needsSetup ? setupCard(h) : ""}
+      ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("shield")} Protege o teu reino</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Na Vercel, muda o <b>ADMIN_PASSWORD</b> para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
       <div class="grid" style="margin-bottom:14px">
         <section class="card hero">
-          <span class="lab">Faturado (${period === 1 ? "hoje" : `últimos ${period} dias`})</span>
+          <span class="lab">Ouro forjado ${period === 1 ? "hoje" : `nos últimos ${period} dias`}</span>
           <span class="foil">${kz(by.paid.v)}</span>
-          <span class="sub"><b>${by.paid.n}</b> ${by.paid.n === 1 ? "venda paga" : "vendas pagas"} · ticket médio <b>${kz(ticket)}</b> · conversão <b>${conv}%</b></span>
+          <span class="sub"><b>${by.paid.n}</b> ${by.paid.n === 1 ? "toque de ouro" : "toques de ouro"} · ticket médio <b>${kz(ticket)}</b> · conversão <b>${conv}%</b></span>
         </section>
       </div>
       <div class="grid g4" style="margin-bottom:14px">
-        ${stat("review", "Por confirmar", by.review, "--c:var(--gold)", by.review.n > 0)}
+        ${stat("review", "Por confirmar", by.review, "--c:var(--gold)", by.review.n > 0, by.review.n ? `${kz(by.review.v)} à espera do teu toque` : "")}
         ${stat("pending", "Aguardam pagamento", by.pending, "--c:#B7791F")}
         ${stat("paid", "Pagas", by.paid, "--c:var(--paid)")}
         ${stat("cancelled", "Canceladas", { n: by.cancelled.n + by.expired.n, v: by.cancelled.v + by.expired.v }, "--c:var(--cancel)", false, `${by.expired.n} expiradas`)}
       </div>
       <div class="grid g2 stack">
-        <section class="card"><h2>Faturação por dia <small>${s.visits} visitas aos checkouts</small></h2>${chart(s.series)}</section>
+        <section class="card chart-card"><h2>O tesouro por dia <small>${s.visits} visitas aos checkouts</small></h2>${chart(s.series)}<div class="chart-tip" id="chartTip" hidden></div></section>
         <section class="card"><h2>Últimos pedidos</h2>
-          <div class="list">${s.recent.length ? s.recent.map(orderRow).join("") : `<div class="empty"><b>Ainda sem pedidos</b>Partilha o link de um checkout para começar a vender.</div>`}</div>
+          <div class="list">${s.recent.length ? s.recent.map(orderRow).join("") : `<div class="empty"><b>O reino aguarda o primeiro toque</b>Partilha o link de um checkout para começar a vender.</div>`}</div>
           ${s.recent.length ? `<a class="btn sm" href="#/vendas" style="margin-top:10px">Ver todas as vendas</a>` : ""}
         </section>
       </div>
-      ${s.top.length ? `<section class="card" style="margin-top:14px"><h2>Produtos que mais faturam</h2><div class="list">${s.top.map((t) => `<div class="li" style="cursor:default"><div class="t"><b>${esc(t.name)}</b><span>${t.n} ${t.n === 1 ? "venda" : "vendas"}</span></div><div class="r"><b>${kz(t.v)}</b></div></div>`).join("")}</div></section>` : ""}`;
+      ${s.top.length ? `<section class="card" style="margin-top:14px"><h2>Produtos que mais faturam</h2><div class="list">${s.top.map((t) => `<div class="li" style="cursor:default"><div class="t"><b>${esc(t.name)}</b><span>${t.n} ${t.n === 1 ? "venda" : "vendas"}</span></div><div class="r"><b>${kz(t.v)}</b></div></div>`).join("")}</div></section>` : ""}
+      <div id="journeyCard" style="margin-top:14px"></div>`;
+    bindChart();
+    await loadJourney(true);
+    paintJourneyCard();
   }
+
+  function journeyTrack(total) {
+    const S = window.MidasStory, pos = S.trackPos(total), n = S.MILESTONES.length;
+    return `<div class="track" role="img" aria-label="Progresso da jornada">
+      <div class="track-line"><i style="width:${(pos * 100).toFixed(2)}%"></i></div>
+      ${S.MILESTONES.map((m, i) => `<span class="track-m ${total >= m.value ? "got" : ""}" style="left:${(((i + 1) / n) * 100).toFixed(2)}%"><b>${m.tag}</b></span>`).join("")}
+      <span class="track-zero">0</span>
+    </div>`;
+  }
+  function paintJourneyCard() {
+    const box = document.getElementById("journeyCard");
+    if (!box || !journey) return;
+    const S = window.MidasStory, p = S.progress(journey.total);
+    box.innerHTML = `<section class="card jcard">
+      <div class="row"><div class="sp"><span class="jc-k">A Jornada de Midas</span><h2 style="margin:2px 0 0">${p.next ? `${esc(p.next.ch)}: ${esc(p.next.name)}` : "Lenda completa"}</h2></div><a class="btn sm" href="#/jornada">Ver a jornada</a></div>
+      ${journeyTrack(journey.total)}
+      <p class="jc-msg">${p.next ? (p.pct >= .8 ? `Estás quase lá: faltam só <b>${kz(p.remaining)}</b> para ${esc(p.next.name)}.` : `Já forjaste <b>${kz(journey.total)}</b>. Faltam <b>${kz(p.remaining)}</b> para ${esc(p.next.name)}.`) : "Alcançaste as Areias do Pactolo. O teu ouro corre como um rio."}</p>
+    </section>`;
+  }
+
+  async function pageJourney() {
+    if (!cache.settings) cache.settings = await api("settings");
+    await loadJourney(false);
+    const S = window.MidasStory, j = journey, p = S.progress(j.total);
+    const owner = cache.settings.business_name || "";
+    view().innerHTML = top("A Jornada de Midas", "Do primeiro toque às areias de ouro do Pactolo") + `
+      <section class="card hero" style="margin-bottom:14px">
+        <span class="lab">Ouro forjado desde o início</span>
+        <span class="foil">${kz(j.total)}</span>
+        <span class="sub"><b>${j.sales}</b> ${j.sales === 1 ? "venda paga" : "vendas pagas"} · melhor dia <b>${kz(j.best_day)}</b> · hoje <b>${kz(j.today)}</b></span>
+        <div class="hero-track">${journeyTrack(j.total)}</div>
+      </section>
+      <div class="chapters">${S.MILESTONES.map((m, i) => {
+        const got = j.total >= m.value, isNext = p.next && p.next.id === m.id;
+        const prev = i ? S.MILESTONES[i - 1].value : 0;
+        const pct = got ? 100 : isNext ? Math.round(p.pct * 100) : 0;
+        return `<article class="chapter ${got ? "got" : ""} ${isNext ? "next" : ""}">
+          <div class="ch-plaque ${got ? "" : "locked"}">${S.plaque(m, { owner, uid: "j" + i })}${got ? "" : `<span class="lock">${ic("shield")}</span>`}</div>
+          <div class="ch-body">
+            <span class="ch-k">${esc(m.ch)} · ${m.short} Kz</span>
+            <h3>${esc(m.name)}</h3>
+            <p>${esc(m.story)}</p>
+            <div class="ch-bar"><i style="width:${pct}%"></i></div>
+            <p class="ch-st">${got ? "✓ Conquistado" : isNext ? `Faltam <b>${kz(m.value - j.total)}</b> · ${pct}% do caminho desde ${kz(prev)}` : "Bloqueado: conquista primeiro o capítulo anterior"}</p>
+            ${got ? `<button class="btn sm" data-dl="${m.id}">${ic("down")} Guardar a placa</button>` : ""}
+          </div>
+        </article>`;
+      }).join("")}</div>`;
+  }
+
   function stat(status, label, x, style, act, extra) {
     return `<a class="stat${act ? " act" : ""}" href="#/vendas" data-filter="${status}" style="${style}"><span class="k">${label}</span><span class="v">${x.n}</span><span class="m">${extra || kz(x.v)}</span></a>`;
   }
@@ -205,19 +379,52 @@
     </ol></section>`;
   }
   function chart(series) {
-    const W = 600, H = 170, pad = 22, n = series.length || 1;
+    const W = 640, H = 230, pl = 6, pr = 6, pt = 26, pb = 26, n = series.length || 1;
     const max = Math.max(1, ...series.map((d) => d.revenue));
-    const bw = (W - 8) / n;
-    const bars = series.map((d, i) => {
-      const h = d.revenue ? Math.max(4, (d.revenue / max) * (H - pad - 18)) : 3;
-      const x = 4 + i * bw + bw * 0.16, y = H - pad - h;
-      return `<rect class="bar${d.revenue ? " has" : ""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" rx="3"><title>${d.day.split("-").reverse().join("/")}: ${kz(d.revenue)} · ${d.orders} pedidos</title></rect>`;
-    }).join("");
+    const ih = H - pt - pb, bw = (W - pl - pr) / n;
+    const yv = (v) => pt + ih - (v / max) * ih;
+    let ingots = "", hits = "", pts = [];
+    series.forEach((d, i) => {
+      const cx = pl + i * bw + bw / 2, top = yv(d.revenue), w1 = Math.max(4, bw * .46), w2 = Math.max(5, bw * .66);
+      if (d.revenue) {
+        ingots += `<path class="ingot" d="M${(cx - w2 / 2).toFixed(1)} ${(pt + ih).toFixed(1)} L${(cx - w1 / 2).toFixed(1)} ${top.toFixed(1)} L${(cx + w1 / 2).toFixed(1)} ${top.toFixed(1)} L${(cx + w2 / 2).toFixed(1)} ${(pt + ih).toFixed(1)}Z"/>
+          <rect class="ingot-top" x="${(cx - w1 / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${w1.toFixed(1)}" height="3"/>`;
+        pts.push(`${cx.toFixed(1)},${top.toFixed(1)}`);
+      } else {
+        ingots += `<rect class="ingot-empty" x="${(cx - w1 / 2).toFixed(1)}" y="${(pt + ih - 2).toFixed(1)}" width="${w1.toFixed(1)}" height="2"/>`;
+      }
+      hits += `<rect class="hit" x="${(pl + i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-i="${i}"/>`;
+    });
+    const grid = [0.25, .5, .75, 1].map((f) => `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${yv(max * f).toFixed(1)}" y2="${yv(max * f).toFixed(1)}"/>`).join("");
     const step = Math.ceil(n / 6);
-    const labels = series.map((d, i) => i % step === 0 || i === n - 1 ? `<text x="${(4 + i * bw + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${d.day.slice(8)}/${d.day.slice(5, 7)}</text>` : "").join("");
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Faturação por dia">
-      <defs><linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2D27A"/><stop offset="1" stop-color="#B07F1E"/></linearGradient></defs>
-      <text x="4" y="12">${kz(max)}</text>${bars}${labels}</svg>`;
+    const labels = series.map((d, i) => i % step === 0 || i === n - 1 ? `<text class="xl" x="${(pl + i * bw + bw / 2).toFixed(1)}" y="${H - 7}" text-anchor="middle">${d.day.slice(8)}/${d.day.slice(5, 7)}</text>` : "").join("");
+    chart._data = series;
+    return `<svg class="chart" id="chartSvg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Faturação por dia">
+      <defs><linearGradient id="ing" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8E5F10"/><stop offset=".35" stop-color="#F2D27A"/><stop offset=".6" stop-color="#D9A93F"/><stop offset="1" stop-color="#8E5F10"/></linearGradient>
+        <filter id="glw" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      ${grid}<text class="yl" x="${W - pr}" y="${(pt - 8).toFixed(1)}" text-anchor="end">${kz(max)}</text>
+      ${ingots}
+      ${pts.length > 1 ? `<polyline class="pulse" points="${pts.join(" ")}" filter="url(#glw)"/>` : ""}
+      ${pts.map((p) => `<circle class="pdot" cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="2.6"/>`).join("")}
+      ${labels}<line class="cursor" id="chartCursor" x1="0" x2="0" y1="${pt}" y2="${pt + ih}" visibility="hidden"/>${hits}</svg>`;
+  }
+  function bindChart() {
+    const svg = document.getElementById("chartSvg"), tip = document.getElementById("chartTip");
+    if (!svg || !tip) return;
+    const showAt = (el) => {
+      const d = chart._data[Number(el.dataset.i)];
+      const cur = document.getElementById("chartCursor");
+      const x = Number(el.getAttribute("x")) + Number(el.getAttribute("width")) / 2;
+      cur.setAttribute("x1", x); cur.setAttribute("x2", x); cur.setAttribute("visibility", "visible");
+      tip.hidden = false;
+      tip.innerHTML = `<b>${kz(d.revenue)}</b><span>${d.day.split("-").reverse().join("/")} · ${d.orders} ${d.orders === 1 ? "pedido" : "pedidos"}</span>`;
+      const r = svg.getBoundingClientRect(), box = svg.parentNode.getBoundingClientRect();
+      const px = r.left - box.left + (x / 640) * r.width;
+      tip.style.left = Math.max(8, Math.min(box.width - 150, px - 70)) + "px";
+    };
+    svg.addEventListener("pointermove", (e) => { const el = e.target.closest(".hit"); if (el) showAt(el); });
+    svg.addEventListener("pointerdown", (e) => { const el = e.target.closest(".hit"); if (el) showAt(el); });
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; document.getElementById("chartCursor").setAttribute("visibility", "hidden"); });
   }
   function orderRow(o) {
     return `<a class="li" href="#/vendas/${esc(o.id)}"><span class="av">${esc(initials(o.customer_name))}</span>
@@ -232,7 +439,7 @@
     reviewCount = r.counts.review || 0; paintNav();
     const all = Object.values(r.counts).reduce((a, b) => a + b, 0);
     const F = [["", "Todas", all], ["review", "Por confirmar", r.counts.review], ["pending", "Aguardam pagamento", r.counts.pending], ["paid", "Pagas", r.counts.paid], ["cancelled", "Canceladas", r.counts.cancelled], ["expired", "Expiradas", r.counts.expired]];
-    view().innerHTML = top("Vendas", "Confirma os comprovativos e acompanha cada pedido") + `
+    view().innerHTML = top("Vendas", "Cada comprovativo é um toque à espera de ser confirmado") + `
       <div class="filters">${F.map(([k, l, n]) => `<button data-ofilter="${k}" class="${orderFilter === k ? "on" : ""}">${l}<i>${n || 0}</i></button>`).join("")}</div>
       <div class="search">${ic("search")}<input class="in" id="oq" placeholder="Procurar por nome, telefone, e-mail ou nº do pedido" value="${esc(orderQuery)}"></div>
       <section class="card" style="padding:6px 14px"><div class="list">${r.orders.length ? r.orders.map(orderRow).join("") : `<div class="empty"><b>${orderQuery ? "Nenhum pedido encontrado" : "Sem pedidos aqui"}</b>${orderQuery ? "Experimenta outro nome ou número." : "Quando chegarem pedidos com este estado, aparecem aqui."}</div>`}</div></section>`;
@@ -268,6 +475,7 @@
           <dt>Referência válida até</dt><dd>${fullDate(o.expires_at)}</dd>
           <dt>Checkout</dt><dd>/c/${esc(o.checkout_slug || "—")}</dd>
           ${o.recovery_count ? `<dt>Contactos de recuperação</dt><dd>${o.recovery_count}</dd>` : ""}
+          ${o.affiliate_name ? `<dt>Afiliado</dt><dd>${esc(o.affiliate_name)} · comissão ${kz(o.commission)}</dd>` : ""}
           ${utm ? `<dt>Origem</dt><dd class="small">${utm}</dd>` : ""}
         </dl></div>
         <div class="card"><h2>Notas</h2><textarea class="in" id="notes" placeholder="Notas internas sobre este pedido">${esc(o.notes || "")}</textarea></div>
@@ -282,7 +490,15 @@
       const msg = { paid: `Confirmar que recebeste ${kz(o.total)} de ${o.customer_name}? O cliente recebe o acesso por e-mail.`, cancelled: "Cancelar este pedido?", pending: "Voltar a pôr este pedido como 'Aguarda pagamento'?" }[to];
       if (msg && !confirm(msg)) return;
       b.disabled = true;
-      try { await api("order_status", { id: o.id, status: to }); toast(to === "paid" ? "Pagamento confirmado ✓" : "Pedido atualizado"); close(); route(); }
+      try {
+        await api("order_status", { id: o.id, status: to });
+        if (to === "paid") {
+          const r = b.getBoundingClientRect();
+          coinBurst(r.left + r.width / 2, r.top + r.height / 2, 22);
+          toast(`✨ +${kz(o.total)} transformados em ouro`);
+        } else toast("Pedido atualizado");
+        close(); route(); loadJourney(true);
+      }
       catch (x) { toast(x.message, true); b.disabled = false; }
     });
     document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
@@ -310,7 +526,7 @@
     const r = await api("recovery");
     cache.recovery = r;
     const value = r.orders.reduce((t, o) => t + o.total, 0);
-    view().innerHTML = top("Recuperação de vendas", "Clientes que geraram a referência mas ainda não pagaram") + `
+    view().innerHTML = top("Recuperação", "Ouro que ficou no rio: traz de volta quem gerou a referência e não pagou") + `
       <div class="grid g3" style="margin-bottom:14px">
         <div class="stat" style="--c:#B7791F"><span class="k">Por recuperar</span><span class="v">${r.orders.length}</span><span class="m">${kz(value)} em pedidos abertos</span></div>
         <div class="stat" style="--c:var(--paid)"><span class="k">Recuperadas</span><span class="v">${r.recovered.n}</span><span class="m">${kz(r.recovered.v)} depois de contactar</span></div>
@@ -337,7 +553,7 @@
   async function pageProducts() {
     const [prods, cks] = await Promise.all([api("products"), api("checkouts")]);
     cache.products = prods; cache.checkouts = cks;
-    view().innerHTML = top("Produtos", "O que vendes, o preço e como o cliente recebe", `<button class="btn gold" data-act="newProduct">${ic("plus")} Novo produto</button>`) + `
+    view().innerHTML = top("Produtos", "O que as tuas mãos transformam em ouro", `<button class="btn gold" data-act="newProduct">${ic("plus")} Novo produto</button>`) + `
       <div class="grid g2 stack">${prods.length ? prods.map((p) => {
         const ck = cks.find((c) => c.product_id === p.id);
         return `<section class="card"><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<span class="av" style="width:64px;height:64px;border-radius:12px">${esc(initials(p.name))}</span>`}
@@ -376,7 +592,7 @@
   async function pageCheckouts() {
     const [cks, prods] = await Promise.all([api("checkouts"), api("products")]);
     cache.checkouts = cks; cache.products = prods;
-    view().innerHTML = top("Checkouts", "As páginas de pagamento que os teus clientes veem", `<button class="btn gold" data-act="newCheckout">${ic("plus")} Novo checkout</button>`) + `
+    view().innerHTML = top("Checkouts", "Os portões por onde o ouro entra no teu reino", `<button class="btn gold" data-act="newCheckout">${ic("plus")} Novo checkout</button>`) + `
       <div class="grid g2 stack">${cks.map((c) => {
         const conv = c.visits ? Math.round((c.paid / c.visits) * 1000) / 10 : 0;
         const cfg = c.config || {};
@@ -454,7 +670,7 @@
   // ---------- Rastreamento ----------
   async function pageTracking() {
     const prods = await api("products");
-    view().innerHTML = top("Rastreamento", "Pixels por produto: disparam no checkout de cada produto") + `
+    view().innerHTML = top("Rastreamento", "Os olhos do reino: pixels por produto, no checkout de cada um") + `
       <section class="card" style="margin-bottom:14px"><h2>Eventos enviados automaticamente</h2>
         <div class="grid g4 small">
           <div><b>PageView</b><div class="muted">ao abrir o checkout</div></div>
@@ -480,7 +696,7 @@
   async function pageHooks() {
     const r = await api("webhooks");
     cache.hooks = r;
-    view().innerHTML = top("Webhooks", "Avisa outras ferramentas (UTMify, n8n, Zapier, CRM) sempre que algo acontece", `<button class="btn gold" data-act="newHook">${ic("plus")} Novo webhook</button>`) + `
+    view().innerHTML = top("Webhooks", "Mensageiros que levam cada notícia a outros reinos (UTMify, n8n, Zapier, CRM)", `<button class="btn gold" data-act="newHook">${ic("plus")} Novo webhook</button>`) + `
       <div class="grid" style="margin-bottom:14px">${r.hooks.length ? r.hooks.map((h) => `<section class="card">
         <div class="row"><b class="sp mono" style="word-break:break-all">${esc(h.url)}</b>${h.active ? `<span class="pill s-paid">Ativo</span>` : `<span class="pill s-expired">Pausado</span>`}</div>
         <div class="muted small" style="margin:8px 0">${(h.events || []).map((e) => EVLABEL[e] || e).join(" · ")}</div>
@@ -516,7 +732,7 @@
   // ---------- Definições ----------
   async function pageSettings() {
     const [s, h] = await Promise.all([api("settings"), api("health")]);
-    view().innerHTML = top("Definições", "Pagamento, notificações e mensagens") + `
+    view().innerHTML = top("Definições", "As leis do teu reino: pagamento, notificações e segurança") + `
       <form id="settingsForm" class="grid g2 stack">
         <section class="card"><h2>Pagamento por referência</h2>
           <div class="grid g2 form2">
@@ -535,6 +751,20 @@
           </dl>
           <button type="button" class="btn" data-act="testEmail" ${h.resend ? "" : "disabled"}>${ic("mail")} Enviar e-mail de teste</button>
         </section>
+        <section class="card"><h2>${ic("shield")} Segurança</h2>
+          <dl class="kv small" style="margin:0 0 14px">
+            <dt>Força da palavra-passe</dt><dd class="${h.pw_strength >= 4 ? "ok" : h.pw_strength >= 3 ? "" : "no"}">${["Muito fraca", "Fraca", "Fraca", "Razoável", "Forte", "Muito forte"][h.pw_strength] || "—"}</dd>
+            <dt>Tentativas de entrada</dt><dd>bloqueio de 15 min após 8 erros</dd>
+            <dt>Sessão</dt><dd>expira ao fim de 14 dias</dd>
+          </dl>
+          <button type="button" class="btn red" data-act="logoutAll">Terminar sessão em todos os dispositivos</button>
+          <p class="small muted" style="margin:10px 0 0">Usa isto se perderes um telemóvel ou se alguém souber a tua palavra-passe (depois muda-a na Vercel).</p>
+        </section>
+        <section class="card"><h2>${ic("people")} Afiliados e app</h2>
+          <label class="f"><span>Comissão padrão para novos afiliados</span><div class="pfx"><input class="in" name="affiliate_pct" type="number" min="0" max="90" value="${esc(s.affiliate_pct ?? 30)}"><span>%</span></div></label>
+          <button type="button" class="btn dark" data-act="install">${ic("down")} Instalar a app Midas neste dispositivo</button>
+          <p class="small muted" style="margin:10px 0 0">No iPhone: botão Partilhar do Safari → "Adicionar ao ecrã principal".</p>
+        </section>
         <section class="card" style="grid-column:1/-1"><h2>Mensagem de recuperação (WhatsApp)</h2>
           <label class="f"><textarea class="in" name="recovery_message" rows="4">${esc(s.recovery_message)}</textarea>
           <small>Variáveis: {nome} {produto} {valor} {entidade} {referencia} {link}. O {link} abre o pedido do cliente já com a referência.</small></label>
@@ -545,10 +775,52 @@
       e.preventDefault();
       const f = e.target;
       try {
-        await api("settings_save", { entity: f.entity.value, reference: f.reference.value, reference_hours: Number(f.reference_hours.value), business_name: f.business_name.value, notify_email: f.notify_email.value.trim(), recovery_message: f.recovery_message.value });
+        await api("settings_save", { entity: f.entity.value, reference: f.reference.value, reference_hours: Number(f.reference_hours.value), business_name: f.business_name.value, notify_email: f.notify_email.value.trim(), recovery_message: f.recovery_message.value, affiliate_pct: Number(f.affiliate_pct.value) });
+        cache.settings = null;
         toast("Definições guardadas");
       } catch (x) { toast(x.message, true); }
     });
+  }
+
+  // ---------- Afiliados ----------
+  const AFSTATUS = { pending: ["Por aprovar", "s-review"], active: ["Ativo", "s-paid"], blocked: ["Bloqueado", "s-cancelled"] };
+  async function pageAffiliates() {
+    const r = await api("affiliates");
+    cache.affiliates = r;
+    const pend = r.affiliates.filter((a) => a.status === "pending").length;
+    const due = r.affiliates.reduce((t, a) => t + a.due, 0);
+    view().innerHTML = top("Afiliados", "Os aliados que espalham o teu toque e ganham com ele") + `
+      <div class="grid g3" style="margin-bottom:14px">
+        <div class="stat" style="--c:var(--gold)"><span class="k">Por aprovar</span><span class="v">${pend}</span><span class="m">pedidos novos</span></div>
+        <div class="stat" style="--c:var(--paid)"><span class="k">Afiliados ativos</span><span class="v">${r.affiliates.filter((a) => a.status === "active").length}</span><span class="m">comissão padrão ${r.default_pct}%</span></div>
+        <div class="stat" style="--c:#B7791F"><span class="k">Comissões a pagar</span><span class="v" style="font-size:22px">${kz(due)}</span><span class="m">de vendas já confirmadas</span></div>
+      </div>
+      <section class="card" style="margin-bottom:14px"><h2>Página de inscrição</h2>
+        <p class="small muted" style="margin:0 0 6px">Partilha este link com quem quer vender o teu produto. Os pedidos aparecem aqui para aprovares.</p>
+        <div class="linkbox"><code>${esc(r.site)}/afiliados</code><a class="btn sm" href="/afiliados" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc(r.site)}/afiliados">Copiar</button></div></section>
+      <section class="card" style="padding:6px 14px"><div class="list">${r.affiliates.length ? r.affiliates.map((a) => `
+        <div class="li" style="cursor:default;flex-wrap:wrap"><span class="av">${esc(initials(a.name))}</span>
+          <span class="t"><b>${esc(a.name)} <span class="muted small">· ${esc(a.code)}</span></b><span>+244 ${esc(fmtPhone(a.phone))} · ${a.commission_pct}% · ${a.sales} vendas · ${kz(a.revenue)}</span>${a.channel ? `<span>${esc(a.channel)}</span>` : ""}</span>
+          <span class="row">${(() => { const st = AFSTATUS[a.status] || [a.status, ""]; return `<span class="pill ${st[1]}">${st[0]}</span>`; })()}
+            ${a.status === "pending" ? `<button class="btn sm green" data-aff-approve="${a.id}">Aprovar</button>` : ""}
+            ${a.status === "active" ? `<a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/244${esc(a.phone)}?text=${encodeURIComponent(`Olá ${a.name.split(" ")[0]}! O teu acesso de afiliado foi aprovado. O teu painel com os teus links e comissões: ${r.site}/afiliado?k=${a.token}`)}">${ic("wa")} Enviar painel</a>` : ""}
+            ${a.due > 0 ? `<button class="btn sm" data-aff-pay="${a.id}">Marcar ${kz(a.due)} como pago</button>` : ""}
+            <button class="btn sm" data-aff-edit="${a.id}">Editar</button>
+          </span></div>`).join("") : `<div class="empty"><b>Ainda sem aliados</b>Partilha a página de inscrição para começares a receber pedidos.</div>`}</div></section>`;
+  }
+  function affiliateModal(a) {
+    modal("Editar afiliado", `
+      <label class="f"><span>Nome</span><input class="in" name="name" value="${esc(a.name)}"></label>
+      <div class="grid g2 form2"><label class="f"><span>Telefone</span><input class="in" name="phone" value="${esc(a.phone)}" inputmode="numeric"></label>
+      <label class="f"><span>Comissão</span><div class="pfx"><input class="in" name="commission_pct" type="number" min="0" max="90" value="${a.commission_pct}"><span>%</span></div></label></div>
+      <label class="f"><span>E-mail</span><input class="in" name="email" value="${esc(a.email)}"></label>
+      <label class="f"><span>Estado</span><select class="in" name="status">${Object.entries(AFSTATUS).map(([k, v]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label>
+      <div class="linkbox"><code>${esc(cache.affiliates.site)}/afiliado?k=${esc(a.token)}</code><button type="button" class="btn sm" data-copy="${esc(cache.affiliates.site)}/afiliado?k=${esc(a.token)}">Copiar painel</button></div>
+      <p class="small muted">O link do painel é privado: dá acesso às comissões deste afiliado.</p>
+    `, async (f) => {
+      await api("affiliate_save", { id: a.id, name: f.name.value, phone: f.phone.value, email: f.email.value, commission_pct: Number(f.commission_pct.value), status: f.status.value });
+      toast("Afiliado guardado"); route();
+    }, `<button type="button" class="btn red" data-aff-del="${a.id}">Apagar</button>`);
   }
 
   // ---------- Modal genérico ----------
@@ -587,7 +859,7 @@
 
   // ---------- Ações globais ----------
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-bump-toggle],[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
+    const t = e.target.closest("[data-dl],[data-aff-approve],[data-aff-pay],[data-aff-edit],[data-aff-del],[data-bump-toggle],[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
     if (!t) return;
     const d = t.dataset;
     try {
@@ -612,6 +884,13 @@
       else if (d.editHook) hookModal(cache.hooks.hooks.find((h) => h.id === Number(d.editHook)));
       else if (d.delHook) { if (confirm("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
       else if (d.testHook) { t.disabled = true; const r = await api("webhook_test", { id: Number(d.testHook) }); toast("Resposta: " + r.status); route(); }
+      else if (d.dl) { await downloadPlaque(d.dl); }
+      else if (d.act === "install") { await installApp(); }
+      else if (d.act === "logoutAll") { if (confirm("Terminar a sessão em todos os dispositivos? Continuas com a sessão aberta neste.")) { await api("logout_all", {}); toast("Sessões terminadas nos outros dispositivos"); } }
+      else if (d.affApprove) { const a = cache.affiliates.affiliates.find((x) => x.id === Number(d.affApprove)); await api("affiliate_save", { ...a, status: "active" }); toast("Afiliado aprovado. Envia-lhe o painel pelo WhatsApp."); pageAffiliates(); }
+      else if (d.affPay) { if (confirm("Confirmas que já pagaste estas comissões ao afiliado?")) { const r = await api("affiliate_payout", { id: Number(d.affPay) }); toast(`${kz(r.total)} marcados como pagos`); pageAffiliates(); } }
+      else if (d.affEdit) affiliateModal(cache.affiliates.affiliates.find((x) => x.id === Number(d.affEdit)));
+      else if (d.affDel) { if (confirm("Apagar este afiliado? As vendas dele ficam sem afiliado.")) { document.querySelector(".modal-bg").remove(); await api("affiliate_delete", { id: Number(d.affDel) }); toast("Afiliado apagado"); pageAffiliates(); } }
       else if (d.bumpToggle) {
         const [cid, idx, to] = d.bumpToggle.split(":").map(Number);
         t.disabled = true;
@@ -634,6 +913,23 @@
     } catch (x) { toast(x.message, true); }
   });
   window.addEventListener("hashchange", () => { if (document.getElementById("view")) route(); });
+
+  // ---------- App instalável (PWA) ----------
+  let deferredInstall = null;
+  const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+  function updateInstallButtons() {
+    document.querySelectorAll('[data-act="install"]').forEach((b) => { b.hidden = isStandalone() || !(deferredInstall || isIOS()); });
+  }
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; updateInstallButtons(); });
+  window.addEventListener("appinstalled", () => { deferredInstall = null; updateInstallButtons(); toast("Midas instalada ✓"); });
+  async function installApp() {
+    if (isStandalone()) return toast("A Midas já está instalada neste dispositivo.");
+    if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; updateInstallButtons(); return; }
+    if (isIOS()) return toast("No Safari: botão Partilhar → Adicionar ao ecrã principal");
+    toast("Abre o menu do navegador e escolhe “Instalar app” ou “Adicionar ao ecrã principal”.");
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/midas-sw.js", { scope: "/midas" }).catch(() => {});
 
   // ---------- Arranque ----------
   (async () => {

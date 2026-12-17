@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 
 const COOKIE = "midas_session";
-const TTL = 60 * 60 * 24 * 30; // 30 dias
+const TTL = 60 * 60 * 24 * 14; // 14 dias
 
 function secret() {
   const base = process.env.SESSION_SECRET || (process.env.ADMIN_PASSWORD || "") + "|" + (process.env.DATABASE_URL || process.env.POSTGRES_URL || "");
@@ -12,6 +12,21 @@ function sign(payload) {
   return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
+export function passwordStrength() {
+  const p = process.env.ADMIN_PASSWORD || "";
+  let score = 0;
+  if (p.length >= 10) score++;
+  if (p.length >= 14) score++;
+  if (/[a-z]/.test(p) && /[A-Z]/.test(p)) score++;
+  if (/\d/.test(p)) score++;
+  if (/[^A-Za-z0-9]/.test(p)) score++;
+  return score; // 0 a 5
+}
+
+export function clientIp(req) {
+  return String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim().slice(0, 64) || "?";
+}
+
 export function passwordOk(input) {
   const real = process.env.ADMIN_PASSWORD || "";
   if (!real) throw Object.assign(new Error("Define a variável ADMIN_PASSWORD na Vercel para entrar no painel."), { status: 500 });
@@ -20,9 +35,9 @@ export function passwordOk(input) {
   return crypto.timingSafeEqual(a, b);
 }
 
-export function sessionCookie(req) {
+export function sessionCookie(req, version = 1) {
   const exp = Math.floor(Date.now() / 1000) + TTL;
-  const payload = "admin." + exp;
+  const payload = "admin." + exp + "." + version;
   const token = payload + "." + sign(payload);
   const secure = (req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${TTL}${secure}`;
@@ -30,7 +45,7 @@ export function sessionCookie(req) {
 
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-export function isAuthed(req) {
+export function isAuthed(req, version = 1) {
   const raw = req.headers.cookie || "";
   const m = raw.split(/;\s*/).find((c) => c.startsWith(COOKIE + "="));
   if (!m) return false;
@@ -41,6 +56,6 @@ export function isAuthed(req) {
   let expected;
   try { expected = sign(payload); } catch { return false; }
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return false;
-  const exp = Number(payload.split(".")[1]);
-  return exp > Date.now() / 1000;
+  const [, exp, v] = payload.split(".");
+  return Number(exp) > Date.now() / 1000 && Number(v || 1) === Number(version);
 }

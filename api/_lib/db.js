@@ -57,6 +57,9 @@ const DEFAULT_SETTINGS = {
   notify_email: "",
   support_whatsapp: "",
   reference_hours: 24,
+  affiliate_pct: 30,
+  milestones_seen: [],
+  session_v: 1,
   recovery_message:
     "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}",
 };
@@ -108,6 +111,23 @@ async function migrate(run) {
        created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
     `CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status, created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS orders_created_idx ON orders(created_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS affiliates (
+       id SERIAL PRIMARY KEY,
+       code TEXT NOT NULL UNIQUE,
+       token TEXT NOT NULL UNIQUE,
+       name TEXT NOT NULL,
+       phone TEXT NOT NULL DEFAULT '',
+       email TEXT NOT NULL DEFAULT '',
+       channel TEXT NOT NULL DEFAULT '',
+       commission_pct INTEGER NOT NULL DEFAULT 30,
+       status TEXT NOT NULL DEFAULT 'pending',
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS affiliate_id INTEGER REFERENCES affiliates(id) ON DELETE SET NULL`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission_paid_at TIMESTAMPTZ`,
+    `CREATE INDEX IF NOT EXISTS orders_aff_idx ON orders(affiliate_id)`,
+    `CREATE TABLE IF NOT EXISTS hits (key TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS hits_key_idx ON hits(key, at)`,
     `CREATE TABLE IF NOT EXISTS webhooks (
        id SERIAL PRIMARY KEY,
        url TEXT NOT NULL,
@@ -122,7 +142,7 @@ async function migrate(run) {
   // Supabase: liga o RLS para a API pública (anon key) não conseguir ler estas tabelas.
   // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
   if (!process.env.MIDAS_TEST_PGLITE) {
-    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks"]) {
+    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits"]) {
       await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
     }
   }
@@ -184,4 +204,17 @@ export async function setSettings(patch) {
 // Marca como expirados os pedidos pendentes fora do prazo
 export async function expireOld() {
   await q(`UPDATE orders SET status = 'expired' WHERE status = 'pending' AND expires_at < now()`);
+}
+
+// Limite simples de pedidos: devolve true se a chave já passou o máximo na janela
+export async function limited(key, max, windowSec) {
+  const r = await q(`SELECT COUNT(*)::int AS n FROM hits WHERE key = $1 AND at > now() - ($2 || ' seconds')::interval`, [key, String(windowSec)]);
+  return r[0].n >= max;
+}
+export async function hit(key) {
+  await q(`INSERT INTO hits (key) VALUES ($1)`, [key]);
+  if (Math.random() < 0.05) await q(`DELETE FROM hits WHERE at < now() - interval '2 days'`);
+}
+export async function clearHits(key) {
+  await q(`DELETE FROM hits WHERE key = $1`, [key]);
 }

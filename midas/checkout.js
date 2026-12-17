@@ -38,6 +38,14 @@
     return saved;
   })();
 
+  // Afiliado: ?ref=CODIGO fica guardado 30 dias (último clique)
+  const affRef = (() => {
+    const r = (params.get("ref") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+    if (r) store.set("midas_ref", { r, t: Date.now() });
+    const v = store.get("midas_ref");
+    return v && v.r && Date.now() - v.t < 30 * 864e5 ? v.r : "";
+  })();
+
   // ---------- Pixels ----------
   function loadPixels(p) {
     if (!p) return;
@@ -194,7 +202,7 @@
     ripple(btn, lastPointer);
     btn.classList.add("busy");
     try {
-      const o = await api("a=order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, name, phone, email, bumps: chosenBumps(), utm }) });
+      const o = await api("a=order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, name, phone, email, bumps: chosenBumps(), utm, ref: affRef }) });
       store.set(BUYER, { name, phone, email });
       store.set(KEY, { id: o.id, t: o.token });
       order = o;

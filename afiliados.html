@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Programa de afiliados</title>
+  <meta name="theme-color" content="#F4F3EF">
+  <link rel="icon" type="image/png" href="/protocolo-monjaro-favicon.png">
+  <link rel="preload" href="/midas/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/midas/aff.css?v=1">
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <p class="kicker" id="biz">Programa de afiliados</p>
+      <h1>Ganha <span id="pct">30%</span> por cada venda que indicares</h1>
+      <p class="lead">Partilha o teu link com quem precisa do protocolo. Quando a pessoa compra, a comissão é tua.</p>
+    </header>
+
+    <section class="card how">
+      <h2>Como funciona</h2>
+      <ol>
+        <li><b>Inscreve-te</b> com o formulário abaixo.</li>
+        <li><b>Aprovamos o teu pedido</b> e recebes no WhatsApp o teu painel com o teu link.</li>
+        <li><b>Partilhas o link</b> no WhatsApp, no Instagram, no TikTok ou onde quiseres.</li>
+        <li><b>Acompanhas as tuas vendas</b> no teu painel e recebes as comissões.</li>
+      </ol>
+    </section>
+
+    <form class="card" id="f" novalidate>
+      <h2>Quero ser afiliado</h2>
+      <label class="field"><span>Nome completo</span><input name="name" autocomplete="name" required maxlength="120"></label>
+      <label class="field"><span>WhatsApp</span><span class="pfx"><i>+244</i><input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="923 000 000" required maxlength="11"></span></label>
+      <label class="field"><span>E-mail (opcional)</span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160"></label>
+      <label class="field"><span>Onde vais divulgar?</span><textarea name="channel" rows="3" maxlength="300" placeholder="Ex.: grupo de WhatsApp com 200 mulheres, Instagram com 5 mil seguidores…"></textarea></label>
+      <label class="agree"><input type="checkbox" name="agree" required> Comprometo-me a não fazer spam nem a prometer resultados que o produto não garante.</label>
+      <button class="btn" type="submit">Enviar o meu pedido</button>
+      <p class="err" id="err" role="alert"></p>
+    </form>
+
+    <section class="card done" id="done" hidden>
+      <h2>Pedido recebido ✓</h2>
+      <p>Vamos analisar o teu pedido. Quando for aprovado, recebes no WhatsApp o link do teu painel de afiliado.</p>
+    </section>
+  </main>
+  <script src="/midas/aff.js?v=1"></script>
+</body>
+</html>

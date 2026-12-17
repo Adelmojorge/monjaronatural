@@ -1,7 +1,7 @@
 // API do painel Midas (protegida por sessão)
-import { q, one, getSettings, setSettings, expireOld } from "./_lib/db.js";
+import { q, one, getSettings, setSettings, expireOld, limited, hit, clearHits } from "./_lib/db.js";
 import { send, fail, readJson, readRaw, query, siteUrl, rid, clean, slugify, safeUrl, isEmail, kz, wrap } from "./_lib/util.js";
-import { passwordOk, sessionCookie, clearCookie, isAuthed } from "./_lib/auth.js";
+import { passwordOk, sessionCookie, clearCookie, isAuthed, passwordStrength, clientIp } from "./_lib/auth.js";
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
 import { sendEmail, accessEmail, recoveryEmail, saleEmail } from "./_lib/email.js";
 
@@ -15,6 +15,7 @@ function resendHelp(err, to) {
 const STATUSES = ["pending", "review", "paid", "cancelled", "expired"];
 const ORDER_COLS = `o.id, o.token, o.checkout_id, o.product_id, o.customer_name, o.customer_phone, o.customer_email, o.items, o.total, o.status,
   (o.proof_file IS NOT NULL) AS has_proof, o.utm, o.notes, o.recovery_count, o.recovered_at, o.expires_at, o.proof_at, o.paid_at, o.cancelled_at, o.created_at,
+  o.affiliate_id, o.commission, (SELECT name FROM affiliates af WHERE af.id = o.affiliate_id) AS affiliate_name,
   p.name AS product_name, c.slug AS checkout_slug`;
 
 function cleanPixels(px = {}) {
@@ -66,12 +67,26 @@ export default wrap(async (req, res) => {
 
   // ---------- Sessão ----------
   if (a === "login" && M === "POST") {
+    const ip = clientIp(req);
+    if (await limited("login:" + ip, 8, 900)) return fail(res, 429, "Demasiadas tentativas. Por segurança, espera 15 minutos e tenta outra vez.");
     const b = await readJson(req);
-    if (!passwordOk(b.password)) { await new Promise((r) => setTimeout(r, 600)); return fail(res, 401, "Palavra-passe incorreta."); }
-    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req) });
+    if (!passwordOk(b.password)) {
+      await hit("login:" + ip);
+      await new Promise((r) => setTimeout(r, 700));
+      return fail(res, 401, "Palavra-passe incorreta.");
+    }
+    await clearHits("login:" + ip);
+    const s0 = await getSettings();
+    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, s0.session_v || 1) });
   }
   if (a === "logout") return send(res, 200, { ok: true }, { "Set-Cookie": clearCookie() });
-  if (!isAuthed(req)) return fail(res, 401, "Sessão terminada. Entra novamente.");
+  const S0 = await getSettings();
+  if (!isAuthed(req, S0.session_v || 1)) return fail(res, 401, "Sessão terminada. Entra novamente.");
+  if (a === "logout_all" && M === "POST") {
+    const v = (Number(S0.session_v) || 1) + 1;
+    await setSettings({ session_v: v });
+    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
+  }
   if (a === "me") return send(res, 200, { ok: true });
 
   // ---------- Estado da configuração ----------
@@ -79,7 +94,7 @@ export default wrap(async (req, res) => {
     let db = true;
     try { await q("SELECT 1"); } catch { db = false; }
     const s = db ? await getSettings() : {};
-    return send(res, 200, { db, resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "Midas <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
+    return send(res, 200, { db, pw_strength: passwordStrength(), resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "Midas <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
   }
 
   // ---------- Dashboard ----------
@@ -102,6 +117,51 @@ export default wrap(async (req, res) => {
     const by = Object.fromEntries(STATUSES.map((s) => [s, { n: 0, v: 0 }]));
     for (const r of counts) by[r.status] = { n: r.n, v: Number(r.v) };
     return send(res, 200, { days, by, series: series.map((r) => ({ ...r, revenue: Number(r.revenue) })), top: top.map((t) => ({ ...t, v: Number(t.v) })), visits: visits.v, recent });
+  }
+
+  // ---------- Jornada de Midas ----------
+  if (a === "journey") {
+    const r = await one(`SELECT COALESCE(SUM(total),0)::bigint AS v, COUNT(*)::int AS n, MIN(paid_at) AS first FROM orders WHERE status='paid'`);
+    const best = await one(`SELECT COALESCE(MAX(d.v),0)::bigint AS v FROM (SELECT SUM(total) AS v FROM orders WHERE status='paid' GROUP BY (paid_at AT TIME ZONE 'Africa/Luanda')::date) d`);
+    const today = await one(`SELECT COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE status='paid' AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = (now() AT TIME ZONE 'Africa/Luanda')::date`);
+    return send(res, 200, { total: Number(r.v), sales: r.n, first_sale: r.first, best_day: Number(best.v), today: Number(today.v), seen: Array.isArray(S0.milestones_seen) ? S0.milestones_seen : [] });
+  }
+  if (a === "journey_seen" && M === "POST") {
+    const b = await readJson(req);
+    const seen = new Set(Array.isArray(S0.milestones_seen) ? S0.milestones_seen : []);
+    for (const m of (Array.isArray(b.ids) ? b.ids : [])) seen.add(clean(m, 20));
+    await setSettings({ milestones_seen: [...seen] });
+    return send(res, 200, { ok: true });
+  }
+
+  // ---------- Afiliados ----------
+  if (a === "affiliates") {
+    const rows = await q(`SELECT a.*,
+        COALESCE((SELECT COUNT(*) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid'),0)::int AS sales,
+        COALESCE((SELECT SUM(total) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid'),0)::bigint AS revenue,
+        COALESCE((SELECT SUM(commission) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid' AND o.commission_paid_at IS NULL),0)::bigint AS due,
+        COALESCE((SELECT SUM(commission) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid' AND o.commission_paid_at IS NOT NULL),0)::bigint AS paid_out
+      FROM affiliates a ORDER BY CASE a.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, a.created_at DESC`);
+    return send(res, 200, { affiliates: rows.map((r) => ({ ...r, revenue: Number(r.revenue), due: Number(r.due), paid_out: Number(r.paid_out) })), default_pct: Number(S0.affiliate_pct) || 30, site: siteUrl(req) });
+  }
+  if (a === "affiliate_save" && M === "POST") {
+    const b = await readJson(req);
+    const pct = Math.max(0, Math.min(90, Math.round(Number(b.commission_pct) || 0)));
+    const status = ["pending", "active", "blocked"].includes(b.status) ? b.status : "pending";
+    const [row] = await q(`UPDATE affiliates SET name=$1, phone=$2, email=$3, commission_pct=$4, status=$5 WHERE id=$6 RETURNING *`,
+      [clean(b.name, 120), clean(b.phone, 20).replace(/\D/g, ""), clean(b.email, 160), pct, status, b.id]);
+    if (!row) return fail(res, 404, "Afiliado não encontrado.");
+    return send(res, 200, row);
+  }
+  if (a === "affiliate_payout" && M === "POST") {
+    const b = await readJson(req);
+    const r = await q(`UPDATE orders SET commission_paid_at = now() WHERE affiliate_id=$1 AND status='paid' AND commission_paid_at IS NULL RETURNING commission`, [b.id]);
+    return send(res, 200, { ok: true, total: r.reduce((t, x) => t + x.commission, 0) });
+  }
+  if (a === "affiliate_delete" && M === "POST") {
+    const b = await readJson(req);
+    await q(`DELETE FROM affiliates WHERE id=$1`, [b.id]);
+    return send(res, 200, { ok: true });
   }
 
   // ---------- Vendas ----------
@@ -290,6 +350,7 @@ export default wrap(async (req, res) => {
     if ("support_whatsapp" in b) patch.support_whatsapp = clean(b.support_whatsapp, 20).replace(/\D/g, "");
     if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
     if ("recovery_message" in b) patch.recovery_message = clean(b.recovery_message, 1000);
+    if ("affiliate_pct" in b) patch.affiliate_pct = Math.max(0, Math.min(90, Math.round(Number(b.affiliate_pct) || 0)));
     await setSettings(patch);
     return send(res, 200, await getSettings());
   }

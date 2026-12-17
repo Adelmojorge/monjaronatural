@@ -1,0 +1,18 @@
+{
+  "name": "Midas",
+  "short_name": "Midas",
+  "description": "Tudo o que tocas vira venda.",
+  "id": "/midas",
+  "start_url": "/midas",
+  "scope": "/midas",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1C1712",
+  "theme_color": "#1C1712",
+  "lang": "pt",
+  "icons": [
+    { "src": "/midas/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/midas/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/midas/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
