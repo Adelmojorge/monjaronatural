@@ -5,6 +5,13 @@ import { passwordOk, sessionCookie, clearCookie, isAuthed } from "./_lib/auth.js
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
 import { sendEmail, accessEmail, recoveryEmail, saleEmail } from "./_lib/email.js";
 
+function resendHelp(err, to) {
+  if (/own email|testing emails|verify a domain/i.test(err || "")) {
+    return `O Resend só envia para o e-mail da tua conta Resend até verificares um domínio. Não foi possível enviar para ${to}.`;
+  }
+  return "O Resend recusou o envio" + (err ? `: ${err}` : ". Confirma a chave e o remetente.");
+}
+
 const STATUSES = ["pending", "review", "paid", "cancelled", "expired"];
 const ORDER_COLS = `o.id, o.token, o.checkout_id, o.product_id, o.customer_name, o.customer_phone, o.customer_email, o.items, o.total, o.status,
   (o.proof_file IS NOT NULL) AS has_proof, o.utm, o.notes, o.recovery_count, o.recovered_at, o.expires_at, o.proof_at, o.paid_at, o.cancelled_at, o.created_at,
@@ -168,7 +175,7 @@ export default wrap(async (req, res) => {
     const link = `${site}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
     await q(`UPDATE orders SET recovery_count = recovery_count + 1, recovered_at = now(), status = CASE WHEN status='expired' THEN 'pending' ELSE status END, expires_at = GREATEST(expires_at, now() + interval '24 hours') WHERE id=$1`, [o.id]);
     const r = await sendEmail({ to: o.customer_email, ...recoveryEmail({ site, order: o, productName: o.product_name || "o teu produto", link, entity: s.entity, reference: s.reference }) });
-    if (!r.ok) return fail(res, 502, "O Resend recusou o envio. Confirma o domínio do remetente (EMAIL_FROM).");
+    if (!r.ok) return fail(res, 502, resendHelp(r.error, o.customer_email));
     return send(res, 200, { ok: true });
   }
 
@@ -276,7 +283,7 @@ export default wrap(async (req, res) => {
     if (!s.notify_email) return fail(res, 400, "Escreve primeiro o e-mail de notificações.");
     const mail = saleEmail({ site: siteUrl(req), order: { id: "MD-TESTE", total: 4900, customer_name: "Cliente de teste", customer_phone: "923000000", items: [{ name: "Produto de teste" }] }, productName: "Produto de teste" });
     const r = await sendEmail({ to: s.notify_email, ...mail, subject: "[Teste] " + mail.subject });
-    if (!r.ok) return fail(res, 502, "O Resend recusou o envio. Confirma a chave e o remetente.");
+    if (!r.ok) return fail(res, 502, resendHelp(r.error, s.notify_email));
     return send(res, 200, { ok: true });
   }
 

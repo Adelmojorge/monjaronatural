@@ -14,8 +14,13 @@ export async function sendEmail({ to, subject, html, text }) {
       body: JSON.stringify({ from, to: Array.isArray(to) ? to : [to], subject, html, text }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!r.ok) console.error("Resend", r.status, await r.text());
-    return { ok: r.ok };
+    if (!r.ok) {
+      const body = await r.text();
+      console.error("Resend", r.status, body);
+      let msg = ""; try { msg = JSON.parse(body).message || ""; } catch (_) {}
+      return { ok: false, error: msg };
+    }
+    return { ok: true };
   } catch (e) {
     console.error("Resend", e.message);
     return { ok: false };

@@ -51,7 +51,6 @@
         if (e.isIntersecting) { sv.play().catch(() => {}); } else { sv.pause(); }
       }), { threshold: 0.4 }).observe(sv);
     }
-    try { if (typeof window.fbq === "function") window.fbq("trackCustom", "VSL_Pitch"); } catch (_) {}
     if (scroll) setTimeout(() => {
       const top = sales.getBoundingClientRect().top + window.scrollY - window.innerHeight + 130;
       if (window.scrollY < top) window.scrollTo({ top, behavior: "smooth" });
@@ -170,9 +169,6 @@
   const qs = location.search.replace(/^\?/, "").split("&").filter((p) => p && !/^pv=/.test(p)).join("&");
   document.querySelectorAll(".js-checkout").forEach((a) => {
     if (qs) a.href += (a.href.includes("?") ? "&" : "?") + qs;
-    a.addEventListener("click", () => {
-      try { if (typeof window.fbq === "function") window.fbq("track", "Lead"); } catch (_) {}
-    });
   });
 
   const y = $("year");
