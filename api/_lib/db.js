@@ -1,7 +1,12 @@
-// Ligação à base de dados (Postgres via Neon / Vercel Postgres).
-import { neon } from "@neondatabase/serverless";
+// Ligação à base de dados Postgres do Supabase.
+// Usa a "Transaction pooler" (porta 6543) do Supabase: ideal para funções serverless.
+import postgres from "postgres";
 
 let _q = null;
+
+export function dbUrl() {
+  return process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL_NON_POOLING || "";
+}
 
 async function getQuery() {
   if (_q) return _q;
@@ -12,10 +17,22 @@ async function getQuery() {
     _q = async (text, params = []) => (await db.query(text, params)).rows;
     return _q;
   }
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL_UNPOOLED;
-  if (!url) throw Object.assign(new Error("Base de dados não configurada (DATABASE_URL em falta)."), { status: 500 });
-  const sql = neon(url);
-  _q = (text, params = []) => sql(text, params);
+  let url = dbUrl();
+  try { const u = new URL(url); for (const k of [...u.searchParams.keys()]) u.searchParams.delete(k); url = u.toString(); } catch (_) {}
+  if (!url) throw Object.assign(new Error("Base de dados não configurada: falta a variável DATABASE_URL (Supabase) na Vercel."), { status: 500 });
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  const sql = globalThis.__midasSql || (globalThis.__midasSql = postgres(url, {
+    prepare: false,            // obrigatório com o pooler do Supabase (modo transação)
+    ssl: local ? false : "require",
+    max: 1,
+    idle_timeout: 20,
+    connect_timeout: 15,
+    onnotice: () => {},
+  }));
+  _q = async (text, params = []) => {
+    const rows = await sql.unsafe(text, params);
+    return Array.from(rows);
+  };
   return _q;
 }
 
@@ -102,8 +119,15 @@ async function migrate(run) {
        created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   ];
   for (const s of stmts) await run(s);
+  // Supabase: liga o RLS para a API pública (anon key) não conseguir ler estas tabelas.
+  // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
+  if (!process.env.MIDAS_TEST_PGLITE) {
+    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks"]) {
+      await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
+    }
+  }
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-    await run(`INSERT INTO settings(key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO NOTHING`, [k, JSON.stringify(v)]);
+    await run(`INSERT INTO settings(key, value) VALUES ($1, $2::text::jsonb) ON CONFLICT (key) DO NOTHING`, [k, JSON.stringify(v)]);
   }
   await seed(run);
 }
@@ -130,7 +154,7 @@ async function seed(run) {
     ];
     for (const p of P) {
       const r = await run(`INSERT INTO products (name, description, price, image_url) VALUES ($1,$2,$3,$4) RETURNING id`, [p.name, p.description, p.price, p.image]);
-      await run(`INSERT INTO checkouts (slug, product_id, config) VALUES ($1,$2,$3::jsonb) ON CONFLICT (slug) DO NOTHING`, [p.slug, r[0].id, JSON.stringify(p.cfg)]);
+      await run(`INSERT INTO checkouts (slug, product_id, config) VALUES ($1,$2,$3::text::jsonb) ON CONFLICT (slug) DO NOTHING`, [p.slug, r[0].id, JSON.stringify(p.cfg)]);
     }
   }
   await run(`INSERT INTO settings(key, value) VALUES ('seeded', 'true'::jsonb) ON CONFLICT (key) DO NOTHING`);
@@ -147,7 +171,7 @@ export async function getSettings() {
 export async function setSettings(patch) {
   for (const [k, v] of Object.entries(patch)) {
     if (!(k in DEFAULT_SETTINGS)) continue;
-    await q(`INSERT INTO settings(key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [k, JSON.stringify(v)]);
+    await q(`INSERT INTO settings(key, value) VALUES ($1, $2::text::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [k, JSON.stringify(v)]);
   }
 }
 

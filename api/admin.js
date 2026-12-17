@@ -45,7 +45,7 @@ function cleanCheckoutConfig(cfg = {}) {
 async function deliverAccess(req, order) {
   if (!order.customer_email) return;
   const ids = (order.items || []).map((i) => i.product_id);
-  const products = await q(`SELECT name, delivery_url, delivery_note FROM products WHERE id = ANY($1::int[])`, [ids]);
+  const products = await q(`SELECT name, delivery_url, delivery_note FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]);
   const useful = products.filter((p) => p.delivery_url || p.delivery_note);
   if (!useful.length) return;
   await sendEmail({ to: order.customer_email, ...accessEmail({ site: siteUrl(req), order, products: useful }) });
@@ -190,7 +190,7 @@ export default wrap(async (req, res) => {
       // Cria logo um checkout para o produto novo
       let slug = slugify(name) || "produto";
       if (await one(`SELECT 1 FROM checkouts WHERE slug=$1`, [slug])) slug += "-" + row.id;
-      await q(`INSERT INTO checkouts (slug, product_id, config) VALUES ($1,$2,$3::jsonb)`, [slug, row.id, JSON.stringify(cleanCheckoutConfig({ guarantee_days: 7, badges: ["No telemóvel", "Acesso imediato"] }))]);
+      await q(`INSERT INTO checkouts (slug, product_id, config) VALUES ($1,$2,$3::text::jsonb)`, [slug, row.id, JSON.stringify(cleanCheckoutConfig({ guarantee_days: 7, badges: ["No telemóvel", "Acesso imediato"] }))]);
     }
     return send(res, 200, row);
   }
@@ -203,7 +203,7 @@ export default wrap(async (req, res) => {
   }
   if (a === "pixels_save" && M === "POST") {
     const b = await readJson(req);
-    await q(`UPDATE products SET pixels=$1::jsonb WHERE id=$2`, [JSON.stringify(cleanPixels(b.pixels)), b.id]);
+    await q(`UPDATE products SET pixels=$1::text::jsonb WHERE id=$2`, [JSON.stringify(cleanPixels(b.pixels)), b.id]);
     return send(res, 200, { ok: true });
   }
 
@@ -224,8 +224,8 @@ export default wrap(async (req, res) => {
     if (clash && clash.id !== Number(b.id)) return fail(res, 409, "Já existe um checkout com esse endereço.");
     const cfg = JSON.stringify(cleanCheckoutConfig(b.config));
     let row;
-    if (b.id) [row] = await q(`UPDATE checkouts SET slug=$1, product_id=$2, config=$3::jsonb, active=$4 WHERE id=$5 RETURNING *`, [slug, b.product_id, cfg, b.active !== false, b.id]);
-    else [row] = await q(`INSERT INTO checkouts (slug, product_id, config, active) VALUES ($1,$2,$3::jsonb,$4) RETURNING *`, [slug, b.product_id, cfg, b.active !== false]);
+    if (b.id) [row] = await q(`UPDATE checkouts SET slug=$1, product_id=$2, config=$3::text::jsonb, active=$4 WHERE id=$5 RETURNING *`, [slug, b.product_id, cfg, b.active !== false, b.id]);
+    else [row] = await q(`INSERT INTO checkouts (slug, product_id, config, active) VALUES ($1,$2,$3::text::jsonb,$4) RETURNING *`, [slug, b.product_id, cfg, b.active !== false]);
     return send(res, 200, row);
   }
   if (a === "checkout_delete" && M === "POST") {
@@ -243,8 +243,8 @@ export default wrap(async (req, res) => {
     const events = (Array.isArray(b.events) ? b.events : []).filter((e) => EVENTS.includes(e));
     if (!events.length) return fail(res, 400, "Escolhe pelo menos um evento.");
     let row;
-    if (b.id) [row] = await q(`UPDATE webhooks SET url=$1, events=$2::jsonb, active=$3 WHERE id=$4 RETURNING *`, [url, JSON.stringify(events), b.active !== false, b.id]);
-    else [row] = await q(`INSERT INTO webhooks (url, events, secret, active) VALUES ($1,$2::jsonb,$3,$4) RETURNING *`, [url, JSON.stringify(events), "whsec_" + rid(18), b.active !== false]);
+    if (b.id) [row] = await q(`UPDATE webhooks SET url=$1, events=$2::text::jsonb, active=$3 WHERE id=$4 RETURNING *`, [url, JSON.stringify(events), b.active !== false, b.id]);
+    else [row] = await q(`INSERT INTO webhooks (url, events, secret, active) VALUES ($1,$2::text::jsonb,$3,$4) RETURNING *`, [url, JSON.stringify(events), "whsec_" + rid(18), b.active !== false]);
     return send(res, 200, row);
   }
   if (a === "webhook_delete" && M === "POST") { const b = await readJson(req); await q(`DELETE FROM webhooks WHERE id=$1`, [b.id]); return send(res, 200, { ok: true }); }

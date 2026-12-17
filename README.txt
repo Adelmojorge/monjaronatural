@@ -43,10 +43,15 @@ MIDAS · PLATAFORMA DE VENDAS
 - Pagamento manual por referência (Entidade/Referência em Definições). O cliente envia o comprovativo,
   tu recebes e-mail "Venda realizada" e confirmas no painel; o cliente recebe o link de acesso por e-mail.
 
-CONFIGURAÇÃO NA VERCEL (uma vez)
-1. Storage > Create Database > Neon (Postgres, plano grátis) > ligar a este projeto.
-   Isto cria a variável DATABASE_URL automaticamente. As tabelas e os 3 produtos do funil são criados sozinhos.
-2. Settings > Environment Variables:
+CONFIGURAÇÃO (uma vez) · base de dados SUPABASE
+1. Base de dados (escolhe UMA das opções):
+   a) Mais simples: Vercel > projeto > Storage (ou Integrations) > Supabase > Create/Connect.
+      A Vercel cria o projeto Supabase e a variável POSTGRES_URL sozinha.
+   b) Projeto Supabase que já tens: Supabase > botão "Connect" > "Transaction pooler" (porta 6543) >
+      copia o URI, troca [YOUR-PASSWORD] pela palavra-passe da base de dados e cola-o na Vercel como DATABASE_URL.
+   As tabelas e os 3 produtos do funil são criados sozinhos no primeiro acesso, com RLS ligado
+   (a API pública do Supabase não consegue ler os pedidos).
+2. Vercel > Settings > Environment Variables:
    ADMIN_PASSWORD   = a palavra-passe do painel (escolhe uma forte)
    RESEND_API_KEY   = chave de https://resend.com (grátis até 3.000 e-mails/mês)
    EMAIL_FROM       = (opcional) ex.: Midas <vendas@teudominio.com>, depois de verificares o domínio no Resend.
@@ -58,4 +63,5 @@ CONFIGURAÇÃO NA VERCEL (uma vez)
 
 TESTE LOCAL
   npm i --no-save @electric-sql/pglite
-  MIDAS_TEST_PGLITE=1 ADMIN_PASSWORD=teste node dev/server.mjs   ->  http://localhost:8790/midas
+  MIDAS_TEST_PGLITE=1 ADMIN_PASSWORD=teste node dev/server.mjs
+  (ou com um Postgres real: DATABASE_URL=postgres://... ADMIN_PASSWORD=teste node dev/server.mjs)   ->  http://localhost:8790/midas

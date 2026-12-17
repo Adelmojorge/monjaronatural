@@ -16,7 +16,7 @@ async function loadCheckout(slug) {
   let bumps = [];
   if (bumpCfg.length) {
     const ids = bumpCfg.map((b) => Number(b.product_id)).filter(Boolean);
-    const prods = ids.length ? await q(`SELECT id, name, price, image_url, active FROM products WHERE id = ANY($1::int[])`, [ids]) : [];
+    const prods = ids.length ? await q(`SELECT id, name, price, image_url, active FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]) : [];
     bumps = bumpCfg.map((b) => {
       const p = prods.find((x) => x.id === Number(b.product_id));
       if (!p || !p.active) return null;
@@ -89,7 +89,7 @@ export default wrap(async (req, res) => {
     const id = orderId(), token = rid(18);
     const [o] = await q(
       `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb, now() + ($11 || ' hours')::interval) RETURNING *`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval) RETURNING *`,
       [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours)]);
     await fire("order.created", o);
     return send(res, 200, publicOrder(o, s));

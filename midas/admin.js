@@ -199,7 +199,7 @@
   function setupCard(h) {
     const it = (ok, txt) => `<li><span class="${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span> ${txt}</li>`;
     return `<section class="card setup" style="margin-bottom:14px"><h2>Falta pouco para ficar tudo pronto</h2><ol style="list-style:none;padding:0">
-      ${it(h.db, "Base de dados ligada")}
+      ${it(h.db, "Base de dados (Supabase) ligada")}
       ${it(h.resend, "Envio de e-mails (RESEND_API_KEY na Vercel)")}
       ${it(!!h.notify_email, `E-mail para receber as notificações de venda <a href="#/definicoes">definir agora</a>`)}
     </ol></section>`;
