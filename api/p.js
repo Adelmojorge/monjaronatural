@@ -12,7 +12,7 @@ async function loadCheckout(slug) {
        FROM checkouts c JOIN products p ON p.id = c.product_id WHERE c.slug = $1`, [String(slug || "").toLowerCase()]);
   if (!c || !c.active || !c.p_active || !(c.p_price > 0)) return null;
   const cfg = c.config || {};
-  const bumpCfg = Array.isArray(cfg.bumps) ? cfg.bumps : [];
+  const bumpCfg = (Array.isArray(cfg.bumps) ? cfg.bumps : []).filter((b) => b.active !== false);
   let bumps = [];
   if (bumpCfg.length) {
     const ids = bumpCfg.map((b) => Number(b.product_id)).filter(Boolean);

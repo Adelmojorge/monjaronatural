@@ -45,6 +45,7 @@ function cleanCheckoutConfig(cfg = {}) {
       description: clean(b.description, 200),
       price: Math.max(0, Math.round(Number(b.price) || 0)),
       image_url: safeUrl(b.image_url),
+      active: b.active !== false,
     })).filter((b) => b.product_id),
   };
 }
@@ -194,10 +195,12 @@ export default wrap(async (req, res) => {
       [row] = await q(`UPDATE products SET name=$1, description=$2, price=$3, image_url=$4, delivery_url=$5, delivery_note=$6, active=$7 WHERE id=$8 RETURNING *`, [...vals, b.id]);
     } else {
       [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, vals);
-      // Cria logo um checkout para o produto novo
+      // Cria logo um checkout para o produto novo (exceto produtos só para order bump)
+      if (!b.no_checkout) {
       let slug = slugify(name) || "produto";
       if (await one(`SELECT 1 FROM checkouts WHERE slug=$1`, [slug])) slug += "-" + row.id;
       await q(`INSERT INTO checkouts (slug, product_id, config) VALUES ($1,$2,$3::text::jsonb)`, [slug, row.id, JSON.stringify(cleanCheckoutConfig({ guarantee_days: 7, badges: ["No telemóvel", "Acesso imediato"] }))]);
+      }
     }
     return send(res, 200, row);
   }
@@ -234,6 +237,19 @@ export default wrap(async (req, res) => {
     if (b.id) [row] = await q(`UPDATE checkouts SET slug=$1, product_id=$2, config=$3::text::jsonb, active=$4 WHERE id=$5 RETURNING *`, [slug, b.product_id, cfg, b.active !== false, b.id]);
     else [row] = await q(`INSERT INTO checkouts (slug, product_id, config, active) VALUES ($1,$2,$3::text::jsonb,$4) RETURNING *`, [slug, b.product_id, cfg, b.active !== false]);
     return send(res, 200, row);
+  }
+  if (a === "bump_toggle" && M === "POST") {
+    const b = await readJson(req);
+    const c = await one(`SELECT config FROM checkouts WHERE id=$1`, [b.checkout_id]);
+    if (!c) return fail(res, 404, "Checkout não encontrado.");
+    const cfg = c.config || {};
+    const list = Array.isArray(cfg.bumps) ? cfg.bumps : [];
+    const i = Number(b.index);
+    if (!list[i]) return fail(res, 404, "Order bump não encontrado.");
+    list[i].active = !!b.active;
+    cfg.bumps = list;
+    await q(`UPDATE checkouts SET config=$1::text::jsonb WHERE id=$2`, [JSON.stringify(cfg), b.checkout_id]);
+    return send(res, 200, { ok: true, active: list[i].active });
   }
   if (a === "checkout_delete" && M === "POST") {
     const b = await readJson(req);

@@ -385,6 +385,12 @@
           <div class="row"><div class="sp"><b style="font-size:16px">${esc(cfg.title || c.product_name)}</b><div class="muted small">${esc(c.product_name)} · ${c.product_price > 0 ? kz(c.product_price) : "sem preço"}${(cfg.bumps || []).length ? ` · ${cfg.bumps.length} order bump${cfg.bumps.length > 1 ? "s" : ""}` : ""}</div></div>
           ${c.active && c.product_price > 0 ? `<span class="pill s-paid">Ativo</span>` : `<span class="pill s-expired">Desligado</span>`}</div>
           <div class="kpis"><span><b>${c.visits}</b> visitas</span><span><b>${c.orders}</b> pedidos</span><span><b>${c.paid}</b> pagos</span><span><b>${conv}%</b> conversão</span></div>
+          ${(cfg.bumps || []).length ? `<div class="bumplist">${cfg.bumps.map((b, i) => {
+            const p = prods.find((x) => x.id === b.product_id) || {};
+            const on = b.active !== false;
+            return `<div class="bumprow"><span class="t"><b>${esc(b.title || p.name || "Order bump")}</b><span>+ ${kz(b.price || p.price)}</span></span>
+              <button type="button" class="switch${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="Ligar ou desligar este order bump" data-bump-toggle="${c.id}:${i}:${on ? 0 : 1}"><i></i></button></div>`;
+          }).join("")}</div>` : ""}
           <div class="linkbox"><code>${esc(origin)}/c/${esc(c.slug)}</code><a class="btn sm" href="/c/${esc(c.slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc(origin)}/c/${esc(c.slug)}">Copiar</button></div>
           <div class="row" style="margin-top:12px"><button class="btn sm dark" data-edit-checkout="${c.id}">Personalizar</button></div>
         </section>`;
@@ -395,7 +401,7 @@
     const cfg = c.config || { guarantee_days: 7, ask_email: true, bumps: [] };
     const opts = (sel) => prods.map((p) => `<option value="${p.id}" ${Number(sel) === p.id ? "selected" : ""}>${esc(p.name)} (${kz(p.price)})</option>`).join("");
     const bumpBlock = (b, i) => `<div class="bumped" data-bump="${i}">
-      <div class="row" style="margin-bottom:10px"><b class="sp">Order bump ${i + 1}</b><button type="button" class="btn sm red" data-act="rmBump">Remover</button></div>
+      <div class="row" style="margin-bottom:10px"><b class="sp">Order bump ${i + 1}</b><label class="check" style="margin:0"><input type="checkbox" name="b_active" ${b.active !== false ? "checked" : ""}> Ativo</label><button type="button" class="btn sm red" data-act="rmBump">Remover</button></div>
       <label class="f"><span>Produto oferecido</span><select class="in" name="b_product">${opts(b.product_id)}</select></label>
       <label class="f"><span>Título no checkout</span><input class="in" name="b_title" value="${esc(b.title || "")}" placeholder="Por defeito, o nome do produto"></label>
       <label class="f"><span>Frase de venda</span><input class="in" name="b_desc" value="${esc(b.description || "")}" placeholder="Ex.: Acelera os teus resultados com…"></label>
@@ -426,6 +432,7 @@
       const bumps = [...f.querySelectorAll("[data-bump]")].map((d) => ({
         product_id: Number(d.querySelector('[name="b_product"]').value), title: d.querySelector('[name="b_title"]').value,
         description: d.querySelector('[name="b_desc"]').value, price: Number(d.querySelector('[name="b_price"]').value) || 0, image_url: d.querySelector('[name="b_image"]').value,
+        active: d.querySelector('[name="b_active"]').checked,
       }));
       await api("checkout_save", { id: c.id, slug: f.slug.value, product_id: Number(f.product_id.value), active: f.active.checked, config: {
         banner_url: f.banner_url.value, title: f.title.value, subtitle: f.subtitle.value, cta_text: f.cta_text.value, guarantee_days: Number(f.guarantee_days.value),
@@ -580,7 +587,7 @@
 
   // ---------- Ações globais ----------
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
+    const t = e.target.closest("[data-bump-toggle],[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
     if (!t) return;
     const d = t.dataset;
     try {
@@ -605,6 +612,13 @@
       else if (d.editHook) hookModal(cache.hooks.hooks.find((h) => h.id === Number(d.editHook)));
       else if (d.delHook) { if (confirm("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
       else if (d.testHook) { t.disabled = true; const r = await api("webhook_test", { id: Number(d.testHook) }); toast("Resposta: " + r.status); route(); }
+      else if (d.bumpToggle) {
+        const [cid, idx, to] = d.bumpToggle.split(":").map(Number);
+        t.disabled = true;
+        await api("bump_toggle", { checkout_id: cid, index: idx, active: !!to });
+        toast(to ? "Order bump ligado" : "Order bump desligado");
+        pageCheckouts();
+      }
       else if (d.recWa) { api("recovery_touch", { id: d.recWa }).catch(() => {}); }
       else if (d.recMail) { t.disabled = true; await api("recovery_email", { id: d.recMail }); toast("E-mail de recuperação enviado"); pageRecovery(); }
       else if (d.act === "testEmail") { t.disabled = true; await api("test_email", {}); toast("E-mail de teste enviado. Vê a tua caixa de entrada."); t.disabled = false; }
