@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Checkout seguro</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F4F3EF">
+  <link rel="icon" type="image/png" href="/midas/favicon.png">
+  <link rel="preload" href="/midas/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/midas/checkout.css?v=1">
+</head>
+<body>
+  <main class="shell" id="app" aria-live="polite">
+    <div class="skeleton" id="loading">
+      <div class="sk sk-banner"></div><div class="sk sk-card"></div>
+    </div>
+  </main>
+
+  <template id="tpl-form">
+    <figure class="banner" data-el="bannerWrap"><img data-el="banner" alt="" width="1200" height="500"></figure>
+    <section class="card">
+      <div class="secure">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z"/></svg>
+        Compra 100% segura · Acesso imediato
+      </div>
+      <div class="product">
+        <img class="thumb" data-el="thumb" alt="" width="76" height="76">
+        <div>
+          <h1 data-el="title"></h1>
+          <p class="psub" data-el="subtitle"></p>
+          <p class="price" data-el="price"></p>
+        </div>
+      </div>
+
+      <form class="form" data-el="form" novalidate>
+        <h2>Os teus dados</h2>
+        <label class="field">
+          <span class="sr">Nome completo</span>
+          <input name="name" autocomplete="name" placeholder="Nome completo" required maxlength="120">
+          <small class="err"></small>
+        </label>
+        <label class="field phone">
+          <span class="pre">AO +244</span>
+          <span class="sr">Telefone</span>
+          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="923 000 000" required maxlength="11">
+          <small class="err"></small>
+        </label>
+        <label class="field" data-el="emailField">
+          <span class="sr">E-mail</span>
+          <input name="email" type="email" inputmode="email" autocomplete="email" placeholder="E-mail (recebes o acesso aqui)" maxlength="160">
+          <small class="err"></small>
+        </label>
+
+        <div class="bumps" data-el="bumps" hidden>
+          <p class="bumps-h"><span aria-hidden="true">✨</span> Aproveita e adiciona ao teu pedido:</p>
+        </div>
+
+        <div class="total"><span>Total a pagar</span><strong data-el="total"></strong></div>
+
+        <button class="cta" type="submit" data-el="cta">
+          <img src="/midas/multicaixa.jpg" alt="" width="34" height="34">
+          <span><b data-el="ctaText">Gerar a minha referência</b><small>Multicaixa Express ou ATM</small></span>
+        </button>
+        <p class="guarantee" data-el="guarantee" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.3 14.3-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7z"/></svg>
+          <span data-el="guaranteeText"></span>
+        </p>
+        <p class="formerr" data-el="formErr" role="alert"></p>
+      </form>
+    </section>
+  </template>
+
+  <template id="tpl-pay">
+    <section class="card pay">
+      <div class="secure">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z"/></svg>
+        Compra 100% segura · Acesso imediato
+      </div>
+      <div class="pay-head">
+        <img src="/midas/multicaixa.jpg" alt="Multicaixa" width="44" height="44">
+        <div>
+          <h1>Pagamento por Referência</h1>
+          <p class="ok">🔒 Pagamento Multicaixa. Não pedimos o teu cartão.</p>
+        </div>
+      </div>
+      <p class="path">Multicaixa Express ou ATM → <b>Pagamentos</b> → <b>Pagamento por Referência</b></p>
+
+      <div class="refs">
+        <div class="ref"><div><span>Entidade</span><strong data-el="entity"></strong></div><button type="button" class="copy" data-copy="entity" aria-label="Copiar entidade"></button></div>
+        <div class="ref"><div><span>Referência</span><strong data-el="reference"></strong></div><button type="button" class="copy" data-copy="reference" aria-label="Copiar referência"></button></div>
+        <div class="ref"><div><span>Valor total</span><strong data-el="amount"></strong></div><button type="button" class="copy" data-copy="amount" aria-label="Copiar valor"></button></div>
+      </div>
+      <p class="valid" data-el="valid"></p>
+
+      <div data-el="uploadArea">
+        <p class="next">Paga agora e envia o comprovativo: o acesso chega ao teu e-mail assim que confirmarmos.</p>
+        <label class="drop" data-el="drop">
+          <input type="file" accept="image/*,application/pdf" data-el="file">
+          <span class="drop-main">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 16V7.8l-3.3 3.3-1.4-1.4L12 4l5.7 5.7-1.4 1.4L13 7.8V16h-2zm-6 4v-6h2v4h10v-4h2v6H5z"/></svg>
+            <b>Enviar comprovativo</b>
+          </span>
+          <small>Depois de pagar · foto, captura de ecrã ou PDF</small>
+          <span class="bar"><i data-el="bar"></i></span>
+        </label>
+        <p class="formerr" data-el="upErr" role="alert"></p>
+      </div>
+
+      <div class="done" data-el="done" hidden>
+        <svg class="seal" viewBox="0 0 80 80" aria-hidden="true">
+          <circle cx="40" cy="40" r="36" class="seal-c"/>
+          <path d="M24 41l11 11 21-23" class="seal-p"/>
+        </svg>
+        <h2>Comprovativo recebido!</h2>
+        <p data-el="doneText">Vamos confirmar o teu pagamento e enviar o acesso para o teu e-mail.</p>
+        <p class="order-id">Pedido <b data-el="orderId"></b></p>
+        <a class="cta cta-next" data-el="nextBtn" href="#" hidden><span><b>Continuar</b></span></a>
+      </div>
+
+      <button type="button" class="link" data-el="newOrder">Fazer um pedido novo</button>
+    </section>
+  </template>
+
+  <footer class="foot">
+    <p class="foot-note" id="footNote"></p>
+    <p class="foot-brand">
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z"/></svg> Pagamento por Multicaixa (EMIS)</span>
+      <span class="by">Checkout <img src="/midas/logo-light.svg" alt="Midas" width="66" height="19"></span>
+    </p>
+  </footer>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/midas/checkout.js?v=1"></script>
+</body>
+</html>

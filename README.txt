@@ -34,4 +34,28 @@ UPSELL / DOWNSELL (TSL)
 - /upsell   -> Consulta presencial com a Dra. Sara: 15.000 Kz (valor normal 80.000 Kz)
 - /downsell -> Acompanhamento de 21 dias pelo WhatsApp: 4.900 Kz
 - /obrigado -> Página final para quem recusa o downsell
-- Os links de checkout configuram-se no topo de tsl.js (LINKS).
+- Os botões já apontam para os checkouts da Midas: /c/consulta e /c/acompanhamento (tsl.js, LINKS).
+
+
+MIDAS · PLATAFORMA DE VENDAS
+- Painel: /midas   ·   Checkouts: /c/<endereço> (ex.: /c/protocolo, /c/consulta, /c/acompanhamento)
+- Código: api/ (funções da Vercel) + midas/ (painel, checkout, logótipo, banners)
+- Pagamento manual por referência (Entidade/Referência em Definições). O cliente envia o comprovativo,
+  tu recebes e-mail "Venda realizada" e confirmas no painel; o cliente recebe o link de acesso por e-mail.
+
+CONFIGURAÇÃO NA VERCEL (uma vez)
+1. Storage > Create Database > Neon (Postgres, plano grátis) > ligar a este projeto.
+   Isto cria a variável DATABASE_URL automaticamente. As tabelas e os 3 produtos do funil são criados sozinhos.
+2. Settings > Environment Variables:
+   ADMIN_PASSWORD   = a palavra-passe do painel (escolhe uma forte)
+   RESEND_API_KEY   = chave de https://resend.com (grátis até 3.000 e-mails/mês)
+   EMAIL_FROM       = (opcional) ex.: Midas <vendas@teudominio.com>, depois de verificares o domínio no Resend.
+                      Sem domínio verificado, o Resend só entrega e-mails ao endereço da tua conta Resend
+                      (chega para as notificações de venda, mas não para os e-mails de acesso aos clientes).
+   NOTIFY_EMAIL     = (opcional) o teu e-mail; também se define no painel em Definições.
+3. Deployments > Redeploy.
+4. Entra em /midas, define o preço do Protocolo em Produtos e o teu e-mail em Definições.
+
+TESTE LOCAL
+  npm i --no-save @electric-sql/pglite
+  MIDAS_TEST_PGLITE=1 ADMIN_PASSWORD=teste node dev/server.mjs   ->  http://localhost:8790/midas

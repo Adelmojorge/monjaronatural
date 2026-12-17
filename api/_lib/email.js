@@ -1,0 +1,80 @@
+// Envio de e-mails via Resend (https://resend.com). Sem RESEND_API_KEY, não envia e não falha.
+import { kz } from "./util.js";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+export async function sendEmail({ to, subject, html, text }) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key || !to) return { skipped: true };
+  const from = process.env.EMAIL_FROM || "Midas <onboarding@resend.dev>";
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: Array.isArray(to) ? to : [to], subject, html, text }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) console.error("Resend", r.status, await r.text());
+    return { ok: r.ok };
+  } catch (e) {
+    console.error("Resend", e.message);
+    return { ok: false };
+  }
+}
+
+function layout(site, inner) {
+  return `<!doctype html><html><body style="margin:0;background:#EFEEEA;font-family:Manrope,Segoe UI,Arial,sans-serif;color:#1C1712">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFEEEA;padding:28px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
+<tr><td style="background:#1C1712;padding:22px 26px"><img src="${site}/midas/email-logo.png" width="148" height="40" alt="Midas" style="display:block;border:0"></td></tr>
+<tr><td style="padding:28px 26px 30px">${inner}</td></tr>
+</table>
+<p style="font-size:11px;color:#8a8478;margin:14px 0 0">Enviado pela Midas · plataforma de vendas</p>
+</td></tr></table></body></html>`;
+}
+
+const row = (k, v) => `<tr><td style="padding:9px 0;color:#6b655b;font-size:14px;border-bottom:1px solid #eee">${k}</td><td align="right" style="padding:9px 0;font-size:14px;font-weight:700;border-bottom:1px solid #eee">${v}</td></tr>`;
+
+export function saleEmail({ site, order, productName }) {
+  const items = (order.items || []).map((i) => esc(i.name)).join(" + ");
+  const html = layout(site, `
+<p style="margin:0 0 6px;font-size:13px;color:#B07F1E;font-weight:800">Venda realizada</p>
+<h1 style="margin:0 0 4px;font-size:34px;line-height:1.1;color:#1C1712">${esc(kz(order.total))}</h1>
+<p style="margin:0 0 20px;font-size:15px;color:#4a453d">${esc(productName)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${row("Produto", items || esc(productName))}
+${row("Valor", esc(kz(order.total)))}
+${row("Cliente", esc(order.customer_name))}
+${row("Telefone", esc(order.customer_phone))}
+${row("Pedido", esc(order.id))}
+</table>
+<p style="margin:20px 0 0;font-size:14px;color:#4a453d">O cliente enviou o comprovativo de pagamento por referência. Confirma o pagamento no painel para libertar o acesso.</p>
+<p style="margin:22px 0 0"><a href="${site}/midas#/vendas/${esc(order.id)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Ver pedido no painel</a></p>`);
+  return { subject: `💰 Venda realizada: ${kz(order.total)} · ${productName}`, html, text: `Venda realizada\n${productName}\nValor: ${kz(order.total)}\nCliente: ${order.customer_name} (${order.customer_phone})\nPedido: ${order.id}` };
+}
+
+export function accessEmail({ site, order, products }) {
+  const blocks = products.map((p) => `
+<div style="border:1px solid #eee;border-radius:14px;padding:16px;margin:0 0 12px">
+<p style="margin:0 0 6px;font-weight:800;font-size:16px">${esc(p.name)}</p>
+${p.delivery_note ? `<p style="margin:0 0 10px;font-size:14px;color:#4a453d;white-space:pre-line">${esc(p.delivery_note)}</p>` : ""}
+${p.delivery_url ? `<a href="${esc(p.delivery_url)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Aceder agora</a>` : ""}
+</div>`).join("");
+  const html = layout(site, `
+<p style="margin:0 0 6px;font-size:13px;color:#1F8A4C;font-weight:800">Pagamento confirmado</p>
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.2">Olá ${esc(order.customer_name.split(" ")[0])}, o teu acesso está pronto</h1>
+<p style="margin:0 0 20px;font-size:15px;color:#4a453d">Confirmámos o pagamento do pedido <b>${esc(order.id)}</b> (${esc(kz(order.total))}).</p>
+${blocks}`);
+  return { subject: "✅ Pagamento confirmado: o teu acesso está pronto", html };
+}
+
+export function recoveryEmail({ site, order, productName, link, entity, reference }) {
+  const html = layout(site, `
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">${esc(order.customer_name.split(" ")[0])}, o teu pedido ainda está à tua espera</h1>
+<p style="margin:0 0 18px;font-size:15px;color:#4a453d">Começaste o pedido de <b>${esc(productName)}</b> mas o pagamento ainda não foi concluído.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${row("Entidade", esc(entity))}${row("Referência", esc(reference))}${row("Valor", esc(kz(order.total)))}
+</table>
+<p style="margin:22px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Concluir o meu pedido</a></p>`);
+  return { subject: `O teu pedido de ${productName} está à tua espera`, html };
+}

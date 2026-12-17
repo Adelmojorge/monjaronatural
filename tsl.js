@@ -4,9 +4,9 @@
   // ===================== LINKS (edita aqui) =====================
   const LINKS = {
     // Checkout da consulta presencial (15.000 Kz)
-    upsell_checkout: "COLOCA_AQUI_O_LINK_DO_CHECKOUT_DO_UPSELL",
+    upsell_checkout: "/c/consulta",
     // Checkout do acompanhamento de 21 dias pelo WhatsApp (4.900 Kz)
-    downsell_checkout: "COLOCA_AQUI_O_LINK_DO_CHECKOUT_DO_DOWNSELL",
+    downsell_checkout: "/c/acompanhamento",
     // Para onde vai quem recusa o upsell
     upsell_decline: "/downsell",
     // Para onde vai quem recusa o downsell

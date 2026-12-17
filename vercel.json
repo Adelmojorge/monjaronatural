@@ -1,4 +1,12 @@
 {
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/c/:slug", "destination": "/midas/checkout.html" }
+  ],
+  "headers": [
+    { "source": "/midas", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "X-Frame-Options", "value": "DENY" }] },
+    { "source": "/c/:slug", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/api/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+  ]
 }

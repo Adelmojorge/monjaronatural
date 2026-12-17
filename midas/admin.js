@@ -1,0 +1,629 @@
+(() => {
+  "use strict";
+  const root = document.getElementById("root");
+
+  // ---------- utilitários ----------
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const kz = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Kz";
+  const fmtPhone = (p) => String(p || "").replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3");
+  const initials = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  const when = (d) => {
+    if (!d) return "";
+    const t = new Date(d), s = (Date.now() - t) / 1000;
+    if (s < 60) return "agora mesmo";
+    if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+    if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+    if (s < 172800) return "ontem, " + t.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+    return t.toLocaleDateString("pt-PT", { day: "2-digit", month: "short" }) + ", " + t.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+  };
+  const fullDate = (d) => d ? new Date(d).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const STATUS = {
+    review: ["Comprovativo enviado", "s-review"],
+    pending: ["Aguarda pagamento", "s-pending"],
+    paid: ["Paga", "s-paid"],
+    cancelled: ["Cancelada", "s-cancelled"],
+    expired: ["Expirada", "s-expired"],
+  };
+  const pill = (s) => `<span class="pill ${STATUS[s] ? STATUS[s][1] : ""}">${STATUS[s] ? STATUS[s][0] : esc(s)}</span>`;
+  const origin = location.origin;
+
+  function toast(msg, err) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = "toast"), 2600);
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); } catch (_) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+    toast("Copiado");
+  }
+
+  async function api(action, body, extra = "") {
+    const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    const r = await fetch(`/api/admin?a=${action}${extra}`, { credentials: "same-origin", ...opt });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && action !== "login") { showLogin(); throw new Error(j.error || "Sessão terminada."); }
+    if (!r.ok) throw new Error(j.error || "Algo falhou. Tenta novamente.");
+    return j;
+  }
+  async function uploadImage(file) {
+    if (file.size > 4 * 1024 * 1024) throw new Error("A imagem tem mais de 4 MB.");
+    const r = await fetch("/api/admin?a=upload", { method: "POST", headers: { "Content-Type": file.type }, body: file, credentials: "same-origin" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Não foi possível enviar a imagem.");
+    return j.url;
+  }
+
+  // ---------- ícones ----------
+  const P = {
+    dash: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
+    sales: "M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z",
+    rec: "M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+    prod: "M20 7l-8-4-8 4v10l8 4 8-4V7zm-8-1.8L16.9 7.6 12 10 7.1 7.6 12 5.2zM6 9.2l5 2.5v6.6l-5-2.5V9.2zm7 9.1v-6.6l5-2.5v6.6l-5 2.5z",
+    cart: "M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.2 14.8 8.1 13h7.4a2 2 0 0 0 1.8-1l3.6-6.5L19.2 4 15.5 11H8.5L4.3 2H1v2h2l3.6 7.6L5.2 14A2 2 0 0 0 7 17h12v-2H7.4l-.2-.2z",
+    track: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.9 3A9 9 0 0 0 13 3.1V1h-2v2.1A9 9 0 0 0 3.1 11H1v2h2.1a9 9 0 0 0 7.9 7.9V23h2v-2.1a9 9 0 0 0 7.9-7.9H23v-2h-2.1zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z",
+    hook: "M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z",
+    gear: "M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.7 7.7 0 0 0-1.7-1L15 3h-4l-.4 2.7c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z",
+    more: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+    wa: "M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 2 1.1.9 2 1.2 2.3 1.4.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.2 1.3z",
+    mail: "M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z",
+    search: "M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z",
+    plus: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+    out: "M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z",
+    open: "M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7zm5 16H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z",
+  };
+  const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+
+  const NAV = [
+    ["painel", "Painel", "dash"], ["vendas", "Vendas", "sales"], ["recuperacao", "Recuperação", "rec"], ["produtos", "Produtos", "prod"],
+    ["checkouts", "Checkouts", "cart"], ["rastreamento", "Rastreamento", "track"], ["webhooks", "Webhooks", "hook"], ["definicoes", "Definições", "gear"],
+  ];
+  const TABS = ["painel", "vendas", "recuperacao", "produtos"];
+  let reviewCount = 0;
+  let cache = {};
+
+  // ---------- Entrar ----------
+  function showLogin() {
+    root.innerHTML = `
+      <div class="login"><form class="login-box" id="loginForm">
+        <img class="login-mark" src="/midas/mark.svg" alt="">
+        <h1>Midas</h1>
+        <p>Tudo o que tocas vira venda.</p>
+        <input type="password" name="password" placeholder="Palavra-passe" autocomplete="current-password" required autofocus>
+        <button class="btn gold" type="submit">Entrar</button>
+        <div class="err" id="loginErr"></div>
+      </form></div>`;
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector("button");
+      btn.disabled = true;
+      try { await api("login", { password: e.target.password.value }); shell(); route(); }
+      catch (x) { document.getElementById("loginErr").textContent = x.message; btn.disabled = false; }
+    });
+  }
+
+  // ---------- Estrutura ----------
+  function shell() {
+    root.innerHTML = `
+      <aside class="side">
+        <div class="brand"><img src="/midas/logo-dark.svg" alt="Midas"></div>
+        <nav class="nav" id="nav"></nav>
+        <button class="out" data-act="logout">Sair</button>
+      </aside>
+      <main class="main">
+        <div class="mtop"><img src="/midas/logo-dark.svg" alt="Midas"><button data-act="logout">Sair</button></div>
+        <div id="view"></div>
+      </main>
+      <nav class="tabbar" id="tabbar"></nav>`;
+    paintNav();
+  }
+  function paintNav() {
+    const cur = (location.hash.slice(2).split("/")[0]) || "painel";
+    const nav = document.getElementById("nav");
+    if (!nav) return;
+    nav.innerHTML = NAV.map(([k, l, i]) => `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}${l}${k === "vendas" && reviewCount ? `<span class="badge">${reviewCount}</span>` : ""}</a>`).join("");
+    document.getElementById("tabbar").innerHTML = TABS.map((k) => {
+      const [, l, i] = NAV.find((n) => n[0] === k);
+      return `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}${l === "Recuperação" ? "Recuperar" : l}${k === "vendas" && reviewCount ? `<span class="dot">${reviewCount}</span>` : ""}</a>`;
+    }).join("") + `<button data-act="more" class="${TABS.includes(cur) ? "" : "on"}">${ic("more")}Mais</button>`;
+  }
+  const view = () => document.getElementById("view");
+  const top = (title, sub, right = "") => `<div class="top"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>${right}</div>`;
+
+  async function refreshBadge() {
+    try { const s = await api("orders", undefined, "&status=review"); reviewCount = (s.counts && s.counts.review) || 0; paintNav(); } catch (_) {}
+  }
+
+  // ---------- Rotas ----------
+  async function route() {
+    const [page, arg] = location.hash.slice(2).split("/");
+    paintNav();
+    document.querySelectorAll(".sheet-bg").forEach((n) => n.remove());
+    const v = view();
+    if (!v) return;
+    v.innerHTML = `<div class="loading">A carregar…</div>`;
+    try {
+      switch (page || "painel") {
+        case "painel": await pageDash(); break;
+        case "vendas": await pageOrders(arg); break;
+        case "recuperacao": await pageRecovery(); break;
+        case "produtos": await pageProducts(); break;
+        case "checkouts": await pageCheckouts(); break;
+        case "rastreamento": await pageTracking(); break;
+        case "webhooks": await pageHooks(); break;
+        case "definicoes": await pageSettings(); break;
+        default: location.hash = "#/painel";
+      }
+    } catch (x) {
+      if (document.getElementById("view")) v.innerHTML = `<div class="card empty"><b>Não foi possível carregar</b>${esc(x.message)}</div>`;
+    }
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- Painel ----------
+  let period = 30;
+  async function pageDash() {
+    const [s, h] = await Promise.all([api("stats", undefined, `&days=${period}`), api("health")]);
+    const by = s.by;
+    const totalOrders = Object.values(by).reduce((t, x) => t + x.n, 0);
+    const conv = totalOrders ? Math.round((by.paid.n / totalOrders) * 100) : 0;
+    const ticket = by.paid.n ? by.paid.v / by.paid.n : 0;
+    reviewCount = by.review.n; paintNav();
+    const needsSetup = !h.db || !h.resend || !h.notify_email;
+    view().innerHTML = top("Painel", "O teu negócio num relance", `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
+      ${needsSetup ? setupCard(h) : ""}
+      <div class="grid" style="margin-bottom:14px">
+        <section class="card hero">
+          <span class="lab">Faturado (${period === 1 ? "hoje" : `últimos ${period} dias`})</span>
+          <span class="foil">${kz(by.paid.v)}</span>
+          <span class="sub"><b>${by.paid.n}</b> ${by.paid.n === 1 ? "venda paga" : "vendas pagas"} · ticket médio <b>${kz(ticket)}</b> · conversão <b>${conv}%</b></span>
+        </section>
+      </div>
+      <div class="grid g4" style="margin-bottom:14px">
+        ${stat("review", "Por confirmar", by.review, "--c:var(--gold)", by.review.n > 0)}
+        ${stat("pending", "Aguardam pagamento", by.pending, "--c:#B7791F")}
+        ${stat("paid", "Pagas", by.paid, "--c:var(--paid)")}
+        ${stat("cancelled", "Canceladas", { n: by.cancelled.n + by.expired.n, v: by.cancelled.v + by.expired.v }, "--c:var(--cancel)", false, `${by.expired.n} expiradas`)}
+      </div>
+      <div class="grid g2 stack">
+        <section class="card"><h2>Faturação por dia <small>${s.visits} visitas aos checkouts</small></h2>${chart(s.series)}</section>
+        <section class="card"><h2>Últimos pedidos</h2>
+          <div class="list">${s.recent.length ? s.recent.map(orderRow).join("") : `<div class="empty"><b>Ainda sem pedidos</b>Partilha o link de um checkout para começar a vender.</div>`}</div>
+          ${s.recent.length ? `<a class="btn sm" href="#/vendas" style="margin-top:10px">Ver todas as vendas</a>` : ""}
+        </section>
+      </div>
+      ${s.top.length ? `<section class="card" style="margin-top:14px"><h2>Produtos que mais faturam</h2><div class="list">${s.top.map((t) => `<div class="li" style="cursor:default"><div class="t"><b>${esc(t.name)}</b><span>${t.n} ${t.n === 1 ? "venda" : "vendas"}</span></div><div class="r"><b>${kz(t.v)}</b></div></div>`).join("")}</div></section>` : ""}`;
+  }
+  function stat(status, label, x, style, act, extra) {
+    return `<a class="stat${act ? " act" : ""}" href="#/vendas" data-filter="${status}" style="${style}"><span class="k">${label}</span><span class="v">${x.n}</span><span class="m">${extra || kz(x.v)}</span></a>`;
+  }
+  function setupCard(h) {
+    const it = (ok, txt) => `<li><span class="${ok ? "ok" : "no"}">${ok ? "✓" : "✕"}</span> ${txt}</li>`;
+    return `<section class="card setup" style="margin-bottom:14px"><h2>Falta pouco para ficar tudo pronto</h2><ol style="list-style:none;padding:0">
+      ${it(h.db, "Base de dados ligada")}
+      ${it(h.resend, "Envio de e-mails (RESEND_API_KEY na Vercel)")}
+      ${it(!!h.notify_email, `E-mail para receber as notificações de venda <a href="#/definicoes">definir agora</a>`)}
+    </ol></section>`;
+  }
+  function chart(series) {
+    const W = 600, H = 170, pad = 22, n = series.length || 1;
+    const max = Math.max(1, ...series.map((d) => d.revenue));
+    const bw = (W - 8) / n;
+    const bars = series.map((d, i) => {
+      const h = d.revenue ? Math.max(4, (d.revenue / max) * (H - pad - 18)) : 3;
+      const x = 4 + i * bw + bw * 0.16, y = H - pad - h;
+      return `<rect class="bar${d.revenue ? " has" : ""}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.68).toFixed(1)}" height="${h.toFixed(1)}" rx="3"><title>${d.day.split("-").reverse().join("/")}: ${kz(d.revenue)} · ${d.orders} pedidos</title></rect>`;
+    }).join("");
+    const step = Math.ceil(n / 6);
+    const labels = series.map((d, i) => i % step === 0 || i === n - 1 ? `<text x="${(4 + i * bw + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${d.day.slice(8)}/${d.day.slice(5, 7)}</text>` : "").join("");
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Faturação por dia">
+      <defs><linearGradient id="gbar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2D27A"/><stop offset="1" stop-color="#B07F1E"/></linearGradient></defs>
+      <text x="4" y="12">${kz(max)}</text>${bars}${labels}</svg>`;
+  }
+  function orderRow(o) {
+    return `<a class="li" href="#/vendas/${esc(o.id)}"><span class="av">${esc(initials(o.customer_name))}</span>
+      <span class="t"><b>${esc(o.customer_name)}</b><span>${esc(o.product_name || "Produto")}${(o.items || []).length > 1 ? ` + ${o.items.length - 1}` : ""} · ${when(o.created_at)}</span></span>
+      <span class="r"><b>${kz(o.total)}</b>${pill(o.status)}</span></a>`;
+  }
+
+  // ---------- Vendas ----------
+  let orderFilter = "", orderQuery = "";
+  async function pageOrders(openId) {
+    const r = await api("orders", undefined, `&status=${orderFilter}&q=${encodeURIComponent(orderQuery)}`);
+    reviewCount = r.counts.review || 0; paintNav();
+    const all = Object.values(r.counts).reduce((a, b) => a + b, 0);
+    const F = [["", "Todas", all], ["review", "Por confirmar", r.counts.review], ["pending", "Aguardam pagamento", r.counts.pending], ["paid", "Pagas", r.counts.paid], ["cancelled", "Canceladas", r.counts.cancelled], ["expired", "Expiradas", r.counts.expired]];
+    view().innerHTML = top("Vendas", "Confirma os comprovativos e acompanha cada pedido") + `
+      <div class="filters">${F.map(([k, l, n]) => `<button data-ofilter="${k}" class="${orderFilter === k ? "on" : ""}">${l}<i>${n || 0}</i></button>`).join("")}</div>
+      <div class="search">${ic("search")}<input class="in" id="oq" placeholder="Procurar por nome, telefone, e-mail ou nº do pedido" value="${esc(orderQuery)}"></div>
+      <section class="card" style="padding:6px 14px"><div class="list">${r.orders.length ? r.orders.map(orderRow).join("") : `<div class="empty"><b>${orderQuery ? "Nenhum pedido encontrado" : "Sem pedidos aqui"}</b>${orderQuery ? "Experimenta outro nome ou número." : "Quando chegarem pedidos com este estado, aparecem aqui."}</div>`}</div></section>`;
+    const q = document.getElementById("oq");
+    let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { orderQuery = q.value.trim(); pageOrders().then(() => { const n = document.getElementById("oq"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 350); });
+    if (openId) openOrder(openId);
+  }
+
+  async function openOrder(id) {
+    const o = await api("order", undefined, `&id=${encodeURIComponent(id)}`);
+    const bg = document.createElement("div");
+    bg.className = "drawer-bg";
+    const waText = encodeURIComponent(`Olá ${o.customer_name.split(" ")[0]}! Sobre o teu pedido ${o.id} de ${o.product_name || ""}: `);
+    const utm = Object.entries(o.utm || {}).map(([k, v]) => `${esc(k)}=${esc(v)}`).join(" · ");
+    bg.innerHTML = `<div class="drawer" role="dialog" aria-label="Pedido ${esc(o.id)}">
+      <div class="drawer-h"><h3>Pedido ${esc(o.id)}</h3><button data-act="close" aria-label="Fechar">×</button></div>
+      <div class="drawer-b">
+        <div class="card"><div class="row"><div class="sp"><span class="muted small">Total</span><div style="font-size:28px;font-weight:800">${kz(o.total)}</div></div>${pill(o.status)}</div></div>
+        ${o.has_proof ? `<div class="proof" id="proofBox"><div class="loading">A carregar comprovativo…</div></div>` : o.status === "pending" || o.status === "expired" ? `<div class="card muted">O cliente ainda não enviou o comprovativo.</div>` : ""}
+        <div class="actions">${orderActions(o)}</div>
+        <div class="card"><h2>Cliente</h2><dl class="kv">
+          <dt>Nome</dt><dd>${esc(o.customer_name)}</dd>
+          <dt>Telefone</dt><dd>+244 ${esc(fmtPhone(o.customer_phone))}</dd>
+          <dt>E-mail</dt><dd>${esc(o.customer_email || "—")}</dd></dl>
+          <div class="row" style="margin-top:12px"><a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/244${esc(o.customer_phone)}?text=${waText}">${ic("wa")} WhatsApp</a>${o.customer_email ? `<a class="btn sm" href="mailto:${esc(o.customer_email)}">${ic("mail")} E-mail</a>` : ""}</div>
+        </div>
+        <div class="card items"><h2>Itens</h2>${(o.items || []).map((i) => `<div class="it"><span>${esc(i.name)}${i.bump ? ` <span class="muted small">(order bump)</span>` : ""}</span><b>${kz(i.price)}</b></div>`).join("")}<div class="tot"><span>Total</span><span>${kz(o.total)}</span></div></div>
+        <div class="card"><h2>Detalhes</h2><dl class="kv">
+          <dt>Criado</dt><dd>${fullDate(o.created_at)}</dd>
+          ${o.proof_at ? `<dt>Comprovativo</dt><dd>${fullDate(o.proof_at)}</dd>` : ""}
+          ${o.paid_at ? `<dt>Pago</dt><dd>${fullDate(o.paid_at)}</dd>` : ""}
+          ${o.cancelled_at ? `<dt>Cancelado</dt><dd>${fullDate(o.cancelled_at)}</dd>` : ""}
+          <dt>Referência válida até</dt><dd>${fullDate(o.expires_at)}</dd>
+          <dt>Checkout</dt><dd>/c/${esc(o.checkout_slug || "—")}</dd>
+          ${o.recovery_count ? `<dt>Contactos de recuperação</dt><dd>${o.recovery_count}</dd>` : ""}
+          ${utm ? `<dt>Origem</dt><dd class="small">${utm}</dd>` : ""}
+        </dl></div>
+        <div class="card"><h2>Notas</h2><textarea class="in" id="notes" placeholder="Notas internas sobre este pedido">${esc(o.notes || "")}</textarea></div>
+      </div></div>`;
+    document.body.appendChild(bg);
+    const close = () => { bg.remove(); if (location.hash.startsWith("#/vendas/")) history.replaceState(null, "", "#/vendas"); };
+    bg.addEventListener("click", async (e) => {
+      if (e.target === bg || e.target.closest('[data-act="close"]')) return close();
+      const b = e.target.closest("[data-status]");
+      if (!b) return;
+      const to = b.dataset.status;
+      const msg = { paid: `Confirmar que recebeste ${kz(o.total)} de ${o.customer_name}? O cliente recebe o acesso por e-mail.`, cancelled: "Cancelar este pedido?", pending: "Voltar a pôr este pedido como 'Aguarda pagamento'?" }[to];
+      if (msg && !confirm(msg)) return;
+      b.disabled = true;
+      try { await api("order_status", { id: o.id, status: to }); toast(to === "paid" ? "Pagamento confirmado ✓" : "Pedido atualizado"); close(); route(); }
+      catch (x) { toast(x.message, true); b.disabled = false; }
+    });
+    document.addEventListener("keydown", function k(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", k); } });
+    bg.querySelector("#notes").addEventListener("change", (e) => api("order_note", { id: o.id, notes: e.target.value }).then(() => toast("Nota guardada")).catch((x) => toast(x.message, true)));
+    if (o.has_proof) {
+      try {
+        const r = await fetch(`/api/admin?a=proof&id=${encodeURIComponent(o.id)}`, { credentials: "same-origin" });
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const box = bg.querySelector("#proofBox");
+        box.innerHTML = blob.type === "application/pdf"
+          ? `<div class="row" style="padding:16px"><b class="sp">Comprovativo em PDF</b><a class="btn sm dark" href="${url}" target="_blank" rel="noopener">${ic("open")} Abrir PDF</a></div>`
+          : `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="Comprovativo de pagamento"></a>`;
+      } catch (_) { bg.querySelector("#proofBox").innerHTML = `<div class="empty">Não foi possível abrir o comprovativo.</div>`; }
+    }
+  }
+  function orderActions(o) {
+    if (o.status === "paid") return `<button class="btn wide" data-status="pending">Desfazer confirmação</button>`;
+    if (o.status === "cancelled") return `<button class="btn wide" data-status="pending">Reabrir pedido</button>`;
+    return `<button class="btn green wide" data-status="paid">✓ Confirmar pagamento</button><button class="btn red wide" data-status="cancelled">Cancelar pedido</button>`;
+  }
+
+  // ---------- Recuperação ----------
+  async function pageRecovery() {
+    const r = await api("recovery");
+    cache.recovery = r;
+    const value = r.orders.reduce((t, o) => t + o.total, 0);
+    view().innerHTML = top("Recuperação de vendas", "Clientes que geraram a referência mas ainda não pagaram") + `
+      <div class="grid g3" style="margin-bottom:14px">
+        <div class="stat" style="--c:#B7791F"><span class="k">Por recuperar</span><span class="v">${r.orders.length}</span><span class="m">${kz(value)} em pedidos abertos</span></div>
+        <div class="stat" style="--c:var(--paid)"><span class="k">Recuperadas</span><span class="v">${r.recovered.n}</span><span class="m">${kz(r.recovered.v)} depois de contactar</span></div>
+        <a class="stat" href="#/definicoes" style="--c:var(--gold)"><span class="k">Mensagem</span><span class="v" style="font-size:16px;margin-top:8px">Editar texto</span><span class="m">em Definições</span></a>
+      </div>
+      <section class="card" style="padding:6px 14px"><div class="list">${r.orders.length ? r.orders.map(recRow).join("") : `<div class="empty"><b>Nada por recuperar</b>Todos os pedidos dos últimos 30 dias foram pagos ou cancelados.</div>`}</div></section>`;
+  }
+  function recMessage(o) {
+    const r = cache.recovery;
+    const link = `${r.site}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
+    return (r.template || "").replace(/\{nome\}/g, o.customer_name.split(" ")[0]).replace(/\{produto\}/g, o.product_name || "o teu produto")
+      .replace(/\{valor\}/g, kz(o.total)).replace(/\{entidade\}/g, r.entity).replace(/\{referencia\}/g, r.reference).replace(/\{link\}/g, link);
+  }
+  function recRow(o) {
+    return `<div class="li" style="cursor:default;flex-wrap:wrap"><span class="av">${esc(initials(o.customer_name))}</span>
+      <span class="t"><b>${esc(o.customer_name)} · ${kz(o.total)}</b><span>${esc(o.product_name || "")} · ${when(o.created_at)}${o.recovery_count ? ` · contactado ${o.recovery_count}×` : ""}</span></span>
+      <span class="row">${pill(o.status)}
+        <a class="btn wa sm" data-rec-wa="${esc(o.id)}" target="_blank" rel="noopener" href="https://wa.me/244${esc(o.customer_phone)}?text=${encodeURIComponent(recMessage(o))}">${ic("wa")} WhatsApp</a>
+        ${o.customer_email ? `<button class="btn sm" data-rec-mail="${esc(o.id)}">${ic("mail")} E-mail</button>` : ""}
+      </span></div>`;
+  }
+
+  // ---------- Produtos ----------
+  async function pageProducts() {
+    const [prods, cks] = await Promise.all([api("products"), api("checkouts")]);
+    cache.products = prods; cache.checkouts = cks;
+    view().innerHTML = top("Produtos", "O que vendes, o preço e como o cliente recebe", `<button class="btn gold" data-act="newProduct">${ic("plus")} Novo produto</button>`) + `
+      <div class="grid g2 stack">${prods.length ? prods.map((p) => {
+        const ck = cks.find((c) => c.product_id === p.id);
+        return `<section class="card"><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<span class="av" style="width:64px;height:64px;border-radius:12px">${esc(initials(p.name))}</span>`}
+          <div class="t"><b>${esc(p.name)}</b><span class="price">${p.price > 0 ? kz(p.price) : `<span class="no">Sem preço: o checkout está desligado</span>`}</span>${p.active ? "" : ` <span class="pill s-expired">Inativo</span>`}</div>
+          <button class="btn sm" data-edit-product="${p.id}">Editar</button></div>
+          <div class="kpis"><span><b>${p.sales}</b> vendas pagas</span><span>${p.delivery_url ? "✓ Link de acesso definido" : `<span class="no">Sem link de acesso</span>`}</span></div>
+          ${ck ? `<div class="linkbox"><code>${esc(origin)}/c/${esc(ck.slug)}</code><button class="btn sm" data-copy="${esc(origin)}/c/${esc(ck.slug)}">Copiar link</button></div>` : ""}
+        </section>`;
+      }).join("") : `<div class="card empty"><b>Ainda sem produtos</b>Cria o primeiro produto: o checkout é criado automaticamente.</div>`}</div>`;
+  }
+  function productModal(p = {}) {
+    modal(p.id ? "Editar produto" : "Novo produto", `
+      <div class="sect">Produto</div>
+      <label class="f"><span>Nome</span><input class="in" name="name" value="${esc(p.name || "")}" required maxlength="120"></label>
+      <label class="f"><span>Preço</span><div class="pfx"><input class="in" name="price" type="number" min="0" step="100" inputmode="numeric" value="${p.price || ""}" placeholder="Ex.: 9900"><span>Kz</span></div><small>Com o preço a 0, o checkout fica desligado.</small></label>
+      <label class="f"><span>Descrição curta</span><textarea class="in" name="description" maxlength="600">${esc(p.description || "")}</textarea></label>
+      <label class="f"><span>Imagem do produto (quadrada)</span>${imgPick("image_url", p.image_url, true)}</label>
+      <div class="sect">Entrega ao cliente</div>
+      <label class="f"><span>Link de acesso</span><input class="in" name="delivery_url" value="${esc(p.delivery_url || "")}" placeholder="https://…"><small>Enviado por e-mail ao cliente quando confirmas o pagamento.</small></label>
+      <label class="f"><span>Instruções no e-mail de acesso</span><textarea class="in" name="delivery_note" maxlength="1500" placeholder="Ex.: A secretária vai ligar-te nas próximas horas para marcar a consulta.">${esc(p.delivery_note || "")}</textarea></label>
+      <label class="check"><input type="checkbox" name="active" ${p.active !== false ? "checked" : ""}> Produto ativo</label>
+    `, async (f) => {
+      const body = { id: p.id, name: f.name.value, price: Number(f.price.value), description: f.description.value, image_url: f.image_url.value, delivery_url: f.delivery_url.value, delivery_note: f.delivery_note.value, active: f.active.checked };
+      await api("product_save", body);
+      toast(p.id ? "Produto guardado" : "Produto criado, com checkout pronto");
+      route();
+    }, p.id ? `<button type="button" class="btn red" data-act="delProduct" data-id="${p.id}">Apagar</button>` : "");
+  }
+  function imgPick(name, val, square) {
+    return `<div class="imgpick"><span class="pv${square ? " sq" : ""}" style="background-image:url('${esc(val || "")}')"></span>
+      <input class="in" name="${name}" value="${esc(val || "")}" placeholder="https://… ou envia uma imagem">
+      <label class="btn sm" style="position:relative;overflow:hidden">Enviar<input type="file" accept="image/*" data-upload="${name}" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>`;
+  }
+
+  // ---------- Checkouts ----------
+  async function pageCheckouts() {
+    const [cks, prods] = await Promise.all([api("checkouts"), api("products")]);
+    cache.checkouts = cks; cache.products = prods;
+    view().innerHTML = top("Checkouts", "As páginas de pagamento que os teus clientes veem", `<button class="btn gold" data-act="newCheckout">${ic("plus")} Novo checkout</button>`) + `
+      <div class="grid g2 stack">${cks.map((c) => {
+        const conv = c.visits ? Math.round((c.paid / c.visits) * 1000) / 10 : 0;
+        const cfg = c.config || {};
+        return `<section class="card">
+          ${cfg.banner_url ? `<div style="aspect-ratio:12/5;border-radius:12px;background:#1C1712 url('${esc(cfg.banner_url)}') center/cover;margin-bottom:12px"></div>` : ""}
+          <div class="row"><div class="sp"><b style="font-size:16px">${esc(cfg.title || c.product_name)}</b><div class="muted small">${esc(c.product_name)} · ${c.product_price > 0 ? kz(c.product_price) : "sem preço"}${(cfg.bumps || []).length ? ` · ${cfg.bumps.length} order bump${cfg.bumps.length > 1 ? "s" : ""}` : ""}</div></div>
+          ${c.active && c.product_price > 0 ? `<span class="pill s-paid">Ativo</span>` : `<span class="pill s-expired">Desligado</span>`}</div>
+          <div class="kpis"><span><b>${c.visits}</b> visitas</span><span><b>${c.orders}</b> pedidos</span><span><b>${c.paid}</b> pagos</span><span><b>${conv}%</b> conversão</span></div>
+          <div class="linkbox"><code>${esc(origin)}/c/${esc(c.slug)}</code><a class="btn sm" href="/c/${esc(c.slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc(origin)}/c/${esc(c.slug)}">Copiar</button></div>
+          <div class="row" style="margin-top:12px"><button class="btn sm dark" data-edit-checkout="${c.id}">Personalizar</button></div>
+        </section>`;
+      }).join("") || `<div class="card empty"><b>Ainda sem checkouts</b>Cria um produto primeiro.</div>`}</div>`;
+  }
+  function checkoutModal(c = {}) {
+    const prods = cache.products || [];
+    const cfg = c.config || { guarantee_days: 7, ask_email: true, bumps: [] };
+    const opts = (sel) => prods.map((p) => `<option value="${p.id}" ${Number(sel) === p.id ? "selected" : ""}>${esc(p.name)} (${kz(p.price)})</option>`).join("");
+    const bumpBlock = (b, i) => `<div class="bumped" data-bump="${i}">
+      <div class="row" style="margin-bottom:10px"><b class="sp">Order bump ${i + 1}</b><button type="button" class="btn sm red" data-act="rmBump">Remover</button></div>
+      <label class="f"><span>Produto oferecido</span><select class="in" name="b_product">${opts(b.product_id)}</select></label>
+      <label class="f"><span>Título no checkout</span><input class="in" name="b_title" value="${esc(b.title || "")}" placeholder="Por defeito, o nome do produto"></label>
+      <label class="f"><span>Frase de venda</span><input class="in" name="b_desc" value="${esc(b.description || "")}" placeholder="Ex.: Acelera os teus resultados com…"></label>
+      <div class="grid g2 form2"><label class="f"><span>Preço especial</span><div class="pfx"><input class="in" name="b_price" type="number" min="0" step="100" value="${b.price || ""}" placeholder="Preço normal"><span>Kz</span></div></label>
+      <label class="f"><span>Imagem</span><input class="in" name="b_image" value="${esc(b.image_url || "")}" placeholder="Por defeito, a do produto"></label></div>
+    </div>`;
+    modal(c.id ? "Personalizar checkout" : "Novo checkout", `
+      <div class="sect">Endereço e produto</div>
+      <label class="f"><span>Endereço</span><div class="pfx"><span>/c/</span><input class="in" name="slug" value="${esc(c.slug || "")}" required placeholder="nome-do-produto"></div></label>
+      <label class="f"><span>Produto principal</span><select class="in" name="product_id">${opts(c.product_id)}</select></label>
+      <div class="sect">Aparência</div>
+      <label class="f"><span>Banner (1200 × 500)</span>${imgPick("banner_url", cfg.banner_url)}</label>
+      <label class="f"><span>Título</span><input class="in" name="title" value="${esc(cfg.title || "")}" placeholder="Por defeito, o nome do produto"></label>
+      <label class="f"><span>Subtítulo</span><input class="in" name="subtitle" value="${esc(cfg.subtitle || "")}" maxlength="220"></label>
+      <div class="grid g2 form2">
+        <label class="f"><span>Texto do botão</span><input class="in" name="cta_text" value="${esc(cfg.cta_text || "")}" placeholder="Gerar a minha referência"></label>
+        <label class="f"><span>Dias de garantia</span><input class="in" name="guarantee_days" type="number" min="0" max="365" value="${cfg.guarantee_days ?? 7}"><small>0 esconde a garantia.</small></label>
+      </div>
+      <label class="f"><span>Nota no rodapé</span><input class="in" name="footer_note" value="${esc(cfg.footer_note || "")}" maxlength="240" placeholder="Ex.: Este produto não substitui acompanhamento médico."></label>
+      <label class="check"><input type="checkbox" name="ask_email" ${cfg.ask_email !== false ? "checked" : ""}> Pedir e-mail ao cliente (necessário para enviar o acesso)</label>
+      <div class="sect">Order bumps</div>
+      <div id="bumps">${(cfg.bumps || []).map(bumpBlock).join("")}</div>
+      <button type="button" class="btn sm" data-act="addBump" ${prods.length < 2 ? "disabled" : ""}>${ic("plus")} Adicionar order bump</button>
+      <div class="sect" style="margin-top:16px">Depois do comprovativo</div>
+      <label class="f"><span>Enviar o cliente para</span><input class="in" name="redirect_url" value="${esc(cfg.redirect_url || "")}" placeholder="Ex.: /upsell"><small>Página de upsell ou de obrigado. Vazio = fica no checkout.</small></label>
+      <label class="check"><input type="checkbox" name="active" ${c.active !== false ? "checked" : ""}> Checkout ativo</label>
+    `, async (f) => {
+      const bumps = [...f.querySelectorAll("[data-bump]")].map((d) => ({
+        product_id: Number(d.querySelector('[name="b_product"]').value), title: d.querySelector('[name="b_title"]').value,
+        description: d.querySelector('[name="b_desc"]').value, price: Number(d.querySelector('[name="b_price"]').value) || 0, image_url: d.querySelector('[name="b_image"]').value,
+      }));
+      await api("checkout_save", { id: c.id, slug: f.slug.value, product_id: Number(f.product_id.value), active: f.active.checked, config: {
+        banner_url: f.banner_url.value, title: f.title.value, subtitle: f.subtitle.value, cta_text: f.cta_text.value, guarantee_days: Number(f.guarantee_days.value),
+        footer_note: f.footer_note.value, ask_email: f.ask_email.checked, redirect_url: f.redirect_url.value, bumps, badges: cfg.badges || [] } });
+      toast("Checkout guardado");
+      route();
+    }, c.id ? `<button type="button" class="btn red" data-act="delCheckout" data-id="${c.id}">Apagar</button>` : "");
+    const mb = document.querySelector(".modal");
+    mb.addEventListener("click", (e) => {
+      if (e.target.closest('[data-act="addBump"]')) {
+        const box = mb.querySelector("#bumps");
+        if (box.children.length >= 3) return toast("Máximo de 3 order bumps por checkout.", true);
+        box.insertAdjacentHTML("beforeend", bumpBlock({ product_id: (prods.find((p) => p.id !== Number(mb.querySelector('[name="product_id"]').value)) || {}).id }, box.children.length));
+      }
+      if (e.target.closest('[data-act="rmBump"]')) e.target.closest("[data-bump]").remove();
+    });
+  }
+
+  // ---------- Rastreamento ----------
+  async function pageTracking() {
+    const prods = await api("products");
+    view().innerHTML = top("Rastreamento", "Pixels por produto: disparam no checkout de cada produto") + `
+      <section class="card" style="margin-bottom:14px"><h2>Eventos enviados automaticamente</h2>
+        <div class="grid g4 small">
+          <div><b>PageView</b><div class="muted">ao abrir o checkout</div></div>
+          <div><b>InitiateCheckout</b><div class="muted">ao mostrar o formulário</div></div>
+          <div><b>AddPaymentInfo</b><div class="muted">ao gerar a referência</div></div>
+          <div><b>Purchase</b><div class="muted">ao enviar o comprovativo, com o valor</div></div>
+        </div>
+        <p class="muted small" style="margin:12px 0 0">As UTMs do link (utm_source, utm_campaign…, fbclid, ttclid) ficam guardadas em cada venda e seguem nos webhooks.</p></section>
+      <div class="grid g2 stack">${prods.map((p) => {
+        const px = p.pixels || {};
+        return `<form class="card" data-pixels="${p.id}"><h2>${esc(p.name)}</h2>
+          <label class="f"><span>Pixel da Meta (Facebook)</span><input class="in" name="facebook" value="${esc(px.facebook || "")}" placeholder="ID do pixel, ex.: 1066925756024597" inputmode="numeric"><small>Vários pixels? Separa por vírgulas.</small></label>
+          <label class="f"><span>Pixel do TikTok</span><input class="in" name="tiktok" value="${esc(px.tiktok || "")}" placeholder="Ex.: C4ABCDEF12345"></label>
+          <div class="grid g2 form2"><label class="f"><span>Google (GA4 / Ads)</span><input class="in" name="google" value="${esc(px.google || "")}" placeholder="G-XXXX ou AW-XXXX"></label>
+          <label class="f"><span>Conversão Google Ads</span><input class="in" name="google_conversion" value="${esc(px.google_conversion || "")}" placeholder="AW-XXXX/rótulo"></label></div>
+          <label class="f"><span>Código extra no &lt;head&gt;</span><textarea class="in mono" name="custom_head" placeholder="&lt;script&gt;…&lt;/script&gt;">${esc(px.custom_head || "")}</textarea><small>Para UTMify, Hotjar ou outros scripts.</small></label>
+          <button class="btn dark" type="submit">Guardar pixels</button></form>`;
+      }).join("")}</div>`;
+  }
+
+  // ---------- Webhooks ----------
+  const EVLABEL = { "order.created": "Pedido criado (referência gerada)", "order.proof_submitted": "Comprovativo enviado", "order.paid": "Pagamento confirmado", "order.cancelled": "Pedido cancelado" };
+  async function pageHooks() {
+    const r = await api("webhooks");
+    cache.hooks = r;
+    view().innerHTML = top("Webhooks", "Avisa outras ferramentas (UTMify, n8n, Zapier, CRM) sempre que algo acontece", `<button class="btn gold" data-act="newHook">${ic("plus")} Novo webhook</button>`) + `
+      <div class="grid" style="margin-bottom:14px">${r.hooks.length ? r.hooks.map((h) => `<section class="card">
+        <div class="row"><b class="sp mono" style="word-break:break-all">${esc(h.url)}</b>${h.active ? `<span class="pill s-paid">Ativo</span>` : `<span class="pill s-expired">Pausado</span>`}</div>
+        <div class="muted small" style="margin:8px 0">${(h.events || []).map((e) => EVLABEL[e] || e).join(" · ")}</div>
+        <div class="small">Segredo: <code class="mono">${esc(h.secret)}</code></div>
+        <div class="small muted" style="margin-top:4px">Último envio: ${h.last_status ? `${esc(h.last_status)} · ${when(h.last_at)}` : "nenhum"}</div>
+        <div class="row" style="margin-top:12px"><button class="btn sm" data-test-hook="${h.id}">Enviar teste</button><button class="btn sm" data-edit-hook="${h.id}">Editar</button><button class="btn sm red" data-del-hook="${h.id}">Apagar</button></div>
+      </section>`).join("") : `<div class="card empty"><b>Sem webhooks</b>Adiciona um URL para receber os pedidos noutra ferramenta.</div>`}</div>
+      <section class="card"><h2>Como é o envio</h2><p class="muted small" style="margin:0 0 10px">POST em JSON. O cabeçalho <code>X-Midas-Signature</code> traz o HMAC-SHA256 do corpo com o segredo do webhook.</p>
+<pre class="code">{
+  "event": "order.paid",
+  "sent_at": "2026-12-17T10:00:00.000Z",
+  "data": {
+    "id": "MD-7KQ2XP", "status": "paid", "total": 19900, "currency": "AOA",
+    "customer": { "name": "Maria João", "phone": "923456789", "email": "maria@exemplo.com" },
+    "items": [{ "product_id": 2, "name": "Consulta presencial", "price": 15000, "bump": false }],
+    "utm": { "utm_source": "fb", "utm_campaign": "dezembro" }
+  }
+}</pre></section>`;
+  }
+  function hookModal(h = {}) {
+    const ev = h.events || ["order.paid"];
+    modal(h.id ? "Editar webhook" : "Novo webhook", `
+      <label class="f"><span>URL de destino</span><input class="in" name="url" value="${esc(h.url || "")}" placeholder="https://…" required></label>
+      <div class="sect">Quando enviar</div>
+      ${Object.entries(EVLABEL).map(([k, l]) => `<label class="check"><input type="checkbox" name="ev" value="${k}" ${ev.includes(k) ? "checked" : ""}> ${l}</label>`).join("")}
+      <label class="check" style="margin-top:14px"><input type="checkbox" name="active" ${h.active !== false ? "checked" : ""}> Ativo</label>
+    `, async (f) => {
+      await api("webhook_save", { id: h.id, url: f.url.value, events: [...f.querySelectorAll('[name="ev"]:checked')].map((i) => i.value), active: f.active.checked });
+      toast("Webhook guardado"); route();
+    });
+  }
+
+  // ---------- Definições ----------
+  async function pageSettings() {
+    const [s, h] = await Promise.all([api("settings"), api("health")]);
+    view().innerHTML = top("Definições", "Pagamento, notificações e mensagens") + `
+      <form id="settingsForm" class="grid g2 stack">
+        <section class="card"><h2>Pagamento por referência</h2>
+          <div class="grid g2 form2">
+            <label class="f"><span>Entidade</span><input class="in" name="entity" value="${esc(s.entity)}" inputmode="numeric"></label>
+            <label class="f"><span>Referência</span><input class="in" name="reference" value="${esc(s.reference)}" inputmode="numeric"></label>
+          </div>
+          <label class="f"><span>Validade da referência</span><div class="pfx"><input class="in" name="reference_hours" type="number" min="1" max="168" value="${esc(s.reference_hours)}"><span>horas</span></div><small>Depois disto, o pedido sem comprovativo passa a “Expirado” e vai para a Recuperação.</small></label>
+          <label class="f"><span>Nome do negócio</span><input class="in" name="business_name" value="${esc(s.business_name)}"></label>
+        </section>
+        <section class="card"><h2>Notificações de venda</h2>
+          <label class="f"><span>O teu e-mail</span><input class="in" name="notify_email" type="email" value="${esc(s.notify_email)}" placeholder="tu@exemplo.com"><small>Recebes um e-mail com o logótipo da Midas, o produto e o valor sempre que um cliente envia o comprovativo.</small></label>
+          <dl class="kv small" style="margin:6px 0 14px">
+            <dt>Envio de e-mails</dt><dd class="${h.resend ? "ok" : "no"}">${h.resend ? "Ligado" : "Falta o RESEND_API_KEY"}</dd>
+            <dt>Remetente</dt><dd>${esc(h.email_from)}</dd>
+            <dt>Base de dados</dt><dd class="${h.db ? "ok" : "no"}">${h.db ? "Ligada" : "Sem ligação"}</dd>
+          </dl>
+          <button type="button" class="btn" data-act="testEmail" ${h.resend ? "" : "disabled"}>${ic("mail")} Enviar e-mail de teste</button>
+        </section>
+        <section class="card" style="grid-column:1/-1"><h2>Mensagem de recuperação (WhatsApp)</h2>
+          <label class="f"><textarea class="in" name="recovery_message" rows="4">${esc(s.recovery_message)}</textarea>
+          <small>Variáveis: {nome} {produto} {valor} {entidade} {referencia} {link}. O {link} abre o pedido do cliente já com a referência.</small></label>
+        </section>
+        <div><button class="btn gold" type="submit">Guardar definições</button></div>
+      </form>`;
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        await api("settings_save", { entity: f.entity.value, reference: f.reference.value, reference_hours: Number(f.reference_hours.value), business_name: f.business_name.value, notify_email: f.notify_email.value.trim(), recovery_message: f.recovery_message.value });
+        toast("Definições guardadas");
+      } catch (x) { toast(x.message, true); }
+    });
+  }
+
+  // ---------- Modal genérico ----------
+  function modal(title, body, onSave, extraBtn = "") {
+    const bg = document.createElement("div");
+    bg.className = "modal-bg";
+    bg.innerHTML = `<form class="modal" novalidate><div class="modal-h"><h3>${title}</h3><button type="button" data-act="x" aria-label="Fechar">×</button></div>
+      <div class="modal-b">${body}</div><div class="modal-f">${extraBtn}<span class="sp"></span><button type="button" class="btn" data-act="x">Cancelar</button><button class="btn gold" type="submit">Guardar</button></div></form>`;
+    document.body.appendChild(bg);
+    const f = bg.querySelector("form");
+    const close = () => bg.remove();
+    bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest('[data-act="x"]')) close(); });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const b = f.querySelector('button[type="submit"]'); b.disabled = true;
+      try { await onSave(f); close(); } catch (x) { toast(x.message, true); b.disabled = false; }
+    });
+    f.addEventListener("input", (e) => {
+      if (e.target.name === "image_url" || e.target.name === "banner_url") e.target.parentNode.querySelector(".pv").style.backgroundImage = `url('${e.target.value}')`;
+    });
+    f.addEventListener("change", async (e) => {
+      const up = e.target.dataset.upload;
+      if (!up || !e.target.files[0]) return;
+      const lab = e.target.parentNode; lab.firstChild.textContent = "A enviar…";
+      try {
+        const url = await uploadImage(e.target.files[0]);
+        const inp = f.querySelector(`[name="${up}"]`); inp.value = url;
+        inp.parentNode.querySelector(".pv").style.backgroundImage = `url('${url}')`;
+        toast("Imagem enviada");
+      } catch (x) { toast(x.message, true); }
+      lab.firstChild.textContent = "Enviar";
+    });
+    const first = f.querySelector(".modal-b input:not([type=checkbox]):not([type=file])"); if (first && innerWidth > 700) first.focus();
+    return bg;
+  }
+
+  // ---------- Ações globais ----------
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
+    if (!t) return;
+    const d = t.dataset;
+    try {
+      if (d.act === "logout") { await api("logout", {}); showLogin(); }
+      else if (d.act === "more") {
+        const bg = document.createElement("div"); bg.className = "sheet-bg";
+        bg.innerHTML = `<div class="sheet"><div class="grab"></div>${NAV.filter((n) => !TABS.includes(n[0])).map(([k, l, i]) => `<a href="#/${k}">${ic(i)}${l}</a>`).join("")}<button class="item" data-act="logout">${ic("out")}Sair</button></div>`;
+        bg.addEventListener("click", (ev) => { if (ev.target === bg || ev.target.closest("a")) bg.remove(); });
+        document.body.appendChild(bg);
+      }
+      else if (d.period) { period = Number(d.period); pageDash(); }
+      else if (d.filter !== undefined && t.classList.contains("stat")) { e.preventDefault(); orderFilter = d.filter; location.hash = "#/vendas"; }
+      else if (d.ofilter !== undefined) { orderFilter = d.ofilter; pageOrders(); }
+      else if (d.copy) copy(d.copy);
+      else if (d.act === "newProduct") productModal();
+      else if (d.editProduct) productModal((cache.products || []).find((p) => p.id === Number(d.editProduct)));
+      else if (d.act === "delProduct") { if (confirm("Apagar este produto? Se já tiver vendas, fica apenas inativo.")) { document.querySelector(".modal-bg").remove(); const r = await api("product_delete", { id: Number(d.id) }); toast(r.archived ? "Produto desativado (tem vendas)" : "Produto apagado"); route(); } }
+      else if (d.act === "newCheckout") { if (!(cache.products || []).length) return toast("Cria um produto primeiro.", true); checkoutModal(); }
+      else if (d.editCheckout) checkoutModal((cache.checkouts || []).find((c) => c.id === Number(d.editCheckout)));
+      else if (d.act === "delCheckout") { if (confirm("Apagar este checkout? O link deixa de funcionar.")) { document.querySelector(".modal-bg").remove(); await api("checkout_delete", { id: Number(d.id) }); toast("Checkout apagado"); route(); } }
+      else if (d.act === "newHook") hookModal();
+      else if (d.editHook) hookModal(cache.hooks.hooks.find((h) => h.id === Number(d.editHook)));
+      else if (d.delHook) { if (confirm("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
+      else if (d.testHook) { t.disabled = true; const r = await api("webhook_test", { id: Number(d.testHook) }); toast("Resposta: " + r.status); route(); }
+      else if (d.recWa) { api("recovery_touch", { id: d.recWa }).catch(() => {}); }
+      else if (d.recMail) { t.disabled = true; await api("recovery_email", { id: d.recMail }); toast("E-mail de recuperação enviado"); pageRecovery(); }
+      else if (d.act === "testEmail") { t.disabled = true; await api("test_email", {}); toast("E-mail de teste enviado. Vê a tua caixa de entrada."); t.disabled = false; }
+    } catch (x) { toast(x.message, true); if (t.disabled !== undefined) t.disabled = false; }
+  });
+  document.addEventListener("submit", async (e) => {
+    const f = e.target.closest("[data-pixels]");
+    if (!f) return;
+    e.preventDefault();
+    try {
+      await api("pixels_save", { id: Number(f.dataset.pixels), pixels: { facebook: f.facebook.value, tiktok: f.tiktok.value, google: f.google.value, google_conversion: f.google_conversion.value, custom_head: f.custom_head.value } });
+      toast("Pixels guardados");
+    } catch (x) { toast(x.message, true); }
+  });
+  window.addEventListener("hashchange", () => { if (document.getElementById("view")) route(); });
+
+  // ---------- Arranque ----------
+  (async () => {
+    try { await api("me"); shell(); route(); setInterval(refreshBadge, 60000); }
+    catch (_) { showLogin(); }
+  })();
+})();
