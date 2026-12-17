@@ -130,6 +130,12 @@ async function migrate(run) {
     await run(`INSERT INTO settings(key, value) VALUES ($1, $2::text::jsonb) ON CONFLICT (key) DO NOTHING`, [k, JSON.stringify(v)]);
   }
   await seed(run);
+  // Pixel da Meta que já estava na página principal: ligado uma vez aos produtos sem pixel
+  const px = await run(`SELECT 1 FROM settings WHERE key = 'pixel_v1'`);
+  if (!px.length) {
+    await run(`UPDATE products SET pixels = jsonb_set(pixels, '{facebook}', '"1066925756024597"'::jsonb) WHERE COALESCE(pixels->>'facebook','') = ''`);
+    await run(`INSERT INTO settings(key, value) VALUES ('pixel_v1', 'true'::jsonb) ON CONFLICT (key) DO NOTHING`);
+  }
 }
 
 // Dados iniciais: os 3 produtos do funil e os respetivos checkouts (só na primeira vez)
