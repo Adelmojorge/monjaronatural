@@ -395,3 +395,9 @@ pre.code{background:var(--ink);color:#EADFC6;border-radius:12px;padding:14px;ove
   .ctable td[data-l]:before{content:attr(data-l);color:var(--muted);font-size:13px}
 }
 details.card summary::-webkit-details-marker{display:none}
+
+.story-login .forgot{display:block;margin:12px auto 0;background:none;border:0;color:#E8D9B5;font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
+.story-login .forgot:focus-visible{outline:2px solid var(--gold);border-radius:6px}
+.story-login .note{color:#E8DFCC;font-size:14px;line-height:1.5;margin:4px 0 12px}
+.story-login .note b{color:#F2D27A}
+.pwbox{margin:0 0 4px}.pwbox summary{list-style:none;display:inline-flex;cursor:pointer;margin-bottom:12px}.pwbox summary::-webkit-details-marker{display:none}

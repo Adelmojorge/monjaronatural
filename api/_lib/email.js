@@ -40,6 +40,16 @@ function layout(site, inner) {
 
 const row = (k, v) => `<tr><td style="padding:9px 0;color:#6b655b;font-size:14px;border-bottom:1px solid #eee">${k}</td><td align="right" style="padding:9px 0;font-size:14px;font-weight:700;border-bottom:1px solid #eee">${v}</td></tr>`;
 
+export function resetEmail({ site, link }) {
+  const html = layout(site, `
+<h1 style="font-size:22px;margin:0 0 10px">Recuperar a palavra-passe</h1>
+<p style="font-size:15px;line-height:1.6;margin:0 0 18px;color:#3d372f">Alguém (esperamos que tu) pediu para criar uma nova palavra-passe do painel MidasPay. O link é válido durante 30 minutos e só funciona uma vez.</p>
+<p style="margin:0 0 22px"><a href="${esc(link)}" style="display:inline-block;background:#E9B949;color:#1C1712;text-decoration:none;font-weight:800;padding:14px 22px;border-radius:12px">Criar nova palavra-passe</a></p>
+<p style="font-size:13px;line-height:1.6;margin:0;color:#6b655b">Se não foste tu, ignora este e-mail: a tua palavra-passe atual continua a funcionar.</p>`);
+  const text = `Recuperar a palavra-passe da MidasPay (válido 30 minutos, uma vez): ${link}\nSe não foste tu, ignora este e-mail.`;
+  return { subject: "Recuperar a palavra-passe da MidasPay", html, text };
+}
+
 export function saleEmail({ site, order, productName }) {
   const items = (order.items || []).map((i) => esc(i.name)).join(" + ");
   const html = layout(site, `

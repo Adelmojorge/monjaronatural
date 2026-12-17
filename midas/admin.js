@@ -104,6 +104,7 @@
           <input type="password" name="password" placeholder="Palavra-passe" autocomplete="current-password" required aria-label="Palavra-passe">
           <button class="btn gold" type="submit">Entrar no reino</button>
           <div class="err" id="loginErr" role="alert"></div>
+          <button type="button" class="forgot" id="forgotBtn">Esqueci a palavra-passe</button>
           <button type="button" class="install-btn" data-act="install" hidden>${ic("down")} Instalar a app MidasPay</button>
         </form>
       </div>`;
@@ -129,6 +130,47 @@
     story.querySelector(".next").addEventListener("click", () => show(cur + 1));
     show(0);
     updateInstallButtons();
+    const resetToken = new URLSearchParams(location.search).get("reset");
+    const lf = document.getElementById("loginForm");
+    const brand = lf.querySelector(".brand-row").outerHTML;
+    const forgotView = () => {
+      lf.innerHTML = `${brand}
+        <p class="note">Vamos enviar um link para o e-mail de notificações do painel. Com ele crias uma palavra-passe nova.</p>
+        <button class="btn gold" type="button" id="sendReset">Enviar link de recuperação</button>
+        <div class="err" id="loginErr" role="alert"></div>
+        <button type="button" class="forgot" id="backLogin">Voltar a entrar</button>`;
+      lf.querySelector("#backLogin").onclick = () => { clearTimeout(storyTimer); showLogin(); };
+      lf.querySelector("#sendReset").onclick = async (ev) => {
+        const b = ev.currentTarget; b.disabled = true; b.textContent = "A enviar…";
+        try {
+          const r = await api("reset_request", {});
+          lf.querySelector(".note").innerHTML = `Enviámos o link para <b>${esc(r.to)}</b>. Abre o e-mail neste aparelho; o link vale 30 minutos. Não chegou? Vê a pasta de spam.`;
+          b.remove();
+        } catch (x) { lf.querySelector("#loginErr").textContent = x.message; b.disabled = false; b.textContent = "Enviar link de recuperação"; }
+      };
+      if (innerWidth < 900) story.querySelector(".story-text").style.bottom = (lf.offsetHeight + 34) + "px";
+    };
+    const resetView = () => {
+      lf.innerHTML = `${brand}
+        <p class="note">Cria a tua nova palavra-passe: 10 ou mais caracteres, com maiúsculas, números ou símbolos.</p>
+        <input type="password" name="p1" placeholder="Nova palavra-passe" autocomplete="new-password" required minlength="10" aria-label="Nova palavra-passe">
+        <input type="password" name="p2" placeholder="Repete a nova palavra-passe" autocomplete="new-password" required minlength="10" aria-label="Repete a nova palavra-passe" style="margin-top:10px">
+        <button class="btn gold" type="submit">Guardar e entrar</button>
+        <div class="err" id="loginErr" role="alert"></div>`;
+      lf.onsubmit = async (e) => {
+        e.preventDefault();
+        const err = lf.querySelector("#loginErr"), btn = lf.querySelector('button[type="submit"]');
+        if (lf.p1.value !== lf.p2.value) { err.textContent = "As duas palavras-passe não são iguais."; return; }
+        btn.disabled = true; btn.textContent = "A guardar…";
+        try {
+          await api("reset_confirm", { token: resetToken, password: lf.p1.value });
+          history.replaceState(null, "", "/midas"); clearTimeout(storyTimer); shell(); route(); toast("Palavra-passe nova guardada");
+        } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Guardar e entrar"; }
+      };
+      if (innerWidth < 900) story.querySelector(".story-text").style.bottom = (lf.offsetHeight + 34) + "px";
+    };
+    document.getElementById("forgotBtn").onclick = forgotView;
+    if (resetToken) { resetView(); return; }
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type="submit"]');
@@ -292,7 +334,7 @@
     const oracle = ORACLE[new Date().getDate() % ORACLE.length];
     view().innerHTML = top(greeting(), esc(oracle), `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
       ${needsSetup ? setupCard(h) : ""}
-      ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("shield")} Protege o teu reino</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Na Vercel, muda o <b>ADMIN_PASSWORD</b> para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
+      ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("shield")} Protege o teu reino</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Em Definições → Segurança, muda-a para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
       <div class="grid" style="margin-bottom:14px">
         <section class="card hero">
           <span class="lab">Ouro forjado ${period === 1 ? "hoje" : `nos últimos ${period} dias`}</span>
@@ -830,8 +872,13 @@
             <dt>Tentativas de entrada</dt><dd>bloqueio de 15 min após 8 erros</dd>
             <dt>Sessão</dt><dd>expira ao fim de 14 dias</dd>
           </dl>
-          <button type="button" class="btn red" data-act="logoutAll">Terminar sessão em todos os dispositivos</button>
-          <p class="small muted" style="margin:10px 0 0">Usa isto se perderes um telemóvel ou se alguém souber a tua palavra-passe (depois muda-a na Vercel).</p>
+          <details class="pwbox"><summary class="btn">Mudar a palavra-passe</summary>
+            <label class="f"><span>Palavra-passe atual</span><input class="in" id="pwCur" type="password" autocomplete="current-password"></label>
+            <label class="f"><span>Nova palavra-passe</span><input class="in" id="pwNew" type="password" autocomplete="new-password" minlength="10"><small>10 ou mais caracteres, com maiúsculas, números ou símbolos. Termina a sessão nos outros aparelhos.</small></label>
+            <button type="button" class="btn dark" data-act="pwChange">Guardar palavra-passe</button>
+          </details>
+          <button type="button" class="btn red" data-act="logoutAll" style="margin-top:10px">Terminar sessão em todos os dispositivos</button>
+          <p class="small muted" style="margin:10px 0 0">Usa isto se perderes um telemóvel ou se alguém souber a tua palavra-passe (e muda-a logo acima).</p>
         </section>
         <section class="card"><h2>${ic("people")} Afiliados e app</h2>
           <label class="f"><span>Comissão padrão para novos afiliados</span><div class="pfx"><input class="in" name="affiliate_pct" type="number" min="0" max="90" value="${esc(s.affiliate_pct ?? 30)}"><span>%</span></div></label>
@@ -962,6 +1009,10 @@
       else if (d.act === "metaTest") { t.disabled = true; const out = document.getElementById("metaTestOut"); out.textContent = "A testar…"; const r = await api("meta_test", {}); out.innerHTML = `${esc(r.capi)}<br>${esc(r.ads)}`; t.disabled = false; }
       else if (d.dl) { await downloadPlaque(d.dl); }
       else if (d.act === "install") { await installApp(); }
+      else if (d.act === "pwChange") {
+        try { await api("password_change", { current: document.getElementById("pwCur").value, password: document.getElementById("pwNew").value }); toast("Palavra-passe alterada"); pageSettings(); }
+        catch (x) { toast(x.message, true); }
+      }
       else if (d.act === "logoutAll") { if (confirm("Terminar a sessão em todos os dispositivos? Continuas com a sessão aberta neste.")) { await api("logout_all", {}); toast("Sessões terminadas nos outros dispositivos"); } }
       else if (d.affApprove) { const a = cache.affiliates.affiliates.find((x) => x.id === Number(d.affApprove)); await api("affiliate_save", { ...a, status: "active" }); toast("Afiliado aprovado. Envia-lhe o painel pelo WhatsApp."); pageAffiliates(); }
       else if (d.affPay) { if (confirm("Confirmas que já pagaste estas comissões ao afiliado?")) { const r = await api("affiliate_payout", { id: Number(d.affPay) }); toast(`${kz(r.total)} marcados como pagos`); pageAffiliates(); } }

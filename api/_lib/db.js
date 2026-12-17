@@ -67,6 +67,10 @@ const DEFAULT_SETTINGS = {
   meta_ad_account: "",
   meta_currency: "",
   fx_rate: 0,
+  admin_pw_hash: "",
+  admin_pw_score: 0,
+  reset_hash: "",
+  reset_exp: 0,
   recovery_message:
     "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}",
 };

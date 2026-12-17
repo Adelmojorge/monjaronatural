@@ -1,9 +1,9 @@
 // API do painel Midas (protegida por sessão)
 import { q, one, getSettings, setSettings, expireOld, limited, hit, clearHits } from "./_lib/db.js";
 import { send, fail, readJson, readRaw, query, siteUrl, rid, clean, slugify, safeUrl, isEmail, kz, wrap } from "./_lib/util.js";
-import { passwordOk, sessionCookie, clearCookie, isAuthed, passwordStrength, clientIp } from "./_lib/auth.js";
+import { passwordOk, sessionCookie, clearCookie, isAuthed, passwordStrength, clientIp, hashPassword, sha256 } from "./_lib/auth.js";
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
-import { sendEmail, accessEmail, recoveryEmail, saleEmail } from "./_lib/email.js";
+import { sendEmail, accessEmail, recoveryEmail, saleEmail, resetEmail } from "./_lib/email.js";
 import { capi, orderCustom, adAccountInfo, insights, splitNameId, utmParts } from "./_lib/meta.js";
 
 function resendHelp(err, to) {
@@ -71,7 +71,8 @@ export default wrap(async (req, res) => {
     const ip = clientIp(req);
     if (await limited("login:" + ip, 8, 900)) return fail(res, 429, "Demasiadas tentativas. Por segurança, espera 15 minutos e tenta outra vez.");
     const b = await readJson(req);
-    if (!passwordOk(b.password)) {
+    const sp = await getSettings();
+    if (!passwordOk(b.password, sp.admin_pw_hash)) {
       await hit("login:" + ip);
       await new Promise((r) => setTimeout(r, 700));
       return fail(res, 401, "Palavra-passe incorreta.");
@@ -81,6 +82,38 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, s0.session_v || 1) });
   }
   if (a === "logout") return send(res, 200, { ok: true }, { "Set-Cookie": clearCookie() });
+
+  // ---------- Recuperar a palavra-passe (link por e-mail, 30 min, uso único) ----------
+  if (a === "reset_request" && M === "POST") {
+    const ip = clientIp(req);
+    if (await limited("reset:" + ip, 3, 3600) || await limited("reset:all", 8, 3600)) return fail(res, 429, "Já pediste vários links. Espera uma hora e verifica o teu e-mail (e a pasta de spam).");
+    await hit("reset:" + ip); await hit("reset:all");
+    const s = await getSettings();
+    const to = s.notify_email || process.env.ADMIN_EMAIL || "";
+    if (!to || !process.env.RESEND_API_KEY) return fail(res, 400, "Não há e-mail de recuperação configurado. Na Vercel, muda o ADMIN_PASSWORD e volta a publicar.");
+    const token = rid(32);
+    await setSettings({ reset_hash: sha256(token), reset_exp: Date.now() + 30 * 60 * 1000 });
+    const base = process.env.VERCEL ? (process.env.SITE_URL || "https://monjaronatural.vercel.app").replace(/\/$/, "") : siteUrl(req);
+    const r = await sendEmail({ to, ...resetEmail({ site: base, link: `${base}/midas?reset=${token}` }) });
+    if (!r.ok) return fail(res, 502, "Não foi possível enviar o e-mail agora. Tenta daqui a pouco.");
+    const [u, d] = to.split("@");
+    return send(res, 200, { ok: true, to: u.slice(0, 2) + "•••" + u.slice(-1) + "@" + d });
+  }
+  if (a === "reset_confirm" && M === "POST") {
+    const ip = clientIp(req);
+    if (await limited("resetc:" + ip, 10, 900)) return fail(res, 429, "Demasiadas tentativas. Espera 15 minutos.");
+    const b = await readJson(req);
+    const s = await getSettings();
+    const valid = s.reset_hash && Number(s.reset_exp) > Date.now() && sha256(String(b.token || "")) === s.reset_hash;
+    if (!valid) { await hit("resetc:" + ip); return fail(res, 400, "Este link já não é válido (expirou ou já foi usado). Pede um novo."); }
+    const pw = String(b.password || "");
+    if (pw.length < 10 || passwordStrength(pw) < 3) return fail(res, 400, "Usa pelo menos 10 caracteres, misturando maiúsculas, minúsculas, números ou símbolos.");
+    const v = (Number(s.session_v) || 1) + 1;
+    await setSettings({ admin_pw_hash: hashPassword(pw), admin_pw_score: passwordStrength(pw), reset_hash: "", reset_exp: 0, session_v: v });
+    await clearHits("login:" + ip);
+    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
+  }
+
   const S0 = await getSettings();
   if (!isAuthed(req, S0.session_v || 1)) return fail(res, 401, "Sessão terminada. Entra novamente.");
   if (a === "logout_all" && M === "POST") {
@@ -89,13 +122,24 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
   }
   if (a === "me") return send(res, 200, { ok: true });
+  if (a === "password_change" && M === "POST") {
+    const ip = clientIp(req);
+    if (await limited("login:" + ip, 8, 900)) return fail(res, 429, "Demasiadas tentativas. Espera 15 minutos.");
+    const b = await readJson(req);
+    if (!passwordOk(b.current, S0.admin_pw_hash)) { await hit("login:" + ip); return fail(res, 400, "A palavra-passe atual está errada."); }
+    const pw = String(b.password || "");
+    if (pw.length < 10 || passwordStrength(pw) < 3) return fail(res, 400, "Usa pelo menos 10 caracteres, misturando maiúsculas, minúsculas, números ou símbolos.");
+    const v = (Number(S0.session_v) || 1) + 1;
+    await setSettings({ admin_pw_hash: hashPassword(pw), admin_pw_score: passwordStrength(pw), reset_hash: "", reset_exp: 0, session_v: v });
+    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
+  }
 
   // ---------- Estado da configuração ----------
   if (a === "health") {
     let db = true;
     try { await q("SELECT 1"); } catch { db = false; }
     const s = db ? await getSettings() : {};
-    return send(res, 200, { db, pw_strength: passwordStrength(), resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
+    return send(res, 200, { db, pw_strength: s.admin_pw_hash ? Number(s.admin_pw_score) || 0 : passwordStrength(), resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
   }
 
   // ---------- Dashboard ----------
@@ -418,7 +462,7 @@ export default wrap(async (req, res) => {
   const publicSettings = (x) => {
     const o = { ...x };
     o.meta_capi_token_set = !!x.meta_capi_token; o.meta_ads_token_set = !!x.meta_ads_token;
-    delete o.meta_capi_token; delete o.meta_ads_token; delete o.session_v;
+    delete o.meta_capi_token; delete o.meta_ads_token; delete o.session_v; delete o.admin_pw_hash; delete o.reset_hash; delete o.reset_exp;
     return o;
   };
   if (a === "settings") return send(res, 200, publicSettings(await getSettings()));

@@ -12,8 +12,7 @@ function sign(payload) {
   return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function passwordStrength() {
-  const p = process.env.ADMIN_PASSWORD || "";
+export function passwordStrength(p = process.env.ADMIN_PASSWORD || "") {
   let score = 0;
   if (p.length >= 10) score++;
   if (p.length >= 14) score++;
@@ -27,7 +26,23 @@ export function clientIp(req) {
   return String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim().slice(0, 64) || "?";
 }
 
-export function passwordOk(input) {
+// Palavra-passe definida no painel (recuperação): guardada só como hash scrypt com sal
+export function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const h = crypto.scryptSync(String(pw), salt, 32);
+  return "s1:" + salt.toString("base64url") + ":" + h.toString("base64url");
+}
+function scryptOk(input, stored) {
+  const [v, salt, h] = String(stored).split(":");
+  if (v !== "s1" || !salt || !h) return false;
+  const a = crypto.scryptSync(String(input || ""), Buffer.from(salt, "base64url"), 32);
+  const b = Buffer.from(h, "base64url");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+export const sha256 = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
+
+export function passwordOk(input, stored = "") {
+  if (stored) return scryptOk(input, stored);
   const real = process.env.ADMIN_PASSWORD || "";
   if (!real) throw Object.assign(new Error("Define a variável ADMIN_PASSWORD na Vercel para entrar no painel."), { status: 500 });
   const a = crypto.createHash("sha256").update(String(input || "")).digest();
