@@ -22,7 +22,7 @@ async function loadCheckout(slug) {
       if (!p || !p.active) return null;
       const price = Number(b.price) > 0 ? Math.round(Number(b.price)) : p.price;
       if (!(price > 0)) return null;
-      return { product_id: p.id, name: p.name, title: b.title || p.name, description: b.description || "", image_url: b.image_url || p.image_url || "", price };
+      return { product_id: p.id, name: p.name, title: b.title || p.name, description: b.description || "", image_url: b.image_url || p.image_url || "", price, regular_price: p.price > price ? p.price : 0 };
     }).filter(Boolean);
   }
   return { c, cfg, bumps };

@@ -112,14 +112,20 @@
       data.bumps.forEach((b) => {
         const l = document.createElement("label");
         l.className = "bump";
-        l.innerHTML = `${b.image_url ? `<img alt="" width="64" height="64">` : ""}
-          <span class="bump-t"><span class="bump-k">Junta ao teu pedido</span><span class="bump-n"></span><span class="bump-d"></span><span class="bump-p">+ ${kz(b.price)}</span></span>
-          <input type="checkbox" value="${b.product_id}"><span class="tick" aria-hidden="true"></span>`;
+        l.innerHTML = `<span class="bump-top"><span class="tick" aria-hidden="true"></span><b class="bump-cta">Sim! Quero adicionar ao meu pedido</b><span class="bump-hand" aria-hidden="true">👈</span></span>
+          <span class="bump-body">${b.image_url ? `<img alt="" width="84" height="84">` : ""}
+            <span class="bump-t"><span class="bump-k">Oferta única: só aparece aqui</span><span class="bump-n"></span><span class="bump-d"></span>
+            <span class="bump-p">${b.regular_price ? `<s>${kz(b.regular_price)}</s> ` : ""}<b>+ ${kz(b.price)}</b>${b.regular_price ? ` <em>-${Math.round((1 - b.price / b.regular_price) * 100)}%</em>` : ""}</span></span></span>
+          <input type="checkbox" value="${b.product_id}">`;
         if (b.image_url) l.querySelector("img").src = b.image_url;
         l.querySelector(".bump-n").textContent = b.title;
         const d = l.querySelector(".bump-d"); if (b.description) d.textContent = b.description; else d.remove();
         const cb = l.querySelector("input");
-        cb.addEventListener("change", () => { l.classList.toggle("on", cb.checked); updateTotal(); });
+        cb.addEventListener("change", () => {
+          l.classList.toggle("on", cb.checked);
+          l.querySelector(".bump-cta").textContent = cb.checked ? "Adicionado ao teu pedido" : "Sim! Quero adicionar ao meu pedido";
+          updateTotal();
+        });
         bumpsBox.appendChild(l);
       });
     }
