@@ -2,7 +2,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/c/:slug", "destination": "/midas/checkout.html" }
+    { "source": "/c/:slug", "destination": "/midas/checkout" }
   ],
   "headers": [
     { "source": "/midas", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }, { "key": "X-Frame-Options", "value": "DENY" }] },
