@@ -139,7 +139,7 @@ async function seed(run) {
   const n = await run(`SELECT COUNT(*)::int AS n FROM products`);
   if (n[0].n === 0) {
     const P = [
-      { slug: "protocolo", name: "Protocolo Monjaro Natural", price: 0,
+      { slug: "protocolo", name: "Protocolo Monjaro Natural", price: 6500,
         description: "A receita completa do chá e o passo a passo do protocolo da Dra. Sara.",
         image: "/midas/banners/protocolo-thumb.jpg",
         cfg: { title: "Protocolo Monjaro Natural", subtitle: "A receita do chá e o passo a passo da Dra. Sara, no teu telemóvel.", banner_url: "/midas/banners/protocolo.jpg", badges: ["No telemóvel", "Acesso imediato"], guarantee_days: 21, redirect_url: "/upsell", ask_email: true, bumps: [] } },
