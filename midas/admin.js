@@ -71,6 +71,7 @@
     out: "M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z",
     open: "M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7zm5 16H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z",
     crown: "M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z",
+    chart: "M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z",
     people: "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z",
     down: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
     shield: "M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z",
@@ -79,7 +80,7 @@
 
   const NAV = [
     ["painel", "Painel", "dash"], ["vendas", "Vendas", "sales"], ["jornada", "Jornada", "crown"], ["recuperacao", "Recuperação", "rec"], ["produtos", "Produtos", "prod"], ["afiliados", "Afiliados", "people"],
-    ["checkouts", "Checkouts", "cart"], ["rastreamento", "Rastreamento", "track"], ["webhooks", "Webhooks", "hook"], ["definicoes", "Definições", "gear"],
+    ["campanhas", "Campanhas", "chart"], ["checkouts", "Checkouts", "cart"], ["rastreamento", "Rastreamento", "track"], ["webhooks", "Webhooks", "hook"], ["definicoes", "Definições", "gear"],
   ];
   const TABS = ["painel", "vendas", "jornada", "recuperacao"];
   let reviewCount = 0;
@@ -99,11 +100,11 @@
         <button type="button" class="story-nav prev" aria-label="Cena anterior"></button>
         <button type="button" class="story-nav next" aria-label="Cena seguinte"></button>
         <form class="story-login" id="loginForm">
-          <div class="brand-row">${S.MARK(42, "lg")}<b>Midas</b></div>
+          <div class="brand-row">${S.MARK(42, "lg")}<b>MidasPay</b></div>
           <input type="password" name="password" placeholder="Palavra-passe" autocomplete="current-password" required aria-label="Palavra-passe">
           <button class="btn gold" type="submit">Entrar no reino</button>
           <div class="err" id="loginErr" role="alert"></div>
-          <button type="button" class="install-btn" data-act="install" hidden>${ic("down")} Instalar a app Midas</button>
+          <button type="button" class="install-btn" data-act="install" hidden>${ic("down")} Instalar a app MidasPay</button>
         </form>
       </div>`;
     const story = document.getElementById("story");
@@ -141,13 +142,13 @@
   function shell() {
     root.innerHTML = `
       <aside class="side">
-        <div class="brand"><img src="/midas/logo-dark.svg" alt="Midas"></div>
+        <div class="brand"><img src="/midas/logo-dark.svg" alt="MidasPay"></div>
         <nav class="nav" id="nav"></nav>
         <a class="jmini" href="#/jornada" id="jminiSide"></a>
         <button class="out" data-act="logout">Sair</button>
       </aside>
       <main class="main">
-        <div class="mtop"><img src="/midas/logo-dark.svg" alt="Midas"><button data-act="logout">Sair</button></div>
+        <div class="mtop"><img src="/midas/logo-dark.svg" alt="MidasPay"><button data-act="logout">Sair</button></div>
         <div id="view"></div>
       </main>
       <a class="jstrip" href="#/jornada" id="jminiMob" aria-label="A tua jornada"></a>
@@ -251,6 +252,7 @@
         case "produtos": await pageProducts(); break;
         case "checkouts": await pageCheckouts(); break;
         case "rastreamento": await pageTracking(); break;
+        case "campanhas": await pageCampaigns(); break;
         case "webhooks": await pageHooks(); break;
         case "definicoes": await pageSettings(); break;
         case "jornada": await pageJourney(); break;
@@ -668,27 +670,98 @@
   }
 
   // ---------- Rastreamento ----------
+  const UTM_PATTERN = "utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}";
   async function pageTracking() {
-    const prods = await api("products");
-    view().innerHTML = top("Rastreamento", "Os olhos do reino: pixels por produto, no checkout de cada um") + `
-      <section class="card" style="margin-bottom:14px"><h2>Eventos enviados automaticamente</h2>
-        <div class="grid g4 small">
-          <div><b>PageView</b><div class="muted">ao abrir o checkout</div></div>
-          <div><b>InitiateCheckout</b><div class="muted">ao mostrar o formulário</div></div>
-          <div><b>AddPaymentInfo</b><div class="muted">ao gerar a referência</div></div>
-          <div><b>Purchase</b><div class="muted">ao enviar o comprovativo, com o valor</div></div>
+    const [prods, st, log] = await Promise.all([api("products"), api("settings"), api("capi_log")]);
+    cache.settings = st;
+    const cur = st.meta_currency || "";
+    view().innerHTML = top("Rastreamento", "Os olhos do reino: cada passo do cliente chega à Meta, sem perder nenhum") + `
+      <form class="grid g2 stack" id="metaForm" style="margin-bottom:14px">
+        <section class="card"><h2>${ic("track")} Pixel e API de Conversões</h2>
+          <label class="f"><span>ID do pixel (conjunto de dados)</span><input class="in" name="meta_pixel_id" inputmode="numeric" value="${esc(st.meta_pixel_id || "")}" placeholder="Ex.: 1234567890123456"><small>Fica ativo em todo o funil: página de vendas, checkout, upsell, downsell e obrigado.</small></label>
+          <label class="f"><span>Token da API de Conversões</span><input class="in" name="meta_capi_token" type="password" autocomplete="off" placeholder="${st.meta_capi_token_set ? "•••••••• (já definido; cola um novo para trocar)" : "Cola aqui o token gerado no Gerenciador de Eventos"}"><small>Gerenciador de Eventos → o teu pixel → Definições → API de Conversões → Gerar token de acesso.</small></label>
+          <label class="f"><span>Código de teste (opcional)</span><input class="in" name="meta_test_code" value="${esc(st.meta_test_code || "")}" placeholder="Ex.: TEST12345"><small>Só enquanto testas em "Testar eventos". Apaga-o depois, senão as vendas não contam para os anúncios.</small></label>
+        </section>
+        <section class="card"><h2>${ic("chart")} Gastos dos anúncios (ROAS)</h2>
+          <label class="f"><span>ID da conta de anúncios</span><input class="in" name="meta_ad_account" inputmode="numeric" value="${esc(st.meta_ad_account || "")}" placeholder="Ex.: 888529509389389"></label>
+          <label class="f"><span>Token de leitura dos anúncios (ads_read)</span><input class="in" name="meta_ads_token" type="password" autocomplete="off" placeholder="${st.meta_ads_token_set ? "•••••••• (já definido; cola um novo para trocar)" : "Token de um utilizador do sistema com acesso à conta"}"><small>Portfólio empresarial → Utilizadores do sistema → Gerar token com a permissão ads_read.</small></label>
+          <label class="f"><span>Câmbio ${cur && cur !== "AOA" ? `(1 ${esc(cur)} = ? Kz)` : "(1 unidade da moeda da conta = ? Kz)"}</span><div class="pfx"><input class="in" name="fx_rate" type="number" min="0" step="0.01" value="${esc(st.fx_rate || "")}" placeholder="Ex.: 920"><span>Kz</span></div><small>Converte o gasto e o valor das vendas enviado à Meta. ${cur ? `Moeda da tua conta: <b>${esc(cur)}</b>.` : "A moeda aparece depois de testares a ligação."}</small></label>
+        </section>
+        <div class="row" style="grid-column:1/-1"><button class="btn gold" type="submit">Guardar</button><button class="btn" type="button" data-act="metaTest">Testar ligação</button><span class="small muted" id="metaTestOut"></span></div>
+      </form>
+      <section class="card" style="margin-bottom:14px"><h2>Padrão de UTMs para os teus anúncios</h2>
+        <p class="small muted" style="margin:0 0 8px">No Gerenciador de Anúncios, em cada anúncio: <b>Rastreamento → Parâmetros de URL</b> → cola isto. A MidasPay liga cada venda à campanha, ao conjunto e ao anúncio certos.</p>
+        <div class="linkbox"><code>${esc(UTM_PATTERN)}</code><button class="btn sm" data-copy="${esc(UTM_PATTERN)}">Copiar</button></div>
+      </section>
+      <section class="card" style="margin-bottom:14px"><h2>Eventos enviados</h2>
+        <div class="grid g3 small" style="margin-bottom:12px">
+          <div><b>PageView · ViewContent</b><div class="muted">página de vendas, upsell e downsell</div></div>
+          <div><b>InitiateCheckout</b><div class="muted">ao abrir o checkout</div></div>
+          <div><b>GerouReferencia</b><div class="muted">ao gerar a referência</div></div>
+          <div><b>AddPaymentInfo</b><div class="muted">ao enviar o comprovativo</div></div>
+          <div><b>Purchase</b><div class="muted">quando confirmas o pagamento (pelo servidor)</div></div>
+          <div><b>Deduplicação</b><div class="muted">navegador e servidor com o mesmo ID</div></div>
         </div>
-        <p class="muted small" style="margin:12px 0 0">As UTMs do link (utm_source, utm_campaign…, fbclid, ttclid) ficam guardadas em cada venda e seguem nos webhooks.</p></section>
-      <div class="grid g2 stack">${prods.map((p) => {
+        <div class="list">${log.length ? log.map((l) => `<div class="li" style="cursor:default"><span class="t"><b>${esc(l.event)}${l.order_id ? ` · ${esc(l.order_id)}` : ""}</b><span>${when(l.at)} · ${esc(l.detail)}</span></span><span class="pill ${l.ok ? "s-paid" : "s-cancelled"}">${l.ok ? "Enviado" : "Erro"}</span></div>`).join("") : `<div class="empty"><b>Ainda sem envios</b>Quando configurares o pixel e o token, cada evento aparece aqui.</div>`}</div>
+      </section>
+      <details class="card"><summary style="cursor:pointer;font-weight:800">Pixels diferentes por produto (avançado)</summary>
+      <p class="small muted">Só se quiseres que um produto use outro pixel ou TikTok/Google. Vazio = usa o pixel principal acima.</p>
+      <div class="grid g2 stack" style="margin-top:12px">${prods.map((p) => {
         const px = p.pixels || {};
-        return `<form class="card" data-pixels="${p.id}"><h2>${esc(p.name)}</h2>
-          <label class="f"><span>Pixel da Meta (Facebook)</span><input class="in" name="facebook" value="${esc(px.facebook || "")}" placeholder="ID do pixel, ex.: 1066925756024597" inputmode="numeric"><small>Vários pixels? Separa por vírgulas.</small></label>
+        return `<form class="card" data-pixels="${p.id}" style="background:var(--soft)"><h2>${esc(p.name)}</h2>
+          <label class="f"><span>Pixel da Meta deste produto</span><input class="in" name="facebook" value="${esc(px.facebook || "")}" placeholder="Vazio = pixel principal" inputmode="numeric"></label>
           <label class="f"><span>Pixel do TikTok</span><input class="in" name="tiktok" value="${esc(px.tiktok || "")}" placeholder="Ex.: C4ABCDEF12345"></label>
           <div class="grid g2 form2"><label class="f"><span>Google (GA4 / Ads)</span><input class="in" name="google" value="${esc(px.google || "")}" placeholder="G-XXXX ou AW-XXXX"></label>
           <label class="f"><span>Conversão Google Ads</span><input class="in" name="google_conversion" value="${esc(px.google_conversion || "")}" placeholder="AW-XXXX/rótulo"></label></div>
-          <label class="f"><span>Código extra no &lt;head&gt;</span><textarea class="in mono" name="custom_head" placeholder="&lt;script&gt;…&lt;/script&gt;">${esc(px.custom_head || "")}</textarea><small>Para UTMify, Hotjar ou outros scripts.</small></label>
-          <button class="btn dark" type="submit">Guardar pixels</button></form>`;
-      }).join("")}</div>`;
+          <label class="f"><span>Código extra no &lt;head&gt;</span><textarea class="in mono" name="custom_head" placeholder="&lt;script&gt;…&lt;/script&gt;">${esc(px.custom_head || "")}</textarea></label>
+          <button class="btn dark" type="submit">Guardar</button></form>`;
+      }).join("")}</div></details>`;
+    document.getElementById("metaForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        await api("settings_save", { meta_pixel_id: f.meta_pixel_id.value, meta_capi_token: f.meta_capi_token.value, meta_test_code: f.meta_test_code.value,
+          meta_ad_account: f.meta_ad_account.value, meta_ads_token: f.meta_ads_token.value, fx_rate: Number(f.fx_rate.value) || 0 });
+        toast("Rastreamento guardado");
+        pageTracking();
+      } catch (x) { toast(x.message, true); }
+    });
+  }
+
+  // ---------- Campanhas ----------
+  let camp = { level: "campaign", days: 7 };
+  const dstr = (d) => new Date(d.getTime() + 3600e3).toISOString().slice(0, 10);
+  async function pageCampaigns() {
+    const until = new Date(), since = new Date(Date.now() - (camp.days - 1) * 864e5);
+    if (camp.days === 0) since.setDate(1);
+    const r = await api("campaigns", undefined, `&level=${camp.level}&since=${dstr(since)}&until=${dstr(until)}`);
+    const t = r.totals, sp = r.spend;
+    const roas = (rev, spd) => spd > 0 ? rev / spd : null;
+    const rcls = (x) => x == null ? "" : x >= 2 ? "good" : x >= 1 ? "mid" : "bad";
+    const fmtR = (x) => x == null ? "—" : x.toFixed(2).replace(".", ",") + "x";
+    const tR = roas(t.revenue, t.spend);
+    const LV = [["campaign", "Campanhas"], ["adset", "Conjuntos"], ["ad", "Anúncios"]];
+    view().innerHTML = top("Campanhas", "De onde vem o teu ouro: cada anúncio, do clique à venda", `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [0, "Este mês"]].map(([d, l]) => `<button data-cdays="${d}" class="${camp.days === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
+      ${!sp.connected ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("chart")} Liga a conta de anúncios para veres o gasto e o ROAS</h2><p class="small" style="margin:0">Já vês as vendas por campanha. Para o custo por venda e o retorno, vai a <a href="#/rastreamento">Rastreamento</a> e liga a conta de anúncios.</p></section>` : sp.error ? `<section class="card setup" style="margin-bottom:14px"><p class="small" style="margin:0"><b>Meta:</b> ${esc(sp.error)}</p></section>` : ""}
+      <div class="grid g3 kpi6" style="margin-bottom:14px">
+        <div class="stat" style="--c:var(--cancel)"><span class="k">Gasto</span><span class="v">${sp.connected ? kz(t.spend) : "—"}</span><span class="m">${t.clicks ? `${t.clicks} cliques no link` : "&nbsp;"}</span></div>
+        <div class="stat" style="--c:var(--paid)"><span class="k">Faturação</span><span class="v">${kz(t.revenue)}</span><span class="m">${t.paid} vendas pagas</span></div>
+        <div class="stat roas ${rcls(tR)}" style="--c:var(--gold)"><span class="k">ROAS</span><span class="v">${fmtR(tR)}</span><span class="m">${tR == null ? "liga os gastos" : tR >= 1 ? "a pagar-se" : "abaixo do gasto"}</span></div>
+        <div class="stat" style="--c:#B7791F"><span class="k">Custo por venda</span><span class="v">${t.spend && t.paid ? kz(t.spend / t.paid) : "—"}</span><span class="m">&nbsp;</span></div>
+        <div class="stat" style="--c:#6B7FA8"><span class="k">Visitas à página de vendas</span><span class="v">${t.vsl}</span><span class="m">${t.checkout} ${t.checkout === 1 ? "abriu" : "abriram"} o checkout</span></div>
+        <div class="stat" style="--c:var(--gold)"><span class="k">Pedidos</span><span class="v">${t.orders}</span><span class="m">${t.orders ? `${Math.round((t.paid / t.orders) * 100)}% pagos · ${kz(t.pending)} pendentes` : "&nbsp;"}</span></div>
+      </div>
+      <div class="filters">${LV.map(([k, l]) => `<button data-clevel="${k}" class="${camp.level === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <section class="card ctable-wrap" style="padding:0">
+        ${r.rows.length ? `<table class="ctable"><thead><tr><th>${LV.find((x) => x[0] === camp.level)[1].slice(0, -1)}</th><th>Gasto</th><th>Visitas</th><th>Checkout</th><th>Pedidos</th><th>Pagas</th><th>Faturação</th><th>CPA</th><th>ROAS</th></tr></thead><tbody>
+        ${r.rows.map((x) => { const R = roas(x.revenue, x.spend); return `<tr>
+          <td><b>${esc(x.name)}</b>${x.parent ? `<span>${esc(x.parent)}</span>` : ""}${x.id ? `<span class="cid">ID ${esc(x.id)}</span>` : ""}</td>
+          <td data-l="Gasto">${sp.connected ? kz(x.spend) : "—"}</td><td data-l="Visitas">${x.vsl}</td><td data-l="Checkout">${x.checkout}</td><td data-l="Pedidos">${x.orders}</td>
+          <td data-l="Pagas">${x.paid}</td><td data-l="Faturação"><b>${kz(x.revenue)}</b></td><td data-l="CPA">${x.spend && x.paid ? kz(x.spend / x.paid) : "—"}</td>
+          <td data-l="ROAS"><span class="rpill ${rcls(R)}">${fmtR(R)}</span></td></tr>`; }).join("")}
+        </tbody></table>` : `<div class="empty"><b>Ainda sem dados neste período</b>Quando os anúncios com o padrão de UTMs trouxerem visitas e vendas, aparecem aqui.</div>`}
+      </section>
+      ${Object.keys(r.sources).length ? `<section class="card" style="margin-top:14px"><h2>Origem dos pedidos</h2><div class="list">${Object.entries(r.sources).sort((a, b) => b[1].revenue - a[1].revenue).map(([k, v]) => `<div class="li" style="cursor:default"><span class="t"><b>${esc(k)}</b><span>${v.orders} pedidos · ${v.paid} pagos</span></span><span class="r"><b>${kz(v.revenue)}</b></span></div>`).join("")}</div></section>` : ""}`;
   }
 
   // ---------- Webhooks ----------
@@ -762,7 +835,7 @@
         </section>
         <section class="card"><h2>${ic("people")} Afiliados e app</h2>
           <label class="f"><span>Comissão padrão para novos afiliados</span><div class="pfx"><input class="in" name="affiliate_pct" type="number" min="0" max="90" value="${esc(s.affiliate_pct ?? 30)}"><span>%</span></div></label>
-          <button type="button" class="btn dark" data-act="install">${ic("down")} Instalar a app Midas neste dispositivo</button>
+          <button type="button" class="btn dark" data-act="install">${ic("down")} Instalar a app MidasPay neste dispositivo</button>
           <p class="small muted" style="margin:10px 0 0">No iPhone: botão Partilhar do Safari → "Adicionar ao ecrã principal".</p>
         </section>
         <section class="card" style="grid-column:1/-1"><h2>Mensagem de recuperação (WhatsApp)</h2>
@@ -859,7 +932,7 @@
 
   // ---------- Ações globais ----------
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-dl],[data-aff-approve],[data-aff-pay],[data-aff-edit],[data-aff-del],[data-bump-toggle],[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
+    const t = e.target.closest("[data-cdays],[data-clevel],[data-dl],[data-aff-approve],[data-aff-pay],[data-aff-edit],[data-aff-del],[data-bump-toggle],[data-act],[data-period],[data-filter],[data-ofilter],[data-copy],[data-edit-product],[data-edit-checkout],[data-edit-hook],[data-del-hook],[data-test-hook],[data-rec-wa],[data-rec-mail]");
     if (!t) return;
     const d = t.dataset;
     try {
@@ -884,6 +957,9 @@
       else if (d.editHook) hookModal(cache.hooks.hooks.find((h) => h.id === Number(d.editHook)));
       else if (d.delHook) { if (confirm("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
       else if (d.testHook) { t.disabled = true; const r = await api("webhook_test", { id: Number(d.testHook) }); toast("Resposta: " + r.status); route(); }
+      else if (d.cdays !== undefined) { camp.days = Number(d.cdays); pageCampaigns(); }
+      else if (d.clevel) { camp.level = d.clevel; pageCampaigns(); }
+      else if (d.act === "metaTest") { t.disabled = true; const out = document.getElementById("metaTestOut"); out.textContent = "A testar…"; const r = await api("meta_test", {}); out.innerHTML = `${esc(r.capi)}<br>${esc(r.ads)}`; t.disabled = false; }
       else if (d.dl) { await downloadPlaque(d.dl); }
       else if (d.act === "install") { await installApp(); }
       else if (d.act === "logoutAll") { if (confirm("Terminar a sessão em todos os dispositivos? Continuas com a sessão aberta neste.")) { await api("logout_all", {}); toast("Sessões terminadas nos outros dispositivos"); } }
@@ -922,9 +998,9 @@
     document.querySelectorAll('[data-act="install"]').forEach((b) => { b.hidden = isStandalone() || !(deferredInstall || isIOS()); });
   }
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; updateInstallButtons(); });
-  window.addEventListener("appinstalled", () => { deferredInstall = null; updateInstallButtons(); toast("Midas instalada ✓"); });
+  window.addEventListener("appinstalled", () => { deferredInstall = null; updateInstallButtons(); toast("MidasPay instalada ✓"); });
   async function installApp() {
-    if (isStandalone()) return toast("A Midas já está instalada neste dispositivo.");
+    if (isStandalone()) return toast("A MidasPay já está instalada neste dispositivo.");
     if (deferredInstall) { deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; updateInstallButtons(); return; }
     if (isIOS()) return toast("No Safari: botão Partilhar → Adicionar ao ecrã principal");
     toast("Abre o menu do navegador e escolhe “Instalar app” ou “Adicionar ao ecrã principal”.");

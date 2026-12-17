@@ -65,3 +65,13 @@ TESTE LOCAL
   npm i --no-save @electric-sql/pglite
   MIDAS_TEST_PGLITE=1 ADMIN_PASSWORD=teste node dev/server.mjs
   (ou com um Postgres real: DATABASE_URL=postgres://... ADMIN_PASSWORD=teste node dev/server.mjs)   ->  http://localhost:8790/midas
+
+
+MIDASPAY · RASTREAMENTO (Meta)
+- Painel > Rastreamento: ID do pixel, token da API de Conversões, conta de anúncios + token ads_read e câmbio.
+- Eventos: PageView/ViewContent (VSL, upsell, downsell), InitiateCheckout, GerouReferencia, AddPaymentInfo (comprovativo),
+  Purchase (só pelo servidor, quando confirmas o pagamento). Navegador e servidor usam o mesmo event_id (deduplicação).
+- Espelhamento de UTMs: midas/t.js guarda as UTMs, o fbclid e o _fbc (30 dias) e acrescenta-os a todos os links do funil.
+- Padrão de UTMs para os anúncios (Parâmetros de URL):
+  utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}
+- Painel > Campanhas: gasto, visitas, checkout, pedidos, pagas, faturação, custo por venda e ROAS por campanha, conjunto e anúncio.

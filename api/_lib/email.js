@@ -6,7 +6,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 export async function sendEmail({ to, subject, html, text }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !to) return { skipped: true };
-  const from = process.env.EMAIL_FROM || "Midas <onboarding@resend.dev>";
+  const from = process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>";
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -31,10 +31,10 @@ function layout(site, inner) {
   return `<!doctype html><html><body style="margin:0;background:#EFEEEA;font-family:Manrope,Segoe UI,Arial,sans-serif;color:#1C1712">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFEEEA;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
-<tr><td style="background:#1C1712;padding:22px 26px"><img src="${site}/midas/email-logo.png" width="148" height="40" alt="Midas" style="display:block;border:0"></td></tr>
+<tr><td style="background:#1C1712;padding:22px 26px"><img src="${site}/midas/email-logo.png" width="160" height="40" alt="MidasPay" style="display:block;border:0"></td></tr>
 <tr><td style="padding:28px 26px 30px">${inner}</td></tr>
 </table>
-<p style="font-size:11px;color:#8a8478;margin:14px 0 0">Enviado pela Midas · plataforma de vendas</p>
+<p style="font-size:11px;color:#8a8478;margin:14px 0 0">Enviado pela MidasPay · plataforma de vendas</p>
 </td></tr></table></body></html>`;
 }
 

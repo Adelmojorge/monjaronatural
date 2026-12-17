@@ -35,7 +35,7 @@
     const saved = (() => { try { return JSON.parse(sessionStorage.getItem("midas_utm")) || {}; } catch (_) { return {}; } })();
     for (const [k, v] of params) if (/^(utm_|fbclid|ttclid|gclid|src|sck|xcod)/.test(k)) saved[k] = v;
     try { sessionStorage.setItem("midas_utm", JSON.stringify(saved)); } catch (_) {}
-    return saved;
+    return Object.assign({}, window.MidasTrack ? window.MidasTrack.utm() : {}, saved);
   })();
 
   // Afiliado: ?ref=CODIGO fica guardado 30 dias (último clique)
@@ -52,8 +52,7 @@
     const fbIds = String(p.facebook || "").split(/[,\s]+/).filter(Boolean);
     if (fbIds.length) {
       !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-      fbIds.forEach((id) => window.fbq("init", id));
-      window.fbq("track", "PageView");
+      fbIds.forEach((id) => window.fbq("init", id, window.MidasTrack ? { external_id: window.MidasTrack.sid } : undefined));
       px.fb = true;
     }
     const tt = String(p.tiktok || "").split(/[,\s]+/).filter(Boolean);
@@ -82,7 +81,14 @@
   }
   function track(ev, value, extra = {}) {
     const v = { value: value || 0, currency: "AOA", content_name: data && data.product.name, ...extra };
-    try { if (px.fb) window.fbq("track", ev, v, extra.eventID ? { eventID: extra.eventID } : undefined); } catch (_) {}
+    const MT = window.MidasTrack;
+    try {
+      if (MT) {
+        // InitiateCheckout vai também pelo servidor; os outros eventos o servidor envia sozinho com o mesmo ID
+        const server = ev === "InitiateCheckout";
+        if (px.fb || server) MT.track(ev, { value_kz: value || 0, content_name: v.content_name }, { eventID: extra.eventID, custom: !!extra.custom, serverSide: server });
+      } else if (px.fb) window.fbq("track", ev, v, extra.eventID ? { eventID: extra.eventID } : undefined);
+    } catch (_) {}
     try {
       if (px.tt) {
         const map = { InitiateCheckout: "InitiateCheckout", AddPaymentInfo: "AddPaymentInfo", Purchase: "CompletePayment" };
@@ -147,6 +153,7 @@
     form.querySelectorAll("input").forEach((i) => i.addEventListener("input", () => i.closest(".field") && i.closest(".field").classList.remove("bad")));
     form.addEventListener("submit", submit);
     updateTotal();
+    if (window.MidasTrack) window.MidasTrack.track("PageView");
     track("InitiateCheckout", data.product.price);
   }
 
@@ -202,11 +209,11 @@
     ripple(btn, lastPointer);
     btn.classList.add("busy");
     try {
-      const o = await api("a=order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, name, phone, email, bumps: chosenBumps(), utm, ref: affRef }) });
+      const o = await api("a=order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, name, phone, email, bumps: chosenBumps(), utm, ref: affRef, tracking: window.MidasTrack ? window.MidasTrack.tracking() : {} }) });
       store.set(BUYER, { name, phone, email });
       store.set(KEY, { id: o.id, t: o.token });
       order = o;
-      track("AddPaymentInfo", o.total);
+      track("GerouReferencia", o.total, { eventID: "ref_" + o.id, custom: true });
       setTimeout(() => { renderPay(); window.scrollTo({ top: 0, behavior: "smooth" }); }, 280);
     } catch (x) {
       err.textContent = x.message;
@@ -281,7 +288,7 @@
     }).then((j) => {
       order.status = "review";
       order.redirect = j.redirect || "";
-      track("Purchase", order.total, { eventID: order.id });
+      track("AddPaymentInfo", order.total, { eventID: "api_" + order.id });
       showDone(true);
     }).catch((x) => {
       err.textContent = x.message;

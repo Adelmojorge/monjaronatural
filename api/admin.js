@@ -4,6 +4,7 @@ import { send, fail, readJson, readRaw, query, siteUrl, rid, clean, slugify, saf
 import { passwordOk, sessionCookie, clearCookie, isAuthed, passwordStrength, clientIp } from "./_lib/auth.js";
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
 import { sendEmail, accessEmail, recoveryEmail, saleEmail } from "./_lib/email.js";
+import { capi, orderCustom, adAccountInfo, insights, splitNameId, utmParts } from "./_lib/meta.js";
 
 function resendHelp(err, to) {
   if (/own email|testing emails|verify a domain/i.test(err || "")) {
@@ -94,7 +95,7 @@ export default wrap(async (req, res) => {
     let db = true;
     try { await q("SELECT 1"); } catch { db = false; }
     const s = db ? await getSettings() : {};
-    return send(res, 200, { db, pw_strength: passwordStrength(), resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "Midas <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
+    return send(res, 200, { db, pw_strength: passwordStrength(), resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
   }
 
   // ---------- Dashboard ----------
@@ -117,6 +118,76 @@ export default wrap(async (req, res) => {
     const by = Object.fromEntries(STATUSES.map((s) => [s, { n: 0, v: 0 }]));
     for (const r of counts) by[r.status] = { n: r.n, v: Number(r.v) };
     return send(res, 200, { days, by, series: series.map((r) => ({ ...r, revenue: Number(r.revenue) })), top: top.map((t) => ({ ...t, v: Number(t.v) })), visits: visits.v, recent });
+  }
+
+  // ---------- Meta: testes, registo e campanhas ----------
+  if (a === "meta_test" && M === "POST") {
+    const out = {};
+    if (S0.meta_pixel_id && S0.meta_capi_token) {
+      const r = await capi({ event: "PageView", eventId: "test_" + rid(6), tracking: { ip: clientIp(req), ua: String(req.headers["user-agent"] || "") }, url: siteUrl(req) + "/", settings: S0 });
+      out.capi = r.ok ? "Ligação OK: a Meta recebeu o evento de teste." : "Erro: " + r.detail;
+    } else out.capi = "Falta o ID do pixel ou o token da API de Conversões.";
+    if (S0.meta_ads_token && S0.meta_ad_account) {
+      try {
+        const acc = await adAccountInfo(S0);
+        await setSettings({ meta_currency: acc.currency || "" });
+        out.ads = `Conta "${acc.name}" ligada (moeda ${acc.currency}).`;
+        out.currency = acc.currency;
+      } catch (e) { out.ads = e.message; }
+    } else out.ads = "Falta a conta de anúncios ou o token de leitura.";
+    return send(res, 200, out);
+  }
+  if (a === "capi_log") return send(res, 200, await q(`SELECT at, event, order_id, ok, detail FROM capi_log ORDER BY id DESC LIMIT 40`));
+  if (a === "campaigns") {
+    const level = ["campaign", "adset", "ad"].includes(qs.level) ? qs.level : "campaign";
+    const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
+    const until = /^\d{4}-\d{2}-\d{2}$/.test(qs.until || "") ? qs.until : today;
+    const since = /^\d{4}-\d{2}-\d{2}$/.test(qs.since || "") ? qs.since : new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    const key = { campaign: "utm_campaign", adset: "utm_medium", ad: "utm_content" }[level];
+    const orders = await q(`SELECT id, status, total, utm FROM orders WHERE (created_at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date`, [since, until]);
+    const vcol = { campaign: "campaign", adset: "adset", ad: "ad" }[level];
+    const vis = await q(`SELECT ${vcol} AS k, page, COUNT(*)::int AS n FROM visits WHERE (at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date GROUP BY 1,2`, [since, until]);
+    const rows = new Map();
+    const row = (k, name, parent) => {
+      if (!rows.has(k)) rows.set(k, { key: k, id: /^\d{8,}$/.test(k) ? k : "", name: name || "", parent: parent || "", vsl: 0, checkout: 0, orders: 0, paid: 0, revenue: 0, pending: 0, spend: 0, impressions: 0, clicks: 0 });
+      const r = rows.get(k); if (name && !r.name) r.name = name; return r;
+    };
+    for (const o of orders) {
+      const u = utmParts(o.utm || {});
+      const part = u[level];
+      const k = part.id || part.name || "__none";
+      const r = row(k, part.name, level !== "campaign" ? u.campaign.name : "");
+      r.orders++;
+      if (o.status === "paid") { r.paid++; r.revenue += o.total; }
+      if (o.status === "pending" || o.status === "review") r.pending += o.total;
+    }
+    for (const v of vis) {
+      const r = row(v.k || "__none", "", "");
+      if (v.page === "vsl") r.vsl += v.n;
+      if (v.page === "checkout") r.checkout += v.n;
+    }
+    let spendInfo = { connected: !!(S0.meta_ads_token && S0.meta_ad_account), currency: S0.meta_currency || "", fx: Number(S0.fx_rate) || 0, error: "" };
+    if (spendInfo.connected) {
+      try {
+        const data = await insights(S0, level, since, until);
+        const rate = spendInfo.currency && spendInfo.currency !== "AOA" ? spendInfo.fx : 1;
+        for (const d of data || []) {
+          const id = d[level + "_id"], nm = d[level + "_name"];
+          const r = row(id, nm, level !== "campaign" ? d.campaign_name : "");
+          r.name = nm || r.name;
+          r.spend += rate ? Math.round(Number(d.spend || 0) * rate) : 0;
+          r.impressions += Number(d.impressions || 0);
+          r.clicks += Number(d.inline_link_clicks || 0);
+        }
+        if (spendInfo.currency && spendInfo.currency !== "AOA" && !spendInfo.fx) spendInfo.error = "Define o câmbio para converter o gasto em Kz.";
+      } catch (e) { spendInfo.error = e.message; }
+    }
+    const list = [...rows.values()].map((r) => ({ ...r, name: r.key === "__none" ? "Sem UTM (orgânico, direto ou link sem parâmetros)" : (r.name || r.key) }));
+    list.sort((x, y) => (y.revenue - x.revenue) || (y.spend - x.spend) || (y.orders - x.orders));
+    const totals = list.reduce((t, r) => { for (const f of ["vsl", "checkout", "orders", "paid", "revenue", "pending", "spend", "impressions", "clicks"]) t[f] += r[f]; return t; }, { vsl: 0, checkout: 0, orders: 0, paid: 0, revenue: 0, pending: 0, spend: 0, impressions: 0, clicks: 0 });
+    const sources = {};
+    for (const o of orders) { const src = (o.utm && (o.utm.utm_source || (o.utm.fbclid ? "facebook" : ""))) || "direto"; sources[src] = sources[src] || { orders: 0, paid: 0, revenue: 0 }; sources[src].orders++; if (o.status === "paid") { sources[src].paid++; sources[src].revenue += o.total; } }
+    return send(res, 200, { level, since, until, rows: list, totals, spend: spendInfo, sources });
   }
 
   // ---------- Jornada de Midas ----------
@@ -199,7 +270,12 @@ export default wrap(async (req, res) => {
     if (!cur) return fail(res, 404, "Pedido não encontrado.");
     const extra = to === "paid" ? ", paid_at = now(), cancelled_at = NULL" : to === "cancelled" ? ", cancelled_at = now()" : ", paid_at = NULL, cancelled_at = NULL, expires_at = GREATEST(expires_at, now() + interval '24 hours')";
     const [o] = await q(`UPDATE orders SET status = $1 ${extra} WHERE id = $2 RETURNING *`, [to, b.id]);
-    if (to === "paid" && cur.status !== "paid") { await deliverAccess(req, o); await fire("order.paid", o); }
+    if (to === "paid" && cur.status !== "paid") {
+      await Promise.all([
+        deliverAccess(req, o), fire("order.paid", o),
+        capi({ event: "Purchase", eventId: "pur_" + o.id, order: o, tracking: o.tracking || {}, customData: orderCustom(o, S0), url: (o.tracking || {}).url, settings: S0 }),
+      ]);
+    }
     if (to === "cancelled" && cur.status !== "cancelled") await fire("order.cancelled", o);
     return send(res, 200, { ok: true, status: o.status });
   }
@@ -339,7 +415,13 @@ export default wrap(async (req, res) => {
   }
 
   // ---------- Definições ----------
-  if (a === "settings") return send(res, 200, await getSettings());
+  const publicSettings = (x) => {
+    const o = { ...x };
+    o.meta_capi_token_set = !!x.meta_capi_token; o.meta_ads_token_set = !!x.meta_ads_token;
+    delete o.meta_capi_token; delete o.meta_ads_token; delete o.session_v;
+    return o;
+  };
+  if (a === "settings") return send(res, 200, publicSettings(await getSettings()));
   if (a === "settings_save" && M === "POST") {
     const b = await readJson(req);
     const patch = {};
@@ -350,9 +432,15 @@ export default wrap(async (req, res) => {
     if ("support_whatsapp" in b) patch.support_whatsapp = clean(b.support_whatsapp, 20).replace(/\D/g, "");
     if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
     if ("recovery_message" in b) patch.recovery_message = clean(b.recovery_message, 1000);
+    if ("meta_pixel_id" in b) patch.meta_pixel_id = clean(b.meta_pixel_id, 30).replace(/\D/g, "");
+    if ("meta_test_code" in b) patch.meta_test_code = clean(b.meta_test_code, 40).replace(/[^A-Za-z0-9]/g, "");
+    if ("meta_ad_account" in b) patch.meta_ad_account = clean(b.meta_ad_account, 40).replace(/\D/g, "");
+    if ("fx_rate" in b) patch.fx_rate = Math.max(0, Number(b.fx_rate) || 0);
+    if (typeof b.meta_capi_token === "string" && b.meta_capi_token.trim()) patch.meta_capi_token = b.meta_capi_token.trim() === "-" ? "" : clean(b.meta_capi_token, 600).replace(/\s/g, "");
+    if (typeof b.meta_ads_token === "string" && b.meta_ads_token.trim()) patch.meta_ads_token = b.meta_ads_token.trim() === "-" ? "" : clean(b.meta_ads_token, 600).replace(/\s/g, "");
     if ("affiliate_pct" in b) patch.affiliate_pct = Math.max(0, Math.min(90, Math.round(Number(b.affiliate_pct) || 0)));
     await setSettings(patch);
-    return send(res, 200, await getSettings());
+    return send(res, 200, publicSettings(await getSettings()));
   }
   if (a === "test_email" && M === "POST") {
     const s = await getSettings();

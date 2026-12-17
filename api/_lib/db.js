@@ -60,6 +60,13 @@ const DEFAULT_SETTINGS = {
   affiliate_pct: 30,
   milestones_seen: [],
   session_v: 1,
+  meta_pixel_id: "",
+  meta_capi_token: "",
+  meta_test_code: "",
+  meta_ads_token: "",
+  meta_ad_account: "",
+  meta_currency: "",
+  fx_rate: 0,
   recovery_message:
     "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}",
 };
@@ -127,6 +134,14 @@ async function migrate(run) {
     `ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission_paid_at TIMESTAMPTZ`,
     `CREATE INDEX IF NOT EXISTS orders_aff_idx ON orders(affiliate_id)`,
     `CREATE TABLE IF NOT EXISTS hits (key TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking JSONB NOT NULL DEFAULT '{}'::jsonb`,
+    `CREATE TABLE IF NOT EXISTS visits (
+       id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), sid TEXT NOT NULL DEFAULT '', page TEXT NOT NULL,
+       source TEXT NOT NULL DEFAULT '', campaign TEXT NOT NULL DEFAULT '', adset TEXT NOT NULL DEFAULT '', ad TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX IF NOT EXISTS visits_at_idx ON visits(at)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS visits_sid_page_day ON visits(sid, page, ((at AT TIME ZONE 'UTC')::date)) WHERE sid <> ''`,
+    `CREATE TABLE IF NOT EXISTS capi_log (
+       id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), event TEXT NOT NULL, order_id TEXT, ok BOOLEAN NOT NULL, detail TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX IF NOT EXISTS hits_key_idx ON hits(key, at)`,
     `CREATE TABLE IF NOT EXISTS webhooks (
        id SERIAL PRIMARY KEY,
@@ -142,7 +157,7 @@ async function migrate(run) {
   // Supabase: liga o RLS para a API pública (anon key) não conseguir ler estas tabelas.
   // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
   if (!process.env.MIDAS_TEST_PGLITE) {
-    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits"]) {
+    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits", "visits", "capi_log"]) {
       await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
     }
   }

@@ -1,6 +1,7 @@
 // API pública da Midas (usada pelo checkout)
 import { q, one, getSettings, expireOld, limited, hit } from "./_lib/db.js";
 import { clientIp } from "./_lib/auth.js";
+import { capi, money, orderCustom, utmParts } from "./_lib/meta.js";
 import { send, fail, readJson, readRaw, query, siteUrl, orderId, rid, clean, normPhone, isEmail, wrap } from "./_lib/util.js";
 import { fire } from "./_lib/hooks.js";
 import { sendEmail, saleEmail } from "./_lib/email.js";
@@ -62,7 +63,7 @@ export default wrap(async (req, res) => {
         ask_email: cfg.ask_email !== false,
       },
       bumps,
-      pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => ({ facebook, tiktok, google, google_conversion, custom_head }))(c.p_pixels || {}),
+      pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => ({ facebook: facebook || s.meta_pixel_id || "", tiktok, google, google_conversion, custom_head }))(c.p_pixels || {}),
       business_name: s.business_name,
       reference_hours: Number(s.reference_hours) || 24,
     });
@@ -91,6 +92,11 @@ export default wrap(async (req, res) => {
     const hours = Math.min(168, Math.max(1, Number(s.reference_hours) || 24));
     const utm = {};
     if (b.utm && typeof b.utm === "object") for (const [k, v] of Object.entries(b.utm).slice(0, 12)) utm[clean(k, 40)] = clean(v, 200);
+    const tb = b.tracking && typeof b.tracking === "object" ? b.tracking : {};
+    const tracking = {
+      ip, ua: clean(req.headers["user-agent"], 400), fbp: clean(tb.fbp, 120), fbc: clean(tb.fbc, 400), sid: clean(tb.sid, 60),
+      url: clean(tb.url, 500), first: tb.first && typeof tb.first === "object" ? Object.fromEntries(Object.entries(tb.first).slice(0, 10).map(([k, v]) => [clean(k, 40), clean(v, 200)])) : {},
+    };
     const id = orderId(), token = rid(18);
     // Afiliado (link com ?ref=CODIGO)
     let affId = null, commission = 0;
@@ -100,10 +106,13 @@ export default wrap(async (req, res) => {
       if (af) { affId = af.id; commission = Math.round((total * af.commission_pct) / 100); }
     }
     const [o] = await q(
-      `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at, affiliate_id, commission)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval, $12, $13) RETURNING *`,
-      [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours), affId, commission]);
-    await fire("order.created", o);
+      `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at, affiliate_id, commission, tracking)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval, $12, $13, $14::text::jsonb) RETURNING *`,
+      [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours), affId, commission, JSON.stringify(tracking)]);
+    await Promise.all([
+      fire("order.created", o),
+      capi({ event: "GerouReferencia", eventId: "ref_" + o.id, order: o, tracking, customData: orderCustom(o, s), url: tracking.url, settings: s }),
+    ]);
     return send(res, 200, publicOrder(o, s));
   }
 
@@ -136,11 +145,41 @@ export default wrap(async (req, res) => {
     await Promise.all([
       s.notify_email ? sendEmail({ to: s.notify_email, ...mail }) : null,
       fire("order.proof_submitted", u),
+      capi({ event: "AddPaymentInfo", eventId: "api_" + u.id, order: u, tracking: u.tracking || {}, customData: orderCustom(u, s), url: (u.tracking || {}).url, settings: s }),
     ]);
     let redirect = "";
     const ck = u.checkout_id ? await one(`SELECT config FROM checkouts WHERE id = $1`, [u.checkout_id]) : null;
     if (ck && ck.config && ck.config.redirect_url) redirect = ck.config.redirect_url;
     return send(res, 200, { ok: true, status: u.status, redirect });
+  }
+
+  // ---------- Rastreamento (funil) ----------
+  if (a === "tracking" && req.method === "GET") {
+    const s = await getSettings();
+    const cur = (s.meta_currency || "").toUpperCase(), fx = Number(s.fx_rate) || 0;
+    return send(res, 200, { pixel_id: s.meta_pixel_id || "", currency: cur && cur !== "AOA" && fx > 0 ? cur : "AOA", fx: cur && cur !== "AOA" && fx > 0 ? fx : 1 }, { "Cache-Control": "public, max-age=300" });
+  }
+  if (a === "ev" && req.method === "POST") {
+    const ip = clientIp(req);
+    if (await limited("ev:" + ip, 240, 3600)) return send(res, 200, { ok: false });
+    await hit("ev:" + ip);
+    const b = await readJson(req);
+    const ALLOWED = ["PageView", "ViewContent", "InitiateCheckout"];
+    const event = ALLOWED.includes(b.event) ? b.event : null;
+    if (!event) return fail(res, 400, "Evento desconhecido.");
+    const page = ["vsl", "checkout", "upsell", "downsell", "obrigado"].includes(b.page) ? b.page : "";
+    const utm = b.utm && typeof b.utm === "object" ? b.utm : {};
+    const sid = clean(b.sid, 60);
+    if (event === "PageView" && page) {
+      const u = utmParts(utm);
+      await q(`INSERT INTO visits (sid, page, source, campaign, adset, ad) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
+        [sid, page, clean(u.source, 60), clean(u.campaign.id || u.campaign.name, 160), clean(u.adset.id || u.adset.name, 160), clean(u.ad.id || u.ad.name, 160)]).catch(() => {});
+    }
+    const s = await getSettings();
+    const tracking = { ip, ua: clean(req.headers["user-agent"], 400), fbp: clean(b.fbp, 120), fbc: clean(b.fbc, 400), sid, url: clean(b.url, 500) };
+    const cd = Number(b.value) > 0 ? { ...money(Number(b.value), s), content_name: clean(b.content_name, 120) } : (b.content_name ? { content_name: clean(b.content_name, 120) } : {});
+    await capi({ event, eventId: clean(b.event_id, 80), tracking, customData: cd, url: tracking.url, settings: s });
+    return send(res, 200, { ok: true });
   }
 
   // ---------- Afiliados (público) ----------
