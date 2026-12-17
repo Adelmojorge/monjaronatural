@@ -61,7 +61,7 @@ export default wrap(async (req, res) => {
         ask_email: cfg.ask_email !== false,
       },
       bumps,
-      pixels: c.p_pixels || {},
+      pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => ({ facebook, tiktok, google, google_conversion, custom_head }))(c.p_pixels || {}),
       business_name: s.business_name,
       reference_hours: Number(s.reference_hours) || 24,
     });
