@@ -21,17 +21,39 @@ async function getQuery() {
   try { const u = new URL(url); for (const k of [...u.searchParams.keys()]) u.searchParams.delete(k); url = u.toString(); } catch (_) {}
   if (!url) throw Object.assign(new Error("Base de dados não configurada: falta a variável DATABASE_URL (Supabase) na Vercel."), { status: 500 });
   const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  const sql = globalThis.__midasSql || (globalThis.__midasSql = postgres(url, {
-    prepare: false,            // obrigatório com o pooler do Supabase (modo transação)
+  const make = () => postgres(url, {
+    prepare: false,
     ssl: local ? false : "require",
     max: 1,
     idle_timeout: 20,
-    connect_timeout: 15,
+    max_lifetime: 60 * 5,
+    connect_timeout: 10,
     onnotice: () => {},
-  }));
+  });
+  if (!globalThis.__midasSql) globalThis.__midasSql = make();
+  // Uma ligação pode ficar "pendurada" (p.ex. quando a Neon adormece). Nunca esperamos mais de 12 s:
+  // se passar, deitamos fora a ligação e tentamos uma vez com uma nova.
+  const attempt = (text, params) => {
+    const sql = globalThis.__midasSql;
+    let timer;
+    const t = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error("db-timeout"), { dbTimeout: true })), 12000); });
+    return Promise.race([sql.unsafe(text, params), t]).finally(() => clearTimeout(timer));
+  };
+  const reset = () => {
+    const old = globalThis.__midasSql;
+    globalThis.__midasSql = make();
+    try { old.end({ timeout: 0 }).catch(() => {}); } catch (_) {}
+  };
   _q = async (text, params = []) => {
-    const rows = await sql.unsafe(text, params);
-    return Array.from(rows);
+    try {
+      return Array.from(await attempt(text, params));
+    } catch (e) {
+      if (!e.dbTimeout && !/ECONNRESET|EPIPE|ETIMEDOUT|terminat|closed|CONNECTION_/i.test(String(e.code || e.message))) throw e;
+      console.error("DB: a reabrir a ligação depois de", e.code || e.message);
+      reset();
+      try { return Array.from(await attempt(text, params)); }
+      catch (e2) { reset(); throw Object.assign(new Error("A base de dados demorou a responder. Tenta outra vez."), { status: 503 }); }
+    }
   };
   return _q;
 }
@@ -75,7 +97,12 @@ const DEFAULT_SETTINGS = {
     "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}",
 };
 
+const SCHEMA_V = 7;
 async function migrate(run) {
+  try {
+    const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
+    if (r[0] && Number(r[0].value) === SCHEMA_V) return;
+  } catch (_) {}
   const stmts = [
     `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS files (
@@ -169,12 +196,9 @@ async function migrate(run) {
     await run(`INSERT INTO settings(key, value) VALUES ($1, $2::text::jsonb) ON CONFLICT (key) DO NOTHING`, [k, JSON.stringify(v)]);
   }
   await seed(run);
-  // Pixel da Meta que já estava na página principal: ligado uma vez aos produtos sem pixel
-  const px = await run(`SELECT 1 FROM settings WHERE key = 'pixel_v1'`);
-  if (!px.length) {
-    await run(`UPDATE products SET pixels = jsonb_set(pixels, '{facebook}', '"1066925756024597"'::jsonb) WHERE COALESCE(pixels->>'facebook','') = ''`);
-    await run(`INSERT INTO settings(key, value) VALUES ('pixel_v1', 'true'::jsonb) ON CONFLICT (key) DO NOTHING`);
-  }
+  // O pixel antigo (PCL) deixou de ser usado: os produtos passam a usar o pixel principal das Definições → Rastreamento
+  await run(`UPDATE products SET pixels = pixels - 'facebook' WHERE pixels->>'facebook' = '1066925756024597'`);
+  await run(`INSERT INTO settings(key, value) VALUES ('schema_v', $1::text::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [String(SCHEMA_V)]);
 }
 
 // Dados iniciais: os 3 produtos do funil e os respetivos checkouts (só na primeira vez)
