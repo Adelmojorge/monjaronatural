@@ -93,6 +93,8 @@ const DEFAULT_SETTINGS = {
   admin_pw_score: 0,
   reset_hash: "",
   reset_exp: 0,
+  sso_hash: "",
+  sso_exp: 0,
   recovery_message:
     "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}",
   // ---- Plataforma MidasPay (só o dono altera) ----
@@ -126,7 +128,7 @@ function DEFAULT_SETTINGS_RECOVERY() {
   return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
 }
 
-const SCHEMA_V = 8;
+const SCHEMA_V = 9;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -310,6 +312,8 @@ async function migrate(run) {
     `ALTER TABLE m_courses ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
     `ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS video_url TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS material_url TEXT NOT NULL DEFAULT ''`,
+    // v9: foto de perfil
+    `ALTER TABLE producers ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT ''`,
   ];
   // Liberta pedidos antigos que ficaram presos à espera de bloqueios (nunca as ligações normais e rápidas)
   if (!process.env.MIDAS_TEST_PGLITE) {

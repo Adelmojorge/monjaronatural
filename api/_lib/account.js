@@ -99,6 +99,6 @@ export function publicProducer(p) {
   if (!p) return null;
   return {
     id: p.id, email: p.email, name: p.name, business_name: p.business_name, phone: p.phone, role: p.role, status: p.status,
-    owner: p.role === "owner", created_at: p.created_at, bank: p.bank || {},
+    owner: p.role === "owner", created_at: p.created_at, bank: p.bank || {}, avatar_url: p.avatar_url || "",
   };
 }

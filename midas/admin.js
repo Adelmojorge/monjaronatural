@@ -86,6 +86,10 @@
     dn: "M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z",
     user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z",
     store: "M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z",
+    bell: "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z",
+    cam: "M12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8-3h-3.2L15 4H9L7.2 6H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z",
+    arrow: "M12 4l-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8-8-8z",
+    trend: "M16 6l2.3 2.3-4.9 4.9-4-4L2 16.6 3.4 18l6-6 4 4 6.3-6.3L22 12V6h-6z",
   };
   const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 
@@ -102,6 +106,10 @@
   let cache = {};
   let ME = null; // { producer, onboarding, platform }
   const firstName = () => ((ME && ME.producer && ME.producer.name) || "").split(" ")[0];
+  // Fotografia de perfil (ou iniciais, se não houver)
+  const avatar = (p, cls = "") => p && p.avatar_url
+    ? `<span class="av ${cls}"><img class="avimg" src="${esc(p.avatar_url)}" alt=""></span>`
+    : `<span class="av ${cls}">${esc(initials((p && p.name) || "?"))}</span>`;
 
   // ---------- Entrar ----------
   let storyTimer = null;
@@ -240,13 +248,80 @@
         <button class="out" data-act="logout">Sair</button>
       </aside>
       <main class="main">
-        <div class="mtop"><img src="/midas/logo-dark.svg" alt="MidasPay"><button data-act="logout">Sair</button></div>
+        <header class="tbar">
+          <label class="tb-search">${ic("search")}<input id="gsearch" type="search" placeholder="Procurar vendas por cliente, telefone ou n.º do pedido…" aria-label="Procurar vendas" autocomplete="off"><kbd>/</kbd></label>
+          <div class="tb-r">
+            <a class="tb-ic" href="#/vendas" id="tbBell" title="Vendas por confirmar" aria-label="Vendas por confirmar">${ic("bell")}</a>
+            <button class="btn sm gold" data-act="newProduct">${ic("plus")} Novo produto</button>
+            <button class="tb-me" data-act="meMenu" id="tbMe" aria-haspopup="menu" aria-label="A minha conta"></button>
+          </div>
+        </header>
+        <div class="mtop"><img src="/midas/logo-dark.svg" alt="MidasPay"><button data-act="meMenu" id="mtopMe" aria-label="A minha conta" style="padding:0"></button></div>
         <div id="view"></div>
       </main>
       <a class="jstrip" href="#/jornada" id="jminiMob" aria-label="A tua jornada"></a>
       <nav class="tabbar" id="tabbar"></nav>`;
     paintNav();
     loadJourney();
+    const gs = document.getElementById("gsearch");
+    gs.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { orderQuery = gs.value.trim(); orderFilter = ""; if (location.hash.startsWith("#/vendas")) route(); else location.hash = "#/vendas"; }
+      if (e.key === "Escape") gs.blur();
+    });
+    if (!shell._keys) {
+      shell._keys = true;
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector(".modal-bg")) { const g = document.getElementById("gsearch"); if (g) { e.preventDefault(); g.focus(); } }
+      });
+    }
+  }
+
+  // Menu da conta (foto, definições, sair)
+  function meMenu(anchor) {
+    document.querySelectorAll(".menu").forEach((m) => m.remove());
+    const p = ME.producer;
+    const m = document.createElement("div");
+    m.className = "menu"; m.setAttribute("role", "menu");
+    m.innerHTML = `<div class="mh">${avatar(p)}<div style="min-width:0"><b>${esc(p.name)}</b><span>${esc(p.email)}</span></div></div>
+      <button data-act="avatarPick" role="menuitem">${ic("cam")} ${p.avatar_url ? "Mudar foto de perfil" : "Pôr foto de perfil"}</button>
+      <a href="#/definicoes" role="menuitem">${ic("gear")} Definições da conta</a>
+      <a href="#/financeiro" role="menuitem">${ic("wallet")} Financeiro</a>
+      <a href="/pay" target="_blank" rel="noopener" role="menuitem">${ic("open")} Página da MidasPay</a>
+      <hr><button data-act="logout" role="menuitem">${ic("out")} Terminar sessão</button>`;
+    document.body.appendChild(m);
+    const r = anchor.getBoundingClientRect();
+    m.style.top = (r.bottom + 8) + "px";
+    m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth)) + "px";
+    setTimeout(() => {
+      const off = (e) => { if (!m.contains(e.target) || e.target.closest("a,button")) { setTimeout(() => m.remove(), 0); document.removeEventListener("click", off, true); } };
+      document.addEventListener("click", off, true);
+    });
+  }
+
+  // Foto de perfil: recorta ao centro, reduz para 400×400 e envia
+  function pickAvatar() {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      if (f.size > 15e6) return toast("A imagem é demasiado grande (máx. 15 MB).", true);
+      try {
+        const url = URL.createObjectURL(f);
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+        const side = Math.min(img.naturalWidth, img.naturalHeight), sz = 400;
+        const cv = document.createElement("canvas"); cv.width = cv.height = sz;
+        cv.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, sz, sz);
+        URL.revokeObjectURL(url);
+        const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88));
+        toast("A carregar a foto…");
+        const r = await fetch("/api/admin?a=upload", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob, credentials: "same-origin" });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error || "Falhou o envio.");
+        ME.producer = await api("avatar_save", { avatar_url: j.url });
+        paintNav(); toast("Foto de perfil atualizada ✓");
+        if ((location.hash || "").startsWith("#/definicoes") || (location.hash || "#/painel").startsWith("#/painel") || !location.hash) route();
+      } catch (x) { toast(x.message || "Não foi possível ler a imagem.", true); }
+    };
+    inp.click();
   }
 
   // ---------- Jornada de Midas (barra global + celebrações) ----------
@@ -322,7 +397,11 @@
       return `${head}<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}${l}${badge ? `<span class="badge">${badge}</span>` : ""}</a>`;
     }).join("");
     const who = document.getElementById("who");
-    if (who && ME) who.innerHTML = `<span class="av sm">${esc(initials(ME.producer.name))}</span><span><b>${esc(ME.producer.business_name || ME.producer.name)}</b><small>${ME.producer.owner ? "Administração MidasPay" : esc(ME.producer.email)}</small></span>`;
+    if (who && ME) who.innerHTML = `${avatar(ME.producer, "sm")}<span><b>${esc(ME.producer.business_name || ME.producer.name)}</b><small>${ME.producer.owner ? "Administração MidasPay" : esc(ME.producer.email)}</small></span>`;
+    const tm = document.getElementById("tbMe"), mm = document.getElementById("mtopMe"), bell = document.getElementById("tbBell");
+    if (tm && ME) tm.innerHTML = `${avatar(ME.producer)}<b>${esc(firstName())}</b>`;
+    if (mm && ME) mm.innerHTML = avatar(ME.producer, "sm");
+    if (bell) { const n = reviewCount + platReview; bell.innerHTML = ic("bell") + (n ? `<i>${n}</i>` : ""); bell.href = platReview && !reviewCount ? "#/plataforma/confirmar" : "#/vendas"; }
     document.getElementById("tabbar").innerHTML = TABS.map((k) => {
       const [, l, i] = NAV.find((n) => n[0] === k);
       return `<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}${l}${k === "vendas" && reviewCount ? `<span class="dot">${reviewCount}</span>` : ""}</a>`;
@@ -388,46 +467,151 @@
     const n = firstName() || "Midas";
     return h < 5 ? `Ainda acordado, ${n}?` : h < 12 ? `Bom dia, ${n}.` : h < 19 ? `Boa tarde, ${n}.` : `Boa noite, ${n}.`;
   }
+  let dashMetric = "revenue";
+  function delta(cur, prev) {
+    if (!prev && !cur) return `<span class="delta flat">—</span>`;
+    if (!prev) return `<span class="delta up">Novo</span>`;
+    const d = Math.round(((cur - prev) / prev) * 100);
+    return d === 0 ? `<span class="delta flat">0%</span>` : `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}%</span>`;
+  }
+  // Curva suave (Catmull-Rom → Bézier)
+  function smooth(pts, lo = -Infinity, hi = Infinity) {
+    const cl = (v) => Math.max(lo, Math.min(hi, v));
+    if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : "";
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      // Pontos de controlo presos à altura dos vizinhos: a curva nunca passa abaixo do zero nem acima do pico
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, cl(Math.max(Math.min(p1[1], p2[1]), Math.min(Math.max(p1[1], p2[1]), p1[1] + (p2[1] - p0[1]) / 6)))];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, cl(Math.max(Math.min(p1[1], p2[1]), Math.min(Math.max(p1[1], p2[1]), p2[1] - (p3[1] - p1[1]) / 6)))];
+      d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+    }
+    return d;
+  }
+  function spark(vals) {
+    const W = 200, H = 36, max = Math.max(1, ...vals), n = Math.max(1, vals.length - 1);
+    const pts = vals.map((v, i) => [(i / n) * W, H - 3 - (v / max) * (H - 6)]);
+    const line = smooth(pts);
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${line} L${W},${H} L0,${H}Z"/><path class="l" d="${line}"/></svg>`;
+  }
+  const METRICS = { revenue: ["Faturação", (d) => d.revenue, (d) => d.prev_revenue, kz], paid: ["Vendas", (d) => d.paid, null, (n) => String(n)], visits: ["Visitas ao checkout", (d) => d.visits, null, (n) => String(n)] };
+  function areaChart(series) {
+    const [, get, getPrev, fmt] = METRICS[dashMetric];
+    const W = 760, H = 240, pl = 0, pr = 0, pt = 14, pb = 26, n = series.length;
+    const vals = series.map(get), prevs = getPrev ? series.map(getPrev) : [];
+    const max = Math.max(1, ...vals, ...prevs) * 1.12;
+    const x = (i) => pl + (n <= 1 ? (W - pl - pr) / 2 : (i / (n - 1)) * (W - pl - pr));
+    const y = (v) => pt + (H - pt - pb) * (1 - v / max);
+    const pts = vals.map((v, i) => [x(i), y(v)]);
+    const line = smooth(pts);
+    const prevLine = prevs.length && prevs.some(Boolean) ? smooth(prevs.map((v, i) => [x(i), y(v)])) : "";
+    const grid = [0, .25, .5, .75, 1].map((f) => `<line class="gl" x1="0" x2="${W}" y1="${y(max * f / 1.12).toFixed(1)}" y2="${y(max * f / 1.12).toFixed(1)}"/>`).join("");
+    const ylab = [.5, 1].map((f) => `<text class="ax" x="2" y="${(y(max * f / 1.12) - 6).toFixed(1)}" text-anchor="start">${fmt(Math.round(max * f / 1.12))}</text>`).join("");
+    const step = Math.max(1, Math.ceil(n / 7));
+    const xl = series.map((d, i) => (i % step === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < step / 2) ? `<text class="ax" x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "")}</text>` : "").join("");
+    areaChart._s = { series, x, y, get, getPrev, fmt, W };
+    return `<svg id="ach" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${METRICS[dashMetric][0]} por dia">
+      <defs><linearGradient id="agr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E2B54F" stop-opacity=".34"/><stop offset="1" stop-color="#E2B54F" stop-opacity="0"/></linearGradient>
+      <linearGradient id="spk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E2B54F" stop-opacity=".28"/><stop offset="1" stop-color="#E2B54F" stop-opacity="0"/></linearGradient></defs>
+      ${grid}${ylab}
+      ${prevLine ? `<path class="pv" d="${prevLine}" vector-effect="non-scaling-stroke"/>` : ""}
+      <path d="${line} L${x(n - 1)},${H - pb} L${x(0)},${H - pb}Z" fill="url(#agr)"/>
+      <path class="ln" d="${line}" vector-effect="non-scaling-stroke"/>
+      ${xl}
+      <line class="cur" id="achCur" x1="0" x2="0" y1="${pt}" y2="${H - pb}" visibility="hidden" vector-effect="non-scaling-stroke"/>
+      <circle class="dot" id="achDot" r="4.5" visibility="hidden" vector-effect="non-scaling-stroke"/>
+      <rect x="0" y="0" width="${W}" height="${H}" fill="transparent" id="achHit"/></svg>`;
+  }
+  function bindArea() {
+    const svg = document.getElementById("ach"), tip = document.getElementById("achTip");
+    if (!svg) return;
+    const S = areaChart._s, n = S.series.length;
+    const show = (clientX) => {
+      const r = svg.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const i = Math.round(rel * (n - 1));
+      const d = S.series[i], cx = S.x(i), cy = S.y(S.get(d));
+      const cur = document.getElementById("achCur"), dot = document.getElementById("achDot");
+      cur.setAttribute("x1", cx); cur.setAttribute("x2", cx); cur.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("visibility", "visible");
+      tip.hidden = false;
+      tip.innerHTML = `<b>${S.fmt(S.get(d))}</b><span>${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" })} · ${d.paid} ${d.paid === 1 ? "venda" : "vendas"}${S.getPrev && S.getPrev(d) ? ` · antes ${S.fmt(S.getPrev(d))}` : ""}</span>`;
+      const px = (cx / S.W) * r.width;
+      tip.style.left = Math.max(70, Math.min(r.width - 70, px)) + "px";
+      tip.style.top = Math.max(-6, (cy / 240) * r.height - 62) + "px";
+    };
+    svg.addEventListener("pointermove", (e) => show(e.clientX));
+    svg.addEventListener("pointerdown", (e) => show(e.clientX));
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; ["achCur", "achDot"].forEach((id) => document.getElementById(id).setAttribute("visibility", "hidden")); });
+  }
   async function pageDash() {
     const [s, h, st] = await Promise.all([api("stats", undefined, `&days=${period}`), api("health"), cache.settings ? Promise.resolve(cache.settings) : api("settings")]);
-    cache.settings = st;
+    cache.settings = st; cache.dash = s;
     const by = s.by;
     const totalOrders = Object.values(by).reduce((t, x) => t + x.n, 0);
-    const conv = totalOrders ? Math.round((by.paid.n / totalOrders) * 100) : 0;
     const ticket = by.paid.n ? by.paid.v / by.paid.n : 0;
+    const prevTicket = s.prev.paid ? s.prev.revenue / s.prev.paid : 0;
+    const conv = s.funnel.visits ? (by.paid.n / s.funnel.visits) * 100 : totalOrders ? (by.paid.n / totalOrders) * 100 : 0;
     reviewCount = by.review.n; paintNav();
     const needsSetup = h.owner && (!h.db || !h.resend || !h.notify_email);
-    try { ME = await api("me"); } catch (_) {}
+    try { ME = await api("me"); paintNav(); } catch (_) {}
     const oracle = ORACLE[new Date().getDate() % ORACLE.length];
-    view().innerHTML = top(greeting(), esc(oracle), `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
+    const P = ME.producer;
+    const per = period === 1 ? "hoje" : `nos últimos ${period} dias`;
+    const vsTxt = period === 1 ? "vs. ontem" : `vs. ${period} dias anteriores`;
+    const f = s.funnel, fmax = Math.max(1, f.visits, f.orders);
+    const topMax = Math.max(1, ...s.top.map((t) => t.v));
+    view().innerHTML = `<div class="top"><div class="hello">${avatar(P)}<div><h1>${greeting()}</h1><p>${esc(oracle)}</p></div></div>
+        <div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div></div>
       ${onboardingCard()}
-      ${ME && ME.producer.status === "pending" ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("shield")} Conta em análise</h2><p class="small" style="margin:0">Já podes criar produtos e conteúdo. Os teus checkouts ficam ativos assim que a MidasPay aprovar a conta (normalmente no mesmo dia).</p></section>` : ""}
+      ${P.status === "pending" ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Conta em análise</h2><p class="small" style="margin:0">Já podes criar produtos e conteúdo. Os teus checkouts ficam ativos assim que a MidasPay aprovar a conta (normalmente no mesmo dia).</p></section>` : ""}
       ${needsSetup ? setupCard(h) : ""}
-      ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("shield")} Protege o teu reino</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Em Definições → Segurança, muda-a para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
-      <div class="grid" style="margin-bottom:14px">
-        <section class="card hero">
-          <span class="lab">Ouro forjado ${period === 1 ? "hoje" : `nos últimos ${period} dias`}</span>
-          <span class="foil">${kz(by.paid.v)}</span>
-          <span class="sub"><b>${by.paid.n}</b> ${by.paid.n === 1 ? "toque de ouro" : "toques de ouro"} · ticket médio <b>${kz(ticket)}</b> · conversão <b>${conv}%</b></span>
-          ${ME && !ME.producer.owner ? `<a class="hero-bal" href="#/financeiro"><span>Saldo disponível <b>${kz(s.balance.available)}</b></span><span>A libertar <b>${kz(s.balance.pending)}</b></span><em>Ver financeiro →</em></a>` : ""}
+      ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Protege a tua conta</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Em Definições → Segurança, muda-a para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
+      <div class="dash">
+        <section class="card chartcard">
+          <div class="cc-h">
+            <div><span class="cc-k">${METRICS[dashMetric][0]} ${per}</span>
+              <div class="cc-v"><strong>${dashMetric === "revenue" ? kz(by.paid.v) : dashMetric === "paid" ? by.paid.n : f.visits}</strong>
+              ${dashMetric === "revenue" ? delta(by.paid.v, s.prev.revenue) : dashMetric === "paid" ? delta(by.paid.n, s.prev.paid) : ""}<small>${dashMetric !== "visits" ? vsTxt : "pessoas que abriram os teus checkouts"}</small></div></div>
+            <div class="cc-tabs" role="tablist">${Object.entries(METRICS).map(([k, [l]]) => `<button data-metric="${k}" class="${dashMetric === k ? "on" : ""}" role="tab" aria-selected="${dashMetric === k}">${l.split(" ")[0]}</button>`).join("")}</div>
+          </div>
+          ${dashMetric === "revenue" ? `<div class="legend"><span><i></i>Este período</span><span><i class="prev"></i>Período anterior</span></div>` : ""}
+          <div class="ach">${areaChart(s.series)}<div class="ach-tip" id="achTip" hidden></div></div>
         </section>
+        <div class="sidecol">
+          <section class="card balcard">
+            ${P.owner ? `<span class="k">FATURAÇÃO TOTAL ${per.toUpperCase()}</span><span class="v">${kz(by.paid.v)}</span>
+              <div class="rows"><div><span>Por confirmar</span><b>${kz(by.review.v)}</b></div><div><span>Aguardam pagamento</span><b>${kz(by.pending.v)}</b></div></div>
+              <a class="btn gold" href="#/plataforma">${ic("globe")} Abrir a Plataforma</a>`
+            : `<span class="k">SALDO DISPONÍVEL</span><span class="v">${kz(s.balance.available)}</span>
+              <div class="rows"><div><span>A libertar</span><b>${kz(s.balance.pending)}</b></div><div><span>Faturação ${per}</span><b>${kz(by.paid.v)}</b></div></div>
+              <a class="btn gold" href="#/financeiro">${ic("bank")} ${s.balance.available ? "Levantar dinheiro" : "Ver financeiro"}</a>`}
+          </section>
+          <a class="card todo ${by.review.n ? "hot" : ""}" href="#/vendas" data-filter="review"><span class="ti">${ic("sales")}</span><span><b>${by.review.n ? "Comprovativos por confirmar" : "Tudo em dia"}</b><span>${by.review.n ? (P.owner ? "Confirma para libertar o acesso" : "A MidasPay está a confirmar") : "Sem comprovativos à espera"}</span></span><em>${by.review.n || "✓"}</em></a>
+          <a class="card todo" href="#/recuperacao"><span class="ti">${ic("rec")}</span><span><b>Recuperar vendas</b><span>${by.pending.n + by.expired.n} ${by.pending.n + by.expired.n === 1 ? "pedido ficou" : "pedidos ficaram"} a meio · ${kz(by.pending.v + by.expired.v)}</span></span><em>${ic("arrow")}</em></a>
+        </div>
       </div>
-      <div class="grid g4" style="margin-bottom:14px">
-        ${stat("review", "Por confirmar", by.review, "--c:var(--gold)", by.review.n > 0, by.review.n ? `${kz(by.review.v)} à espera do teu toque` : "")}
-        ${stat("pending", "Aguardam pagamento", by.pending, "--c:#B7791F")}
-        ${stat("paid", "Pagas", by.paid, "--c:var(--paid)")}
-        ${stat("cancelled", "Canceladas", { n: by.cancelled.n + by.expired.n, v: by.cancelled.v + by.expired.v }, "--c:var(--cancel)", false, `${by.expired.n} expiradas`)}
+      <div class="kpi4">
+        <section class="card kpi"><span class="kh">Vendas pagas ${delta(by.paid.n, s.prev.paid)}</span><strong>${by.paid.n}</strong><small>${totalOrders} ${totalOrders === 1 ? "pedido" : "pedidos"} no total</small>${spark(s.series.map((d) => d.paid))}</section>
+        <section class="card kpi"><span class="kh">Ticket médio ${delta(ticket, prevTicket)}</span><strong>${kz(ticket)}</strong><small>por venda paga</small>${spark(s.series.map((d) => (d.paid ? d.revenue / d.paid : 0)))}</section>
+        <section class="card kpi"><span class="kh">Conversão</span><strong>${conv.toFixed(conv < 10 && conv > 0 ? 1 : 0).replace(".", ",")}%</strong><small>${s.funnel.visits ? "das visitas ao checkout" : "dos pedidos criados"}</small>${spark(s.series.map((d) => (d.visits ? d.paid / d.visits : 0)))}</section>
+        <section class="card kpi"><span class="kh">Visitas ao checkout</span><strong>${f.visits}</strong><small>pessoas que abriram ${per}</small>${spark(s.series.map((d) => d.visits))}</section>
       </div>
-      <div class="grid g2 stack">
-        <section class="card chart-card"><h2>O tesouro por dia <small>${s.visits} visitas aos checkouts</small></h2>${chart(s.series)}<div class="chart-tip" id="chartTip" hidden></div></section>
-        <section class="card"><h2>Últimos pedidos</h2>
-          <div class="list">${s.recent.length ? s.recent.map(orderRow).join("") : `<div class="empty"><b>O reino aguarda o primeiro toque</b>Partilha o link de um checkout para começar a vender.</div>`}</div>
-          ${s.recent.length ? `<a class="btn sm" href="#/vendas" style="margin-top:10px">Ver todas as vendas</a>` : ""}
-        </section>
+      <div class="row3">
+        <section class="card"><div class="cardh"><h2>Funil de vendas</h2><span class="small muted">${per}</span></div>
+          <div class="funnel">
+            ${[["Visitas ao checkout", f.visits, ""], ["Pedidos criados", f.orders, f.visits ? `${Math.round((f.orders / f.visits) * 100)}% das visitas` : ""], ["Vendas pagas", f.paid, f.orders ? `${Math.round((f.paid / f.orders) * 100)}% dos pedidos` : ""]]
+              .map(([l, v, r]) => `<div class="fstep"><div class="fl"><span>${l}</span><b>${v}</b></div><div class="fbar"><i style="width:${Math.max(v ? 3 : 0, (v / fmax) * 100)}%"></i></div>${r ? `<div class="rate">${r}</div>` : ""}</div>`).join("")}
+          </div></section>
+        <section class="card"><div class="cardh"><h2>Produtos que mais faturam</h2></div>
+          ${s.top.length ? `<div class="tprod">${s.top.map((t) => `<div class="tp"><div class="tl"><span>${esc(t.name)}</span><b>${kz(t.v)}</b></div><div class="tb"><i style="width:${(t.v / topMax) * 100}%"></i></div></div>`).join("")}</div>`
+            : `<div class="empty" style="padding:20px 0"><b>Sem vendas ${per}</b>Os produtos aparecem aqui à medida que vendes.</div>`}
+          <a class="more" href="#/produtos">Gerir produtos →</a></section>
+        <section class="card"><div class="cardh"><h2>Últimas vendas</h2><a class="more" style="margin:0" href="#/vendas">Ver todas</a></div>
+          <div class="list">${s.recent.length ? s.recent.slice(0, 5).map(orderRow).join("") : `<div class="empty" style="padding:20px 0"><b>Ainda sem pedidos</b>Partilha o link de um checkout para começar.</div>`}</div></section>
       </div>
-      ${s.top.length ? `<section class="card" style="margin-top:14px"><h2>Produtos que mais faturam</h2><div class="list">${s.top.map((t) => `<div class="li" style="cursor:default"><div class="t"><b>${esc(t.name)}</b><span>${t.n} ${t.n === 1 ? "venda" : "vendas"}</span></div><div class="r"><b>${kz(t.v)}</b></div></div>`).join("")}</div></section>` : ""}
-      <div id="journeyCard" style="margin-top:14px"></div>`;
-    bindChart();
+      <div id="journeyCard" style="margin-top:16px"></div>`;
+    bindArea();
     await loadJourney(true);
     paintJourneyCard();
   }
@@ -988,6 +1172,7 @@
     view().innerHTML = top("Definições", "A tua conta, a tua marca, as notificações e a segurança") + `
       <form id="settingsForm" class="grid g2 stack">
         <section class="card"><h2>${ic("user")} Perfil</h2>
+          <div class="avup">${avatar(me)}<div><div class="row"><button type="button" class="btn sm dark" data-act="avatarPick">${ic("cam")} ${me.avatar_url ? "Mudar foto" : "Carregar foto"}</button>${me.avatar_url ? `<button type="button" class="btn sm" data-act="avatarDel">Remover</button>` : ""}</div><small>JPG ou PNG. Cortamos ao centro em formato quadrado.</small></div></div>
           <label class="f"><span>O teu nome</span><input class="in" name="p_name" value="${esc(me.name)}" autocomplete="name"></label>
           <div class="grid g2 form2">
             <label class="f"><span>E-mail de acesso</span><input class="in" name="p_email" type="email" value="${esc(me.email)}" ${me.owner ? "" : ""}></label>
@@ -1091,15 +1276,24 @@
   // ---------- Área de membros (conteúdo) ----------
   async function pageContent(pid) {
     if (!pid) {
-      const prods = await api("products");
+      const [prods, courses] = await Promise.all([api("products"), api("my_courses")]);
       cache.products = prods;
-      const area = prods.filter((p) => p.delivery === "area");
+      const own = courses.filter((c) => c.own_area);
+      const ownIds = new Set(own.map((c) => c.product_id));
+      const area = prods.filter((p) => p.delivery === "area" && !ownIds.has(p.id));
+      const ownHtml = own.map((c) => `<section class="card owncourse">
+        <div class="oc-img" style="${(c.config && c.config.hero_url) || c.image_url ? `background-image:url('${esc((c.config && c.config.hero_url) || c.image_url)}')` : ""}"><span>Área própria · só na tua conta</span></div>
+        <div class="oc-b"><h3>${esc(c.title)}</h3><p class="small muted" style="margin:0">Área de membros com domínio próprio: <b>${esc(c.own_url.replace(/^https?:\/\//, ""))}</b>. Abre já como administrador, sem nova palavra-passe.</p>
+          <div class="kpis"><span><b>${c.modules}</b> módulos</span><span><b>${c.lessons}</b> aulas</span><span><b>${c.students}</b> alunos</span></div>
+          <div class="row"><button class="btn gold" data-sso="1">${ic("play")} Abrir e editar a área de membros</button><a class="btn" href="${esc(c.own_url)}" target="_blank" rel="noopener">${ic("open")} Ver como aluno</a>${c.product_id ? `<button class="btn" data-act="students" data-pid="${c.product_id}">${ic("people")} Alunos</button>` : ""}</div></div>
+      </section>`).join("");
       view().innerHTML = top("Área de membros", "Onde os teus alunos assistem às aulas, ao estilo Netflix", `<a class="btn" href="/aluno" target="_blank" rel="noopener">${ic("open")} Ver a área do aluno</a>`) + `
+        ${ownHtml}${own.length && area.length ? `<h2 style="font-size:15px;margin:0 0 12px">Cursos na área de membros MidasPay</h2>` : ""}
         ${area.length ? `<div class="grid g3 stack">${area.map((p) => `<a class="card ccard" href="#/conteudo/${p.id}">
             <span class="ccover" style="${p.image_url ? `background-image:url('${esc(p.image_url)}')` : ""}">${p.image_url ? "" : ic("play")}</span>
             <b>${esc(p.name)}</b><span class="muted small">${p.lessons} ${p.lessons === 1 ? "aula" : "aulas"} · ${p.sales} ${p.sales === 1 ? "aluno" : "alunos"}</span>
             <span class="btn sm dark" style="margin-top:10px">Gerir aulas</span></a>`).join("")}</div>`
-        : `<div class="card empty big"><span class="empty-ic">${ic("play")}</span><b>Ainda sem cursos na área de membros</b>Cria um produto e escolhe “Área de membros MidasPay” em <i>Como o cliente recebe</i>. Os teus alunos entram em <b>${esc(origin)}/aluno</b> com o e-mail da compra.
+        : own.length ? "" : `<div class="card empty big"><span class="empty-ic">${ic("play")}</span><b>Ainda sem cursos na área de membros</b>Cria um produto e escolhe “Área de membros MidasPay” em <i>Como o cliente recebe</i>. Os teus alunos entram em <b>${esc(origin)}/aluno</b> com o e-mail da compra.
           <button class="btn gold" data-act="newProduct" style="margin-top:14px">${ic("plus")} Criar um curso</button></div>`}
         ${prods.some((p) => p.delivery !== "area") ? `<p class="small muted" style="margin-top:14px">Produtos com outro tipo de entrega (link ou manual) não aparecem aqui. Podes mudá-los em Produtos → Editar → Como o cliente recebe.</p>` : ""}`;
       return;
@@ -1411,11 +1605,16 @@
 
   // Ações das páginas novas
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-cmod],[data-cles],[data-cles-add],[data-cmove],[data-coupon],[data-open-order],[data-prod-approve],[data-prod-edit],[data-wd],[data-act]");
+    const t = e.target.closest("[data-cmod],[data-cles],[data-cles-add],[data-cmove],[data-coupon],[data-open-order],[data-prod-approve],[data-prod-edit],[data-wd],[data-metric],[data-sso],[data-act]");
     if (!t) return;
     const d = t.dataset;
     try {
-      if (d.act === "modAdd") moduleModal();
+      if (d.act === "meMenu") meMenu(t);
+      else if (d.act === "avatarPick") pickAvatar();
+      else if (d.act === "avatarDel") { ME.producer = await api("avatar_save", { avatar_url: "" }); paintNav(); toast("Foto removida"); route(); }
+      else if (d.metric) { dashMetric = d.metric; const s0 = cache.dash; if (s0) pageDash(); }
+      else if (d.sso !== undefined) { t.disabled = true; const r = await api("codedrop_sso", {}); window.open(r.url, "_blank", "noopener"); t.disabled = false; }
+      else if (d.act === "modAdd") moduleModal();
       else if (d.cmod) moduleModal(findMod(d.cmod));
       else if (d.clesAdd) lessonModal({}, Number(d.clesAdd));
       else if (d.cles) lessonModal(findLes(d.cles), Number(d.mod));
@@ -1497,7 +1696,7 @@
         document.body.appendChild(bg);
       }
       else if (d.period) { period = Number(d.period); pageDash(); }
-      else if (d.filter !== undefined && t.classList.contains("stat")) { e.preventDefault(); orderFilter = d.filter; location.hash = "#/vendas"; }
+      else if (d.filter !== undefined && (t.classList.contains("stat") || t.classList.contains("todo"))) { e.preventDefault(); orderFilter = d.filter; location.hash = "#/vendas"; }
       else if (d.ofilter !== undefined) { orderFilter = d.ofilter; pageOrders(); }
       else if (d.copy) copy(d.copy);
       else if (d.act === "newProduct") productModal();
