@@ -1,24 +1,28 @@
 // API pública da Midas (usada pelo checkout)
-import { q, one, getSettings, expireOld, limited, hit } from "./_lib/db.js";
+import { q, one, getSettings, producerSettings, feeFor, expireOld, limited, hit } from "./_lib/db.js";
 import { clientIp } from "./_lib/auth.js";
 import { capi, money, orderCustom, utmParts } from "./_lib/meta.js";
 import { send, fail, readJson, readRaw, query, siteUrl, orderId, rid, clean, normPhone, isEmail, wrap } from "./_lib/util.js";
 import { fire } from "./_lib/hooks.js";
 import { sendEmail, saleEmail } from "./_lib/email.js";
+import { ppEnabled, createReference, validSignature } from "./_lib/proxypay.js";
+import { applyProxyPayment, syncProxyPay } from "./_lib/orders.js";
 
 const PROOF_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "image/heic": 1, "application/pdf": 1 };
 
 async function loadCheckout(slug) {
   const c = await one(
-    `SELECT c.*, p.name AS p_name, p.description AS p_description, p.price AS p_price, p.image_url AS p_image, p.pixels AS p_pixels, p.active AS p_active
-       FROM checkouts c JOIN products p ON p.id = c.product_id WHERE c.slug = $1`, [String(slug || "").toLowerCase()]);
+    `SELECT c.*, p.name AS p_name, p.description AS p_description, p.price AS p_price, p.image_url AS p_image, p.pixels AS p_pixels, p.active AS p_active,
+            p.type AS p_type, p.guarantee_days AS p_guarantee, pr.status AS pr_status, COALESCE(NULLIF(pr.business_name,''), pr.name) AS pr_name
+       FROM checkouts c JOIN products p ON p.id = c.product_id LEFT JOIN producers pr ON pr.id = c.producer_id WHERE c.slug = $1`, [String(slug || "").toLowerCase()]);
   if (!c || !c.active || !c.p_active || !(c.p_price > 0)) return null;
+  if (c.pr_status && c.pr_status !== "active") return null;
   const cfg = c.config || {};
   const bumpCfg = (Array.isArray(cfg.bumps) ? cfg.bumps : []).filter((b) => b.active !== false);
   let bumps = [];
   if (bumpCfg.length) {
     const ids = bumpCfg.map((b) => Number(b.product_id)).filter(Boolean);
-    const prods = ids.length ? await q(`SELECT id, name, price, image_url, active FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]) : [];
+    const prods = ids.length ? await q(`SELECT id, name, price, image_url, active FROM products WHERE id = ANY($1::int[]) AND producer_id = $2`, ["{" + ids.join(",") + "}", c.producer_id]) : [];
     bumps = bumpCfg.map((b) => {
       const p = prods.find((x) => x.id === Number(b.product_id));
       if (!p || !p.active) return null;
@@ -32,10 +36,26 @@ async function loadCheckout(slug) {
 
 function publicOrder(o, s) {
   return {
-    id: o.id, token: o.token, status: o.status, total: o.total, items: o.items,
+    id: o.id, token: o.token, status: o.status, total: o.total, items: o.items, discount: o.discount || 0, coupon: o.coupon || "",
     customer_name: o.customer_name, expires_at: o.expires_at, created_at: o.created_at,
-    entity: s.entity, reference: s.reference,
+    entity: o.pay_entity || s.entity, reference: o.pay_ref || s.reference, auto: o.pay_method === "proxypay",
   };
+}
+
+// Cupão válido para este checkout? Devolve { code, discount } ou um erro legível
+async function applyCoupon(c, code, subtotal) {
+  const k = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30);
+  if (!k) return { code: "", discount: 0 };
+  const cp = await one(`SELECT * FROM coupons WHERE producer_id = $1 AND upper(code) = $2`, [c.producer_id, k]);
+  const bad = (m) => { throw Object.assign(new Error(m), { status: 400 }); };
+  if (!cp || !cp.active) bad("Este cupão não existe ou já não está ativo.");
+  if (cp.expires_at && new Date(cp.expires_at) < new Date()) bad("Este cupão já expirou.");
+  if (cp.max_uses > 0 && cp.uses >= cp.max_uses) bad("Este cupão já foi usado o número máximo de vezes.");
+  if (cp.product_id && cp.product_id !== c.product_id) bad("Este cupão não é válido para este produto.");
+  const base = cp.product_id ? c.p_price : subtotal;
+  let discount = cp.kind === "fixed" ? cp.value : Math.round((base * cp.value) / 100);
+  discount = Math.max(0, Math.min(discount, subtotal - 100));
+  return { code: cp.code, discount, id: cp.id, label: cp.kind === "fixed" ? `-${cp.value} Kz` : `-${cp.value}%` };
 }
 
 export default wrap(async (req, res) => {
@@ -47,7 +67,8 @@ export default wrap(async (req, res) => {
     if (!r) return fail(res, 404, "Este checkout não existe ou está desativado.");
     const { c, cfg, bumps } = r;
     q(`UPDATE checkouts SET visits = visits + 1 WHERE id = $1`, [c.id]).catch(() => {});
-    const s = await getSettings();
+    const s = await producerSettings(c.producer_id);
+    const hasCoupons = cfg.coupons !== false && !!(await one(`SELECT 1 FROM coupons WHERE producer_id = $1 AND active LIMIT 1`, [c.producer_id]));
     return send(res, 200, {
       slug: c.slug,
       product: { id: c.product_id, name: c.p_name, description: c.p_description, price: c.p_price, image_url: c.p_image },
@@ -61,8 +82,12 @@ export default wrap(async (req, res) => {
         redirect_url: cfg.redirect_url || "",
         footer_note: cfg.footer_note || "",
         ask_email: cfg.ask_email !== false,
+        accent: cfg.accent || "",
       },
       bumps,
+      coupons: hasCoupons,
+      seller: { name: c.pr_name || s.business_name, whatsapp: s.support_whatsapp || "", email: s.support_email || "" },
+      auto_pay: ppEnabled(),
       pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => ({ facebook: facebook || s.meta_pixel_id || "", tiktok, google, google_conversion, custom_head }))(c.p_pixels || {}),
       business_name: s.business_name,
       reference_hours: Number(s.reference_hours) || 24,
@@ -87,9 +112,13 @@ export default wrap(async (req, res) => {
     const chosen = new Set((Array.isArray(b.bumps) ? b.bumps : []).map(Number));
     const items = [{ product_id: c.product_id, name: c.p_name, price: c.p_price, bump: false }];
     for (const x of bumps) if (chosen.has(x.product_id)) items.push({ product_id: x.product_id, name: x.name, price: x.price, bump: true });
-    const total = items.reduce((t, i) => t + i.price, 0);
-    const s = await getSettings();
-    const hours = Math.min(168, Math.max(1, Number(s.reference_hours) || 24));
+    const subtotal = items.reduce((t, i) => t + i.price, 0);
+    const cp = await applyCoupon(c, b.coupon, subtotal);
+    const total = subtotal - cp.discount;
+    const s = await producerSettings(c.producer_id);
+    const g = await getSettings();
+    const producer = s._producer;
+    const hours = Math.min(168, Math.max(1, Number(g.reference_hours) || 24));
     const utm = {};
     if (b.utm && typeof b.utm === "object") for (const [k, v] of Object.entries(b.utm).slice(0, 12)) utm[clean(k, 40)] = clean(v, 200);
     const tb = b.tracking && typeof b.tracking === "object" ? b.tracking : {};
@@ -100,15 +129,27 @@ export default wrap(async (req, res) => {
     const id = orderId(), token = rid(18);
     // Afiliado (link com ?ref=CODIGO)
     let affId = null, commission = 0;
+    const fee = feeFor(total, producer, g);
     const ref = clean(b.ref, 40).toLowerCase();
     if (ref) {
-      const af = await one(`SELECT id, commission_pct FROM affiliates WHERE code = $1 AND status = 'active'`, [ref]);
-      if (af) { affId = af.id; commission = Math.round((total * af.commission_pct) / 100); }
+      const af = await one(`SELECT id, commission_pct FROM affiliates WHERE code = $1 AND status = 'active' AND producer_id = $2`, [ref, c.producer_id]);
+      if (af) { affId = af.id; commission = Math.min(total - fee, Math.round((total * af.commission_pct) / 100)); }
+    }
+    // Referência única ProxyPay (confirmação automática). Se falhar, usa a referência manual da plataforma.
+    let pay = { method: "manual", entity: "", ref: "" };
+    if (ppEnabled()) {
+      try {
+        const r2 = await createReference({ amount: total, expiresAt: Date.now() + hours * 36e5, orderId: id, callbackUrl: `${siteUrl(req)}/api/p?a=proxypay` });
+        pay = { method: "proxypay", entity: r2.entity, ref: r2.reference };
+      } catch (e) { console.error("ProxyPay", e.message); }
     }
     const [o] = await q(
-      `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at, affiliate_id, commission, tracking)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval, $12, $13, $14::text::jsonb) RETURNING *`,
-      [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours), affId, commission, JSON.stringify(tracking)]);
+      `INSERT INTO orders (id, token, checkout_id, product_id, customer_name, customer_phone, customer_email, items, total, utm, expires_at, affiliate_id, commission, tracking,
+         producer_id, discount, coupon, fee, pay_method, pay_entity, pay_ref)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text::jsonb,$9,$10::text::jsonb, now() + ($11 || ' hours')::interval, $12, $13, $14::text::jsonb, $15, $16, $17, $18, $19, $20, $21) RETURNING *`,
+      [id, token, c.id, c.product_id, name, phone, email, JSON.stringify(items), total, JSON.stringify(utm), String(hours), affId, commission, JSON.stringify(tracking),
+       c.producer_id, cp.discount, cp.code, fee, pay.method, pay.entity, pay.ref]);
+    if (cp.id) await q(`UPDATE coupons SET uses = uses + 1 WHERE id = $1`, [cp.id]);
     await Promise.all([
       fire("order.created", o),
       capi({ event: "GerouReferencia", eventId: "ref_" + o.id, order: o, tracking, customData: orderCustom(o, s), url: tracking.url, settings: s }),
@@ -118,10 +159,36 @@ export default wrap(async (req, res) => {
 
   if (a === "order" && req.method === "GET") {
     await expireOld();
-    const o = await one(`SELECT * FROM orders WHERE id = $1`, [String(qs.id || "")]);
+    let o = await one(`SELECT * FROM orders WHERE id = $1`, [String(qs.id || "")]);
     if (!o || o.token !== qs.t) return fail(res, 404, "Pedido não encontrado.");
+    if (o.pay_method === "proxypay" && o.status !== "paid") {
+      if (await syncProxyPay(req)) o = await one(`SELECT * FROM orders WHERE id = $1`, [o.id]);
+    }
     const s = await getSettings();
     return send(res, 200, publicOrder(o, s));
+  }
+
+  if (a === "coupon" && req.method === "POST") {
+    const ip = clientIp(req);
+    if (await limited("coupon:" + ip, 30, 3600)) return fail(res, 429, "Demasiadas tentativas. Espera um pouco.");
+    await hit("coupon:" + ip);
+    const b = await readJson(req);
+    const r = await loadCheckout(b.slug);
+    if (!r) return fail(res, 404, "Este checkout não existe ou está desativado.");
+    const chosen = new Set((Array.isArray(b.bumps) ? b.bumps : []).map(Number));
+    const subtotal = r.c.p_price + r.bumps.filter((x) => chosen.has(x.product_id)).reduce((t, x) => t + x.price, 0);
+    const cp = await applyCoupon(r.c, b.code, subtotal);
+    return send(res, 200, { code: cp.code, discount: cp.discount, label: cp.label });
+  }
+
+  // ---------- ProxyPay: aviso de pagamento (webhook) ----------
+  if (a === "proxypay" && req.method === "POST") {
+    const raw = await readRaw(req, 64 * 1024);
+    if (!validSignature(raw, req.headers["x-signature"])) return fail(res, 401, "Assinatura inválida.");
+    let pay = {};
+    try { pay = JSON.parse(raw.toString("utf8")); } catch { return fail(res, 400, "JSON inválido."); }
+    const r = await applyProxyPayment(req, pay);
+    return send(res, 200, { ok: true, result: r.ok ? "confirmado" : r.reason });
   }
 
   if (a === "proof" && req.method === "POST") {
@@ -138,12 +205,16 @@ export default wrap(async (req, res) => {
     const fid = "prf_" + rid(12);
     await q(`INSERT INTO files (id, mime, data, size) VALUES ($1, $2, $3, $4)`, [fid, mime, data.toString("base64"), data.length]);
     const [u] = await q(`UPDATE orders SET proof_file = $1, proof_at = now(), status = 'review' WHERE id = $2 RETURNING *`, [fid, o.id]);
-    const s = await getSettings();
+    const g = await getSettings();
+    const s = await producerSettings(u.producer_id);
     const site = siteUrl(req);
     const prod = await one(`SELECT name FROM products WHERE id = $1`, [u.product_id]);
-    const mail = saleEmail({ site, order: u, productName: prod ? prod.name : "Produto" });
+    // A MidasPay (dono) confirma o pagamento; o produtor é avisado de que a venda está em análise
+    const mail = saleEmail({ site, order: u, productName: prod ? prod.name : "Produto", seller: u.producer_id !== 1 ? s.business_name : "" });
+    const prodMail = u.producer_id !== 1 && s.notify_email ? saleEmail({ site, order: u, productName: prod ? prod.name : "Produto", producerNote: "O cliente enviou o comprovativo. A MidasPay está a confirmar o pagamento: assim que for aprovado, o acesso é enviado ao cliente e recebes outro e-mail." }) : null;
     await Promise.all([
-      s.notify_email ? sendEmail({ to: s.notify_email, ...mail }) : null,
+      g.notify_email ? sendEmail({ to: g.notify_email, ...mail }) : null,
+      prodMail ? sendEmail({ to: s.notify_email, ...prodMail, subject: "⏳ Comprovativo recebido: " + mail.subject.replace(/^💰 Venda realizada: /, "") }) : null,
       fire("order.proof_submitted", u),
       capi({ event: "AddPaymentInfo", eventId: "api_" + u.id, order: u, tracking: u.tracking || {}, customData: orderCustom(u, s), url: (u.tracking || {}).url, settings: s }),
     ]);
@@ -155,7 +226,9 @@ export default wrap(async (req, res) => {
 
   // ---------- Rastreamento (funil) ----------
   if (a === "tracking" && req.method === "GET") {
-    const s = await getSettings();
+    let pid = 1;
+    if (qs.slug) { const ck = await one(`SELECT producer_id FROM checkouts WHERE slug = $1`, [clean(qs.slug, 80).toLowerCase()]); if (ck) pid = ck.producer_id; }
+    const s = await producerSettings(pid);
     const fx = Number(s.fx_rate) || 0, cur = (s.meta_currency || (fx > 0 ? "USD" : "")).toUpperCase();
     return send(res, 200, { pixel_id: s.meta_pixel_id || "", currency: cur && cur !== "AOA" && fx > 0 ? cur : "AOA", fx: cur && cur !== "AOA" && fx > 0 ? fx : 1 }, { "Cache-Control": "public, max-age=300" });
   }
@@ -170,12 +243,17 @@ export default wrap(async (req, res) => {
     const page = ["vsl", "checkout", "upsell", "downsell", "obrigado"].includes(b.page) ? b.page : "";
     const utm = b.utm && typeof b.utm === "object" ? b.utm : {};
     const sid = clean(b.sid, 60);
+    let pid = 1;
+    if (page === "checkout" && b.slug) {
+      const ck = await one(`SELECT producer_id FROM checkouts WHERE slug = $1`, [clean(b.slug, 80).toLowerCase()]);
+      if (ck) pid = ck.producer_id;
+    }
     if (event === "PageView" && page) {
       const u = utmParts(utm);
-      await q(`INSERT INTO visits (sid, page, source, campaign, adset, ad) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
-        [sid, page, clean(u.source, 60), clean(u.campaign.id || u.campaign.name, 160), clean(u.adset.id || u.adset.name, 160), clean(u.ad.id || u.ad.name, 160)]).catch(() => {});
+      await q(`INSERT INTO visits (sid, page, source, campaign, adset, ad, producer_id) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+        [sid, page, clean(u.source, 60), clean(u.campaign.id || u.campaign.name, 160), clean(u.adset.id || u.adset.name, 160), clean(u.ad.id || u.ad.name, 160), pid]).catch(() => {});
     }
-    const s = await getSettings();
+    const s = await producerSettings(pid);
     const tracking = { ip, ua: clean(req.headers["user-agent"], 400), fbp: clean(b.fbp, 120), fbc: clean(b.fbc, 400), sid, url: clean(b.url, 500) };
     const cd = Number(b.value) > 0 ? { ...money(Number(b.value), s), content_name: clean(b.content_name, 120) } : (b.content_name ? { content_name: clean(b.content_name, 120) } : {});
     await capi({ event, eventId: clean(b.event_id, 80), tracking, customData: cd, url: tracking.url, settings: s });
@@ -184,8 +262,26 @@ export default wrap(async (req, res) => {
 
   // ---------- Afiliados (público) ----------
   if (a === "brand" && req.method === "GET") {
-    const s = await getSettings();
-    return send(res, 200, { business_name: s.business_name, affiliate_pct: Number(s.affiliate_pct) || 30 });
+    const pid = Number(qs.p) || 1;
+    const pr = await one(`SELECT id, status FROM producers WHERE id = $1`, [pid]);
+    if (!pr || pr.status !== "active") return fail(res, 404, "Programa de afiliados não encontrado.");
+    const s = await producerSettings(pid);
+    const prods = await q(`SELECT p.name, p.price, p.image_url, p.aff_pct FROM products p WHERE p.producer_id = $1 AND p.active AND p.price > 0 AND p.marketplace ORDER BY p.id LIMIT 12`, [pid]);
+    return send(res, 200, { business_name: s.business_name, affiliate_pct: Number(s.affiliate_pct) || 30, products: prods });
+  }
+  if (a === "market" && req.method === "GET") {
+    const rows = await q(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.type, p.category, p.producer_id, p.aff_pct,
+        COALESCE(NULLIF(pr.business_name,''), pr.name) AS producer_name, pr.settings->>'affiliate_pct' AS pr_pct,
+        (SELECT c.slug FROM checkouts c WHERE c.product_id = p.id AND c.active ORDER BY c.id LIMIT 1) AS slug,
+        (SELECT COUNT(*)::int FROM orders o WHERE o.product_id = p.id AND o.status = 'paid') AS sales
+      FROM products p JOIN producers pr ON pr.id = p.producer_id
+      WHERE p.marketplace AND p.active AND p.price > 0 AND pr.status = 'active' ORDER BY sales DESC, p.id DESC LIMIT 200`);
+    const g = await getSettings();
+    return send(res, 200, rows.filter((r) => r.slug).map((r) => {
+      const pct = r.aff_pct || Number(r.producer_id === 1 ? g.affiliate_pct : r.pr_pct) || 30;
+      return { id: r.id, name: r.name, description: r.description, price: r.price, image_url: r.image_url, type: r.type, category: r.category, producer_id: r.producer_id,
+        producer_name: r.producer_name, slug: r.slug, commission_pct: pct, commission: Math.round((r.price * pct) / 100), hot: r.sales >= 10 };
+    }), { "Cache-Control": "public, max-age=60" });
   }
   if (a === "affiliate_apply" && req.method === "POST") {
     const ip = clientIp(req);
@@ -195,14 +291,19 @@ export default wrap(async (req, res) => {
     if (name.length < 3) return fail(res, 400, "Escreve o teu nome completo.");
     if (!/^9\d{8}$/.test(phone)) return fail(res, 400, "Confirma o número de telefone (9 dígitos, começa por 9).");
     if (email && !isEmail(email)) return fail(res, 400, "Confirma o teu e-mail.");
-    const dup = await one(`SELECT id FROM affiliates WHERE phone = $1`, [phone]);
-    if (dup) return fail(res, 409, "Este número já tem um pedido de afiliado. Fala connosco pelo WhatsApp se precisares de ajuda.");
+    const pid = Number(b.producer_id) || 1;
+    const pr = await one(`SELECT id, status FROM producers WHERE id = $1`, [pid]);
+    if (!pr || pr.status !== "active") return fail(res, 404, "Este programa de afiliados não está disponível.");
+    const dup = await one(`SELECT id FROM affiliates WHERE phone = $1 AND producer_id = $2`, [phone, pid]);
+    if (dup) return fail(res, 409, "Este número já tem um pedido de afiliado para este produtor. Fala connosco pelo WhatsApp se precisares de ajuda.");
     await hit("aff:" + ip);
-    const s = await getSettings();
+    const s = await producerSettings(pid);
+    const pp = Number(b.product_id) ? await one(`SELECT aff_pct FROM products WHERE id = $1 AND producer_id = $2 AND marketplace`, [Number(b.product_id), pid]) : null;
     const base = (name.split(/\s+/)[0] || "aliado").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) || "aliado";
     const code = base + Math.floor(100 + Math.random() * 900);
-    await q(`INSERT INTO affiliates (code, token, name, phone, email, channel, commission_pct) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-      [code, rid(18), name, phone, email, channel, Number(s.affiliate_pct) || 30]);
+    await q(`INSERT INTO affiliates (code, token, name, phone, email, channel, commission_pct, producer_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [code, rid(18), name, phone, email, channel, (pp && pp.aff_pct) || Number(s.affiliate_pct) || 30, pid]);
+    if (s.notify_email) sendEmail({ to: s.notify_email, subject: `Novo pedido de afiliado: ${name}`, html: `<p><b>${name}</b> (+244 ${phone}) quer ser teu afiliado.</p><p>${channel ? "Onde vai divulgar: " + channel : ""}</p><p><a href="${siteUrl(req)}/midas#/afiliados">Aprovar no painel</a></p>` }).catch(() => {});
     return send(res, 200, { ok: true });
   }
   if (a === "affiliate" && req.method === "GET") {
@@ -216,14 +317,39 @@ export default wrap(async (req, res) => {
       FROM orders WHERE affiliate_id = $1`, [af.id]);
     const recent = await q(`SELECT o.created_at, o.total, o.commission, o.status, o.commission_paid_at, p.name AS product
       FROM orders o LEFT JOIN products p ON p.id = o.product_id WHERE o.affiliate_id = $1 ORDER BY o.created_at DESC LIMIT 30`, [af.id]);
-    const cks = await q(`SELECT c.slug, p.name, p.price FROM checkouts c JOIN products p ON p.id=c.product_id WHERE c.active AND p.active AND p.price > 0 ORDER BY c.id`);
-    const s = await getSettings();
+    const cks = await q(`SELECT c.slug, p.name, p.price FROM checkouts c JOIN products p ON p.id=c.product_id WHERE c.producer_id = $1 AND c.active AND p.active AND p.price > 0 ORDER BY c.id`, [af.producer_id]);
+    const s = await producerSettings(af.producer_id);
+    const g = await getSettings();
+    const released = await one(`SELECT COALESCE(SUM(commission),0)::bigint AS v FROM orders WHERE affiliate_id = $1 AND status='paid' AND commission_paid_at IS NULL AND paid_at <= now() - ($2 || ' days')::interval`, [af.id, String(Number(g.release_days) || 0)]);
+    const wreq = await one(`SELECT COALESCE(SUM(amount),0)::bigint AS v FROM withdrawals WHERE kind='affiliate' AND affiliate_id = $1 AND status='requested'`, [af.id]);
     return send(res, 200, {
+      main_page: af.producer_id === 1, bank: af.bank || {}, can_withdraw: af.producer_id !== 1, withdraw_min: Number(g.withdraw_min) || 0,
+      available: Math.max(0, Number(released.v) - Number(wreq.v)), requested: Number(wreq.v),
       status: af.status, name: af.name, code: af.code, commission_pct: af.commission_pct, business_name: s.business_name, site: siteUrl(req),
       sales: st.sales, due: Number(st.due), paid_out: Number(st.paid_out), waiting: Number(st.waiting),
       recent: recent.map((r) => ({ ...r, status: r.status === "paid" ? (r.commission_paid_at ? "pago" : "a receber") : r.status === "cancelled" || r.status === "expired" ? "sem venda" : "a aguardar" })),
       links: cks,
     });
+  }
+
+  if (a === "affiliate_withdraw" && req.method === "POST") {
+    const b = await readJson(req);
+    const af = await one(`SELECT * FROM affiliates WHERE token = $1 AND status = 'active'`, [String(b.k || "")]);
+    if (!af) return fail(res, 404, "Link de afiliado inválido.");
+    if (af.producer_id === 1) return fail(res, 400, "As comissões deste programa são pagas diretamente pelo produtor.");
+    const iban = String(b.iban || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 34), holder = clean(b.holder, 120);
+    if (!/^AO\d{23}$/.test(iban) && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return fail(res, 400, "Confirma o IBAN (em Angola começa por AO06 e tem 25 caracteres).");
+    if (holder.length < 3) return fail(res, 400, "Escreve o nome do titular da conta.");
+    const g = await getSettings();
+    const released = await one(`SELECT COALESCE(SUM(commission),0)::bigint AS v FROM orders WHERE affiliate_id = $1 AND status='paid' AND commission_paid_at IS NULL AND paid_at <= now() - ($2 || ' days')::interval`, [af.id, String(Number(g.release_days) || 0)]);
+    const wreq = await one(`SELECT COALESCE(SUM(amount),0)::bigint AS v FROM withdrawals WHERE kind='affiliate' AND affiliate_id = $1 AND status='requested'`, [af.id]);
+    const amount = Number(released.v) - Number(wreq.v);
+    if (amount <= 0) return fail(res, 400, "Ainda não tens comissões disponíveis para levantar.");
+    if (amount < (Number(g.withdraw_min) || 0)) return fail(res, 400, `O mínimo para levantar é ${String(g.withdraw_min).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} Kz.`);
+    const bank = { iban, holder };
+    await q(`UPDATE affiliates SET bank = $1::text::jsonb WHERE id = $2`, [JSON.stringify(bank), af.id]);
+    await q(`INSERT INTO withdrawals (kind, producer_id, affiliate_id, amount, bank) VALUES ('affiliate',$1,$2,$3,$4::text::jsonb)`, [af.producer_id, af.id, amount, JSON.stringify(bank)]);
+    return send(res, 200, { ok: true, amount });
   }
 
   if (a === "file" && req.method === "GET") {

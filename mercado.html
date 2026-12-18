@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mercado MidasPay · Produtos para afiliados</title>
+  <meta name="description" content="Escolhe um produto, pede para ser afiliado e ganha comissão em cada venda. Pagamentos em Kwanzas.">
+  <meta name="theme-color" content="#1C1712">
+  <link rel="icon" type="image/png" href="/midas/favicon.png">
+  <link rel="preload" href="/midas/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/midas/pub.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="logo" href="/pay" aria-label="MidasPay"><img src="/midas/logo-dark.svg" alt="MidasPay" width="150" height="30"></a>
+      <nav>
+        <a class="l on" href="/mercado">Mercado</a>
+        <a class="l hide-m" href="/aluno">Sou aluno</a>
+        <a class="btn gold sm" href="/midas?criar=1">Vender na MidasPay</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="page-h">
+      <span class="kicker" style="color:var(--gold-d);background:#FBF0D2;border-color:#EBD8A2">Mercado de afiliados</span>
+      <h1>Vende produtos dos outros.<br>Ganha comissão em cada venda.</h1>
+      <p>Escolhe um produto, pede para ser afiliado e recebe o teu link. Quando alguém compra com ele, a comissão é tua e recebes no IBAN.</p>
+    </div>
+    <div class="toolbar">
+      <label class="sr" for="q">Procurar</label>
+      <input class="search" id="q" type="search" placeholder="Procurar produtos…" autocomplete="off">
+      <div class="pills" id="sort" role="group" aria-label="Ordenar">
+        <button class="on" data-s="top">Mais vendidos</button><button data-s="com">Maior comissão</button><button data-s="new">Novos</button>
+      </div>
+    </div>
+    <div class="grid-p" id="list" aria-live="polite"><div class="empty"><b>A carregar…</b></div></div>
+  </main>
+  <footer class="foot"><div class="wrap"><span>© MidasPay · Luanda, Angola</span><span><a href="/pay">Sobre a MidasPay</a><a href="/aluno">Área do aluno</a></span></div></footer>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/midas/mercado.js?v=1"></script>
+</body>
+</html>

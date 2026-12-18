@@ -4,6 +4,7 @@
   const me = document.currentScript;
   const PAGE = (me && me.dataset.page) || "vsl";
   const MANUAL = me && me.dataset.pixel === "manual"; // o checkout carrega o pixel ele próprio
+  const SLUG = PAGE === "checkout" ? decodeURIComponent((location.pathname.match(/\/c\/([^/?#]+)/) || [])[1] || "").toLowerCase() : "";
   const TTL = 30 * 864e5, now = Date.now();
   const LS = {
     get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } },
@@ -62,7 +63,7 @@
 
   // ---------- Pixel + API de Conversões ----------
   let cfg = { pixel_id: "", currency: "AOA", fx: 1 };
-  const cfgReady = fetch("/api/p?a=tracking").then((r) => r.json()).then((j) => { cfg = j; return j; }).catch(() => cfg);
+  const cfgReady = fetch("/api/p?a=tracking" + (SLUG ? "&slug=" + encodeURIComponent(SLUG) : "")).then((r) => r.json()).then((j) => { cfg = j; return j; }).catch(() => cfg);
   const money = (kz) => cfg.currency === "AOA" ? Math.round(kz) : Math.round((kz / cfg.fx) * 100) / 100;
 
   function loadPixel(id) {
@@ -82,7 +83,7 @@
     try { if (window.fbq) (opts.custom ? window.fbq("trackCustom", name, custom, { eventID: id }) : window.fbq("track", name, custom, { eventID: id })); } catch (_) {}
     if (opts.serverSide === false) return id;
     await waitFbp();
-    const body = { event: name, event_id: id, page: PAGE, utm: last, sid, fbp: fbp(), fbc: fbc(), url: location.href.split("#")[0],
+    const body = { event: name, event_id: id, page: PAGE, slug: SLUG, utm: last, sid, fbp: fbp(), fbc: fbc(), url: location.href.split("#")[0],
       value: data.value_kz || 0, content_name: data.content_name || "" };
     try { fetch("/api/p?a=ev", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(() => {}); } catch (_) {}
     return id;

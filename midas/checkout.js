@@ -8,6 +8,7 @@
   let data = null;      // configuração do checkout
   let order = null;     // pedido atual
   let px = { fb: false, tt: false, g: false };
+  let coupon = { code: "", discount: 0, label: "" };
 
   const kz = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Kz";
   const store = {
@@ -145,6 +146,7 @@
     }
     app.replaceChildren(node);
     document.title = c.title + " · Checkout seguro";
+    if (data.coupons) setupCoupon();
 
     const form = app.querySelector("form");
     const buyer = store.get(BUYER) || {};
@@ -167,11 +169,51 @@
   function chosenBumps() {
     return [...app.querySelectorAll(".bump input:checked")].map((i) => Number(i.value));
   }
-  function updateTotal() {
+  function subtotal() {
     const ids = chosenBumps();
-    const t = data.product.price + data.bumps.filter((b) => ids.includes(b.product_id)).reduce((s, b) => s + b.price, 0);
+    return data.product.price + data.bumps.filter((b) => ids.includes(b.product_id)).reduce((s, b) => s + b.price, 0);
+  }
+  function updateTotal() {
+    const t = subtotal();
     const el = app.querySelector('[data-el="total"]');
-    if (el) el.textContent = kz(t);
+    const dl = app.querySelector('[data-el="discountLine"]');
+    if (coupon.code && coupon.discount) {
+      // o desconto em % muda com os bumps: recalcula no servidor
+      if (coupon.kindPct && !updateTotal._busy) { updateTotal._busy = true; applyCoupon(coupon.code, true).finally(() => { updateTotal._busy = false; }); }
+      if (el) el.innerHTML = `<s>${kz(t)}</s> ${kz(t - coupon.discount)}`;
+      if (dl) { dl.hidden = false; dl.textContent = `Cupão ${coupon.code}: − ${kz(coupon.discount)}`; }
+    } else {
+      if (el) el.textContent = kz(t);
+      if (dl) dl.hidden = true;
+    }
+  }
+  function setupCoupon() {
+    const box = app.querySelector('[data-el="couponBox"]');
+    box.hidden = false;
+    const open = $(box, "couponOpen"), row = $(box, "couponRow"), inp = $(box, "couponIn");
+    open.addEventListener("click", () => { open.hidden = true; row.hidden = false; inp.focus(); });
+    $(box, "couponApply").addEventListener("click", () => applyCoupon(inp.value));
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); applyCoupon(inp.value); } });
+    const pre = params.get("cupom") || params.get("cupao") || params.get("coupon");
+    if (pre) { open.hidden = true; row.hidden = false; inp.value = pre.toUpperCase(); applyCoupon(pre); }
+  }
+  async function applyCoupon(code, quiet) {
+    const msg = app.querySelector('[data-el="couponMsg"]');
+    code = String(code || "").trim();
+    if (!code) { coupon = { code: "", discount: 0 }; updateTotal(); return; }
+    try {
+      const r = await api("a=coupon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, code, bumps: chosenBumps() }) });
+      coupon = { code: r.code, discount: r.discount, label: r.label, kindPct: /%/.test(r.label || "") };
+      msg.className = "coupon-msg ok"; msg.textContent = `✓ Cupão ${r.code} aplicado: poupas ${kz(r.discount)}`;
+    } catch (x) {
+      coupon = { code: "", discount: 0 };
+      if (!quiet) { msg.className = "coupon-msg bad"; msg.textContent = x.message; }
+    }
+    const el = app.querySelector('[data-el="total"]');
+    const t = subtotal();
+    if (el) el.innerHTML = coupon.discount ? `<s>${kz(t)}</s> ${kz(t - coupon.discount)}` : kz(t);
+    const dl = app.querySelector('[data-el="discountLine"]');
+    if (dl) { dl.hidden = !coupon.discount; dl.textContent = coupon.discount ? `Cupão ${coupon.code}: − ${kz(coupon.discount)}` : ""; }
   }
 
   function markBad(input, msg) {
@@ -209,7 +251,7 @@
     ripple(btn, lastPointer);
     btn.classList.add("busy");
     try {
-      const o = await api("a=order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, name, phone, email, bumps: chosenBumps(), utm, ref: affRef, tracking: window.MidasTrack ? window.MidasTrack.tracking() : {} }) });
+      const o = await api("a=order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, name, phone, email, bumps: chosenBumps(), coupon: coupon.code, utm, ref: affRef, tracking: window.MidasTrack ? window.MidasTrack.tracking() : {} }) });
       store.set(BUYER, { name, phone, email });
       store.set(KEY, { id: o.id, t: o.token });
       order = o;
@@ -235,6 +277,13 @@
     $(node, "orderId").textContent = order.id;
     app.replaceChildren(node);
     document.title = "Pagamento por Referência";
+    if (order.auto && order.status !== "review" && order.status !== "paid" && order.status !== "cancelled") {
+      app.querySelector('[data-el="autoArea"]').hidden = false;
+      const up = app.querySelector('[data-el="uploadArea"]');
+      up.querySelector(".next").textContent = "Já pagaste e não confirmou passados alguns minutos? Envia o comprovativo:";
+      up.classList.add("quiet");
+      poll();
+    }
 
     const copies = { entity: order.entity, reference: order.reference, amount: String(order.total) };
     app.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", async () => {
@@ -297,7 +346,28 @@
     });
   }
 
+  // Pagamento automático: pergunta o estado a cada 6 s enquanto a página está aberta
+  function poll() {
+    clearTimeout(poll._t);
+    poll._t = setTimeout(async () => {
+      if (!order || order.status === "paid") return;
+      try {
+        const o = await api(`a=order&id=${encodeURIComponent(order.id)}&t=${encodeURIComponent(order.token)}`);
+        if (o.status === "paid") {
+          order.status = "paid";
+          app.querySelector('[data-el="autoArea"]').hidden = true;
+          track("Purchase", order.total, { eventID: "pur_" + order.id });
+          showDone(true);
+          return;
+        }
+      } catch (_) {}
+      if (document.visibilityState === "visible") poll(); else document.addEventListener("visibilitychange", poll, { once: true });
+    }, 6000);
+  }
+
   function showDone(fresh) {
+    const auto = app.querySelector('[data-el="autoArea"]');
+    if (auto) auto.hidden = true;
     app.querySelector('[data-el="uploadArea"]').hidden = true;
     const done = app.querySelector('[data-el="done"]');
     done.hidden = false;
@@ -326,6 +396,14 @@
       return;
     }
     if (data.config.footer_note) document.getElementById("footNote").textContent = data.config.footer_note;
+    if (data.seller && data.seller.name) {
+      const fs = document.getElementById("footSeller");
+      fs.hidden = false;
+      fs.innerHTML = "Vendido por <b></b>" + (data.seller.whatsapp ? ` · <a target="_blank" rel="noopener">Suporte no WhatsApp</a>` : "");
+      fs.querySelector("b").textContent = data.seller.name;
+      if (data.seller.whatsapp) fs.querySelector("a").href = "https://wa.me/244" + data.seller.whatsapp.replace(/^244/, "");
+    }
+    if (data.config.accent) document.documentElement.style.setProperty("--accent", data.config.accent);
     loadPixels(data.pixels);
     const ref = params.get("o") && params.get("t") ? { id: params.get("o"), t: params.get("t") } : store.get(KEY);
     if (ref && ref.id) {

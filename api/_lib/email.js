@@ -41,16 +41,17 @@ function layout(site, inner) {
 const row = (k, v) => `<tr><td style="padding:9px 0;color:#6b655b;font-size:14px;border-bottom:1px solid #eee">${k}</td><td align="right" style="padding:9px 0;font-size:14px;font-weight:700;border-bottom:1px solid #eee">${v}</td></tr>`;
 
 export function resetEmail({ site, link }) {
+  // (também usado pelas contas de produtor)
   const html = layout(site, `
 <h1 style="font-size:22px;margin:0 0 10px">Recuperar a palavra-passe</h1>
-<p style="font-size:15px;line-height:1.6;margin:0 0 18px;color:#3d372f">Alguém (esperamos que tu) pediu para criar uma nova palavra-passe do painel MidasPay. O link é válido durante 30 minutos e só funciona uma vez.</p>
+<p style="font-size:15px;line-height:1.6;margin:0 0 18px;color:#3d372f">Alguém (esperamos que tu) pediu para criar uma nova palavra-passe da tua conta MidasPay. O link é válido durante 30 minutos e só funciona uma vez.</p>
 <p style="margin:0 0 22px"><a href="${esc(link)}" style="display:inline-block;background:#E9B949;color:#1C1712;text-decoration:none;font-weight:800;padding:14px 22px;border-radius:12px">Criar nova palavra-passe</a></p>
 <p style="font-size:13px;line-height:1.6;margin:0;color:#6b655b">Se não foste tu, ignora este e-mail: a tua palavra-passe atual continua a funcionar.</p>`);
   const text = `Recuperar a palavra-passe da MidasPay (válido 30 minutos, uma vez): ${link}\nSe não foste tu, ignora este e-mail.`;
   return { subject: "Recuperar a palavra-passe da MidasPay", html, text };
 }
 
-export function saleEmail({ site, order, productName }) {
+export function saleEmail({ site, order, productName, producerNote = "", seller = "" }) {
   const items = (order.items || []).map((i) => esc(i.name)).join(" + ");
   const html = layout(site, `
 <p style="margin:0 0 6px;font-size:13px;color:#B07F1E;font-weight:800">Venda realizada</p>
@@ -62,25 +63,55 @@ ${row("Valor", esc(kz(order.total)))}
 ${row("Cliente", esc(order.customer_name))}
 ${row("Telefone", esc(order.customer_phone))}
 ${row("Pedido", esc(order.id))}
+${seller ? row("Produtor", esc(seller)) : ""}
 </table>
-<p style="margin:20px 0 0;font-size:14px;color:#4a453d">O cliente enviou o comprovativo de pagamento por referência. Confirma o pagamento no painel para libertar o acesso.</p>
+<p style="margin:20px 0 0;font-size:14px;color:#4a453d">${producerNote ? esc(producerNote) : "O cliente enviou o comprovativo de pagamento por referência. Confirma o pagamento no painel para libertar o acesso."}</p>
 <p style="margin:22px 0 0"><a href="${site}/midas#/vendas/${esc(order.id)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Ver pedido no painel</a></p>`);
   return { subject: `💰 Venda realizada: ${kz(order.total)} · ${productName}`, html, text: `Venda realizada\n${productName}\nValor: ${kz(order.total)}\nCliente: ${order.customer_name} (${order.customer_phone})\nPedido: ${order.id}` };
 }
 
 export function accessEmail({ site, order, products }) {
+  const area = products.some((p) => p.delivery === "area");
   const blocks = products.map((p) => `
 <div style="border:1px solid #eee;border-radius:14px;padding:16px;margin:0 0 12px">
 <p style="margin:0 0 6px;font-weight:800;font-size:16px">${esc(p.name)}</p>
 ${p.delivery_note ? `<p style="margin:0 0 10px;font-size:14px;color:#4a453d;white-space:pre-line">${esc(p.delivery_note)}</p>` : ""}
-${p.delivery_url ? `<a href="${esc(p.delivery_url)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Aceder agora</a>` : ""}
+${p.delivery === "area" ? `<a href="${site}/aluno?e=${encodeURIComponent(order.customer_email)}&o=${esc(order.id)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Entrar na área de membros</a>`
+  : p.delivery_url ? `<a href="${esc(p.delivery_url)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Aceder agora</a>` : ""}
 </div>`).join("");
   const html = layout(site, `
 <p style="margin:0 0 6px;font-size:13px;color:#1F8A4C;font-weight:800">Pagamento confirmado</p>
 <h1 style="margin:0 0 12px;font-size:26px;line-height:1.2">Olá ${esc(order.customer_name.split(" ")[0])}, o teu acesso está pronto</h1>
 <p style="margin:0 0 20px;font-size:15px;color:#4a453d">Confirmámos o pagamento do pedido <b>${esc(order.id)}</b> (${esc(kz(order.total))}).</p>
-${blocks}`);
+${blocks}
+${area ? `<p style="margin:14px 0 0;font-size:13px;color:#6b655b;line-height:1.6">Na primeira entrada na área de membros, cria a tua palavra-passe com este e-mail (<b>${esc(order.customer_email)}</b>) e o n.º do pedido <b>${esc(order.id)}</b>. Depois entras sempre em ${esc(site)}/aluno.</p>` : ""}`);
   return { subject: "✅ Pagamento confirmado: o teu acesso está pronto", html };
+}
+
+// Para o produtor: venda aprovada (pagamento confirmado)
+export function approvedEmail({ site, order, net, producerName }) {
+  const items = (order.items || []).map((i) => esc(i.name)).join(" + ");
+  const html = layout(site, `
+<p style="margin:0 0 6px;font-size:13px;color:#1F8A4C;font-weight:800">Venda aprovada${producerName ? `, ${esc(producerName)}` : ""}!</p>
+<h1 style="margin:0 0 4px;font-size:34px;line-height:1.1;color:#1C1712">${esc(kz(order.total))}</h1>
+<p style="margin:0 0 20px;font-size:15px;color:#4a453d">${items}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${row("Cliente", esc(order.customer_name))}
+${row("Pedido", esc(order.id))}
+${order.fee ? row("Taxa MidasPay", "− " + esc(kz(order.fee))) : ""}
+${order.commission ? row("Comissão do afiliado", "− " + esc(kz(order.commission))) : ""}
+${row("Para ti", esc(kz(net)))}
+</table>
+<p style="margin:22px 0 0"><a href="${site}/midas#/vendas/${esc(order.id)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Ver a venda</a></p>`);
+  return { subject: `💰 Venda aprovada: ${kz(order.total)} · ${(order.items || [])[0]?.name || "MidasPay"}`, html };
+}
+
+export function welcomeEmail({ site, name }) {
+  const html = layout(site, `
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">Bem-vindo à MidasPay, ${esc(String(name || "").split(" ")[0])}</h1>
+<p style="margin:0 0 16px;font-size:15px;color:#4a453d;line-height:1.6">A tua conta está criada. Em 4 passos começas a vender: cria o produto, adiciona o conteúdo, copia o link do checkout e indica o teu IBAN para receberes.</p>
+<p style="margin:0"><a href="${site}/midas" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Abrir o meu painel</a></p>`);
+  return { subject: "Bem-vindo à MidasPay ✨", html };
 }
 
 export function recoveryEmail({ site, order, productName, link, entity, reference }) {
