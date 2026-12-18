@@ -86,7 +86,7 @@ export default wrap(async (req, res) => {
       },
       bumps,
       coupons: hasCoupons,
-      seller: { name: c.pr_name || (/(^|-)codigo-drop$/.test(c.slug) ? "Código Drop" : s.business_name), whatsapp: s.support_whatsapp || "", email: s.support_email || "" },
+      seller: { name: /(^|-)codigo-drop$/.test(c.slug) ? "Código Drop" : (c.pr_name || s.business_name), whatsapp: s.support_whatsapp || "", email: s.support_email || "" },
       auto_pay: ppEnabled(),
       pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => ({ facebook: facebook || s.meta_pixel_id || "", tiktok, google, google_conversion, custom_head }))(c.p_pixels || {}),
       business_name: s.business_name,
