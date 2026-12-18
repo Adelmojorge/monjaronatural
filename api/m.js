@@ -1,0 +1,502 @@
+// API da área de membros (Código Drop) · usada em membros.codedropstudio.online
+// Usa a mesma base de dados da MidasPay: os acessos vêm das vendas pagas (orders.status = 'paid').
+import crypto from "node:crypto";
+import { q, one, getSettings, limited, hit, clearHits } from "./_lib/db.js";
+import { clientIp, hashPassword, passwordOk } from "./_lib/auth.js";
+import { send, fail, readJson, readRaw, query, rid, clean, isEmail, safeUrl, wrap } from "./_lib/util.js";
+import { SEED } from "./_lib/membros-seed.js";
+
+const COURSE = "codigo-drop";
+const MEMBER_COOKIE = "mb_s";
+const ADMIN_COOKIE = "mb_a";
+const TTL = 60 * 60 * 24 * 30; // 30 dias
+const IMG_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
+
+/* ---------------- tabelas (criadas na primeira chamada) ---------------- */
+let ready = null;
+async function setup() {
+  if (ready) return ready;
+  ready = (async () => {
+    const stmts = [
+      `CREATE TABLE IF NOT EXISTS m_courses (
+        id SERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+        config JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      `CREATE TABLE IF NOT EXISTS m_modules (
+        id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES m_courses(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '',
+        cover_url TEXT NOT NULL DEFAULT '', banner_url TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      `CREATE TABLE IF NOT EXISTS m_lessons (
+        id SERIAL PRIMARY KEY, module_id INTEGER NOT NULL REFERENCES m_modules(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+        youtube_id TEXT NOT NULL DEFAULT '', duration TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      `CREATE TABLE IF NOT EXISTS m_members (
+        id SERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw_hash TEXT NOT NULL,
+        proof TEXT NOT NULL DEFAULT '', blocked BOOLEAN NOT NULL DEFAULT false,
+        last_login TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      `CREATE TABLE IF NOT EXISTS m_grants (
+        id SERIAL PRIMARY KEY, email TEXT NOT NULL, product_id INTEGER NOT NULL, code TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      `CREATE TABLE IF NOT EXISTS m_progress (
+        member_id INTEGER NOT NULL REFERENCES m_members(id) ON DELETE CASCADE,
+        lesson_id INTEGER NOT NULL REFERENCES m_lessons(id) ON DELETE CASCADE,
+        done_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (member_id, lesson_id))`,
+      `CREATE TABLE IF NOT EXISTS m_messages (
+        id BIGSERIAL PRIMARY KEY, course_id INTEGER NOT NULL, member_id INTEGER, is_admin BOOLEAN NOT NULL DEFAULT false,
+        name TEXT NOT NULL, body TEXT NOT NULL, deleted BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+      `CREATE INDEX IF NOT EXISTS m_messages_idx ON m_messages(course_id, id)`,
+      `CREATE INDEX IF NOT EXISTS m_grants_email_idx ON m_grants(email)`,
+    ];
+    const have = await q(`SELECT to_regclass('m_messages') AS t, to_regclass('m_grants_email_idx') AS i`);
+    const fresh = !(have[0] && have[0].t && have[0].i);
+    if (fresh) for (const s of stmts) await q(s);
+    if (fresh && !process.env.MIDAS_TEST_PGLITE) {
+      for (const t of ["m_courses", "m_modules", "m_lessons", "m_members", "m_grants", "m_progress", "m_messages"]) {
+        const r = await q(`SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass($1)`, [t]);
+        if (r[0] && !r[0].relrowsecurity) await q(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
+      }
+    }
+    await seed();
+  })().catch((e) => { ready = null; throw e; });
+  return ready;
+}
+
+async function seed() {
+  const c = await one(`SELECT id FROM m_courses WHERE slug = $1`, [COURSE]);
+  if (c) return;
+  const pCurso = await one(`SELECT id FROM products WHERE name ILIKE 'Código Drop%' ORDER BY id LIMIT 1`);
+  const pCom = await one(`SELECT id FROM products WHERE name ILIKE 'Grupo VIP%' ORDER BY id LIMIT 1`);
+  const config = {
+    tagline: "Vende sites feitos com IA a empresas na Europa e nos EUA e recebe em euros e dólares.",
+    hero_url: "/membros/img/hero.jpg",
+    product_id: pCurso ? pCurso.id : 0,
+    community_product_id: pCom ? pCom.id : 0,
+    community_checkout: "/c/comunidade-codigo-drop",
+    community_price: 5000,
+    support_whatsapp: "",
+  };
+  const [course] = await q(`INSERT INTO m_courses (slug, title, config) VALUES ($1,$2,$3::text::jsonb) ON CONFLICT (slug) DO NOTHING RETURNING id`,
+    [COURSE, "Código Drop", JSON.stringify(config)]);
+  if (!course) return;
+  let mp = 0;
+  for (const m of SEED) {
+    const [mod] = await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [course.id, ++mp, m.title, m.subtitle, m.cover, m.banner]);
+    let lp = 0;
+    for (const l of m.lessons) {
+      await q(`INSERT INTO m_lessons (module_id, position, title, body) VALUES ($1,$2,$3,$4)`, [mod.id, ++lp, l.title, l.body]);
+    }
+  }
+}
+
+async function getCourse() {
+  const c = await one(`SELECT * FROM m_courses WHERE slug = $1`, [COURSE]);
+  if (!c) throw Object.assign(new Error("Curso não encontrado."), { status: 404 });
+  return c;
+}
+
+/* ---------------- sessões ---------------- */
+function secret() {
+  const base = process.env.SESSION_SECRET || (process.env.ADMIN_PASSWORD || "") + "|" + (process.env.DATABASE_URL || process.env.POSTGRES_URL || "");
+  return crypto.createHash("sha256").update("membros:" + base).digest();
+}
+const sign = (p) => crypto.createHmac("sha256", secret()).update(p).digest("base64url");
+const pwv = (hash) => crypto.createHash("sha256").update(String(hash)).digest("hex").slice(0, 10);
+const secure = (req) => ((req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "");
+
+function makeCookie(req, name, payload) {
+  const exp = Math.floor(Date.now() / 1000) + TTL;
+  const p = payload + "." + exp;
+  return `${name}=${p}.${sign(p)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${TTL}${secure(req)}`;
+}
+const killCookie = (name) => `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+
+function readCookie(req, name) {
+  const raw = req.headers.cookie || "";
+  const m = raw.split(/;\s*/).find((c) => c.startsWith(name + "="));
+  if (!m) return null;
+  const tok = m.slice(name.length + 1);
+  const i = tok.lastIndexOf(".");
+  if (i < 0) return null;
+  const p = tok.slice(0, i), sig = tok.slice(i + 1);
+  let exp;
+  try { exp = sign(p); } catch { return null; }
+  if (sig.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return null;
+  const parts = p.split(".");
+  if (Number(parts[parts.length - 1]) < Date.now() / 1000) return null;
+  return parts.slice(0, -1);
+}
+
+async function currentMember(req) {
+  const p = readCookie(req, MEMBER_COOKIE);
+  if (!p) return null;
+  const m = await one(`SELECT * FROM m_members WHERE id = $1`, [Number(p[0]) || 0]);
+  if (!m || m.blocked || pwv(m.pw_hash) !== p[1]) return null;
+  return m;
+}
+async function isAdmin(req) {
+  const p = readCookie(req, ADMIN_COOKIE);
+  if (!p || p[0] !== "admin") return false;
+  const s = await getSettings();
+  return Number(p[1]) === Number(s.session_v || 1);
+}
+
+/* ---------------- acessos ---------------- */
+async function hasAccess(email, productId) {
+  if (!email || !productId) return false;
+  const o = await one(
+    `SELECT id FROM orders WHERE lower(customer_email) = $1 AND status = 'paid' AND (product_id = $2 OR items @> $3::text::jsonb) LIMIT 1`,
+    [email.toLowerCase(), productId, JSON.stringify([{ product_id: productId }])]);
+  if (o) return true;
+  const g = await one(`SELECT id FROM m_grants WHERE email = $1 AND product_id = $2 LIMIT 1`, [email.toLowerCase(), productId]);
+  return !!g;
+}
+
+// Prova de compra para criar conta ou mudar a palavra-passe: n.º do pedido pago (no e-mail) ou código dado pelo admin
+async function proofOk(email, code, productId) {
+  const c = clean(code, 40).toUpperCase().replace(/\s+/g, "");
+  if (!c) return false;
+  const o = await one(
+    `SELECT id FROM orders WHERE upper(id) = $1 AND lower(customer_email) = $2 AND status = 'paid' AND (product_id = $3 OR items @> $4::text::jsonb)`,
+    [c, email, productId, JSON.stringify([{ product_id: productId }])]);
+  if (o) return true;
+  const g = await one(`SELECT id FROM m_grants WHERE email = $1 AND product_id = $2 AND upper(code) = $3`, [email, productId, c]);
+  return !!g;
+}
+
+/* ---------------- utilidades ---------------- */
+function ytId(input) {
+  const s = String(input || "").trim();
+  if (!s) return "";
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    const h = u.hostname.replace(/^www\.|^m\./, "");
+    if (h === "youtu.be") return (u.pathname.slice(1).split("/")[0] || "").slice(0, 11);
+    if (h.endsWith("youtube.com") || h.endsWith("youtube-nocookie.com")) {
+      if (u.searchParams.get("v")) return u.searchParams.get("v").slice(0, 11);
+      const m = u.pathname.match(/\/(embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
+      if (m) return m[2];
+    }
+  } catch (_) {}
+  return "";
+}
+
+function publicMember(m) {
+  return m ? { id: m.id, name: m.name, email: m.email } : null;
+}
+
+async function courseView(member, admin) {
+  const c = await getCourse();
+  const cfg = c.config || {};
+  const email = member ? member.email : "";
+  const access = admin || (member ? await hasAccess(email, cfg.product_id) : false);
+  const community = admin || (member ? await hasAccess(email, cfg.community_product_id) : false);
+  const mods = await q(`SELECT * FROM m_modules WHERE course_id = $1 ORDER BY position, id`, [c.id]);
+  const lessons = mods.length ? await q(`SELECT * FROM m_lessons WHERE module_id = ANY($1::int[]) ORDER BY position, id`, ["{" + mods.map((m) => m.id).join(",") + "}"]) : [];
+  const done = member ? new Set((await q(`SELECT lesson_id FROM m_progress WHERE member_id = $1`, [member.id])).map((r) => r.lesson_id)) : new Set();
+  return {
+    course: { title: c.title, tagline: cfg.tagline || "", hero_url: cfg.hero_url || "", community_checkout: cfg.community_checkout || "",
+      community_price: Number(cfg.community_price) || 0, support_whatsapp: cfg.support_whatsapp || "",
+      ...(admin ? { product_id: cfg.product_id || 0, community_product_id: cfg.community_product_id || 0 } : {}) },
+    access, community, admin,
+    modules: mods.map((m) => ({
+      id: m.id, title: m.title, subtitle: m.subtitle, cover_url: m.cover_url, banner_url: m.banner_url, position: m.position,
+      lessons: lessons.filter((l) => l.module_id === m.id).map((l) => ({
+        id: l.id, title: l.title, position: l.position, duration: l.duration, has_video: !!l.youtube_id, done: done.has(l.id),
+        ...(access ? { body: l.body, youtube_id: l.youtube_id } : {}),
+      })),
+    })),
+  };
+}
+
+async function needAdmin(req) {
+  if (!(await isAdmin(req))) throw Object.assign(new Error("Só o administrador pode fazer isto."), { status: 403 });
+}
+
+/* ---------------- handler ---------------- */
+export default wrap(async (req, res) => {
+  await setup();
+  const qs = query(req);
+  const a = qs.a;
+  const ip = clientIp(req);
+
+  if (a === "me" && req.method === "GET") {
+    const member = await currentMember(req);
+    const admin = await isAdmin(req);
+    if (!member && !admin) return send(res, 200, { member: null, admin: false });
+    return send(res, 200, { member: publicMember(member), ...(await courseView(member, admin)) });
+  }
+
+  if ((a === "signup" || a === "reset") && req.method === "POST") {
+    if (await limited("mb_proof:" + ip, 12, 3600)) return fail(res, 429, "Muitas tentativas seguidas. Espera um pouco e tenta outra vez.");
+    await hit("mb_proof:" + ip);
+    const b = await readJson(req);
+    const email = clean(b.email, 160).toLowerCase();
+    const name = clean(b.name, 80);
+    const pw = String(b.password || "");
+    if (!isEmail(email)) return fail(res, 400, "Escreve o e-mail que usaste na compra.");
+    if (pw.length < 8) return fail(res, 400, "A palavra-passe tem de ter pelo menos 8 caracteres.");
+    const c = await getCourse();
+    if (!(await proofOk(email, b.code, (c.config || {}).product_id))) {
+      return fail(res, 400, "Não encontrámos uma compra paga com esse e-mail e esse n.º de pedido. Confirma os dados no e-mail de confirmação (o pedido começa por MD-).");
+    }
+    const existing = await one(`SELECT * FROM m_members WHERE email = $1`, [email]);
+    let m;
+    if (existing) {
+      if (existing.blocked) return fail(res, 403, "Este acesso está bloqueado. Fala com o suporte.");
+      [m] = await q(`UPDATE m_members SET pw_hash = $1, name = COALESCE(NULLIF($2,''), name), last_login = now() WHERE id = $3 RETURNING *`, [hashPassword(pw), name, existing.id]);
+    } else {
+      if (a === "reset") return fail(res, 404, "Ainda não tens conta. Cria a tua conta primeiro.");
+      if (name.length < 2) return fail(res, 400, "Escreve o teu nome.");
+      [m] = await q(`INSERT INTO m_members (email, name, pw_hash, proof, last_login) VALUES ($1,$2,$3,$4, now()) RETURNING *`,
+        [email, name, hashPassword(pw), clean(b.code, 40).toUpperCase()]);
+    }
+    await clearHits("mb_proof:" + ip);
+    res.setHeader("Set-Cookie", makeCookie(req, MEMBER_COOKIE, m.id + "." + pwv(m.pw_hash)));
+    return send(res, 200, { ok: true, member: publicMember(m) });
+  }
+
+  if (a === "login" && req.method === "POST") {
+    if (await limited("mb_login:" + ip, 10, 900)) return fail(res, 429, "Muitas tentativas. Espera 15 minutos e tenta outra vez.");
+    const b = await readJson(req);
+    const email = clean(b.email, 160).toLowerCase();
+    const m = await one(`SELECT * FROM m_members WHERE email = $1`, [email]);
+    let ok = false;
+    try { ok = !!m && passwordOk(String(b.password || ""), m.pw_hash); } catch (_) { ok = false; }
+    if (!ok) { await hit("mb_login:" + ip); return fail(res, 401, "E-mail ou palavra-passe errados."); }
+    if (m.blocked) return fail(res, 403, "Este acesso está bloqueado. Fala com o suporte.");
+    await clearHits("mb_login:" + ip);
+    await q(`UPDATE m_members SET last_login = now() WHERE id = $1`, [m.id]);
+    res.setHeader("Set-Cookie", makeCookie(req, MEMBER_COOKIE, m.id + "." + pwv(m.pw_hash)));
+    return send(res, 200, { ok: true, member: publicMember(m) });
+  }
+
+  if (a === "logout" && req.method === "POST") {
+    res.setHeader("Set-Cookie", [killCookie(MEMBER_COOKIE), killCookie(ADMIN_COOKIE)]);
+    return send(res, 200, { ok: true });
+  }
+
+  // Entrada do administrador: a mesma palavra-passe do painel MidasPay
+  if (a === "admin_login" && req.method === "POST") {
+    if (await limited("mb_admin:" + ip, 8, 900)) return fail(res, 429, "Muitas tentativas. Espera 15 minutos.");
+    const b = await readJson(req);
+    const s = await getSettings();
+    let ok = false;
+    try { ok = passwordOk(String(b.password || ""), s.admin_pw_hash || ""); } catch (e) { return fail(res, 500, e.message); }
+    if (!ok) { await hit("mb_admin:" + ip); return fail(res, 401, "Palavra-passe errada."); }
+    await clearHits("mb_admin:" + ip);
+    res.setHeader("Set-Cookie", makeCookie(req, ADMIN_COOKIE, "admin." + Number(s.session_v || 1)));
+    return send(res, 200, { ok: true });
+  }
+
+  /* ----- a partir daqui é preciso sessão ----- */
+  const member = await currentMember(req);
+  const admin = await isAdmin(req);
+  if (!member && !admin) return fail(res, 401, "Sessão terminada. Entra novamente.");
+
+  if (a === "progress" && req.method === "POST") {
+    if (!member) return send(res, 200, { ok: true });
+    const b = await readJson(req);
+    const id = Number(b.lesson_id) || 0;
+    if (b.done) await q(`INSERT INTO m_progress (member_id, lesson_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [member.id, id]);
+    else await q(`DELETE FROM m_progress WHERE member_id = $1 AND lesson_id = $2`, [member.id, id]);
+    return send(res, 200, { ok: true });
+  }
+
+  if (a === "profile" && req.method === "POST") {
+    if (!member) return fail(res, 400, "Entra como aluno para mudar o perfil.");
+    const b = await readJson(req);
+    const name = clean(b.name, 80);
+    let m = member;
+    if (name.length >= 2) [m] = await q(`UPDATE m_members SET name = $1 WHERE id = $2 RETURNING *`, [name, member.id]);
+    if (b.new_password) {
+      let ok = false;
+      try { ok = passwordOk(String(b.password || ""), member.pw_hash); } catch (_) {}
+      if (!ok) return fail(res, 400, "A palavra-passe atual não está certa.");
+      if (String(b.new_password).length < 8) return fail(res, 400, "A nova palavra-passe tem de ter pelo menos 8 caracteres.");
+      [m] = await q(`UPDATE m_members SET pw_hash = $1 WHERE id = $2 RETURNING *`, [hashPassword(String(b.new_password)), member.id]);
+      res.setHeader("Set-Cookie", makeCookie(req, MEMBER_COOKIE, m.id + "." + pwv(m.pw_hash)));
+    }
+    return send(res, 200, { ok: true, member: publicMember(m) });
+  }
+
+  /* ----- comunidade (chat) ----- */
+  if (a === "chat") {
+    const c = await getCourse();
+    const cfg = c.config || {};
+    const allowed = admin || (member && (await hasAccess(member.email, cfg.community_product_id)));
+    if (!allowed) return fail(res, 402, "A comunidade é um acesso à parte.");
+    if (req.method === "GET") {
+      const after = Number(qs.after) || 0;
+      const rows = after
+        ? await q(`SELECT id, member_id, is_admin, name, body, deleted, created_at FROM m_messages WHERE course_id = $1 AND id > $2 ORDER BY id LIMIT 200`, [c.id, after])
+        : (await q(`SELECT id, member_id, is_admin, name, body, deleted, created_at FROM m_messages WHERE course_id = $1 ORDER BY id DESC LIMIT 150`, [c.id])).reverse();
+      const deletedRecent = after ? (await q(`SELECT id FROM m_messages WHERE course_id = $1 AND deleted AND id <= $2 AND created_at > now() - interval '2 days'`, [c.id, after])).map((r) => Number(r.id)) : [];
+      const members = await one(`SELECT COUNT(*)::int AS n FROM m_members`);
+      return send(res, 200, {
+        me: member ? member.id : 0, admin,
+        members: members ? members.n : 0,
+        deleted: deletedRecent,
+        messages: rows.map((r) => ({ id: Number(r.id), mine: !!((member && !r.is_admin && r.member_id === member.id) || (admin && r.is_admin)), member_id: r.member_id, admin: r.is_admin, name: r.name, body: r.deleted ? "" : r.body, deleted: r.deleted, at: r.created_at })),
+      });
+    }
+    if (req.method === "POST") {
+      const key = "mb_chat:" + (member ? member.id : "admin");
+      if (await limited(key, 20, 60)) return fail(res, 429, "Estás a enviar mensagens muito depressa. Espera um pouco.");
+      await hit(key);
+      const b = await readJson(req);
+      const body = String(b.body || "").replace(/\r/g, "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, 1500);
+      if (!body) return fail(res, 400, "Escreve uma mensagem.");
+      const asAdmin = admin && (b.as_admin !== false || !member);
+      const name = asAdmin ? "Adelmo Jorge" : member.name;
+      const [r] = await q(`INSERT INTO m_messages (course_id, member_id, is_admin, name, body) VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at`,
+        [c.id, asAdmin ? null : member.id, asAdmin, name, body]);
+      return send(res, 200, { ok: true, id: Number(r.id), at: r.created_at });
+    }
+  }
+
+  if (a === "chat_del" && req.method === "POST") {
+    const b = await readJson(req);
+    const id = Number(b.id) || 0;
+    if (admin) await q(`UPDATE m_messages SET deleted = true WHERE id = $1`, [id]);
+    else await q(`UPDATE m_messages SET deleted = true WHERE id = $1 AND member_id = $2 AND NOT is_admin`, [id, member.id]);
+    return send(res, 200, { ok: true });
+  }
+
+  /* ----- administração (modo editor) ----- */
+  if (a === "module_save" && req.method === "POST") {
+    await needAdmin(req);
+    const c = await getCourse();
+    const b = await readJson(req);
+    const title = clean(b.title, 120);
+    if (title.length < 2) return fail(res, 400, "Escreve o título do módulo.");
+    const vals = [title, clean(b.subtitle, 200), safeUrl(b.cover_url), safeUrl(b.banner_url)];
+    if (b.id) {
+      await q(`UPDATE m_modules SET title=$1, subtitle=$2, cover_url=$3, banner_url=$4 WHERE id=$5 AND course_id=$6`, [...vals, Number(b.id), c.id]);
+    } else {
+      const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_modules WHERE course_id=$1`, [c.id]);
+      await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url) VALUES ($1,$2,$3,$4,$5,$6)`, [c.id, mx.p + 1, ...vals]);
+    }
+    return send(res, 200, await courseView(member, true));
+  }
+  if (a === "module_del" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    await q(`DELETE FROM m_modules WHERE id = $1`, [Number(b.id) || 0]);
+    return send(res, 200, await courseView(member, true));
+  }
+  if (a === "lesson_save" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    const title = clean(b.title, 160);
+    if (title.length < 2) return fail(res, 400, "Escreve o título da aula.");
+    const yt = String(b.youtube || "").trim();
+    const vid = ytId(yt);
+    if (yt && !vid) return fail(res, 400, "Esse link do YouTube não é válido. Copia o link do vídeo (youtube.com/watch… ou youtu.be/…).");
+    const body = String(b.body || "").slice(0, 20000);
+    const dur = clean(b.duration, 12);
+    if (b.id) {
+      await q(`UPDATE m_lessons SET title=$1, body=$2, youtube_id=$3, duration=$4 WHERE id=$5`, [title, body, vid, dur, Number(b.id)]);
+    } else {
+      const mod = await one(`SELECT id FROM m_modules WHERE id = $1`, [Number(b.module_id) || 0]);
+      if (!mod) return fail(res, 400, "Escolhe o módulo.");
+      const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_lessons WHERE module_id=$1`, [mod.id]);
+      await q(`INSERT INTO m_lessons (module_id, position, title, body, youtube_id, duration) VALUES ($1,$2,$3,$4,$5,$6)`, [mod.id, mx.p + 1, title, body, vid, dur]);
+    }
+    return send(res, 200, await courseView(member, true));
+  }
+  if (a === "lesson_del" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    await q(`DELETE FROM m_lessons WHERE id = $1`, [Number(b.id) || 0]);
+    return send(res, 200, await courseView(member, true));
+  }
+  if (a === "move" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    const dir = b.dir === "up" ? -1 : 1;
+    const table = b.kind === "module" ? "m_modules" : "m_lessons";
+    const parent = b.kind === "module" ? "course_id" : "module_id";
+    const row = await one(`SELECT id, ${parent} AS parent FROM ${table} WHERE id = $1`, [Number(b.id) || 0]);
+    if (row) {
+      const list = await q(`SELECT id FROM ${table} WHERE ${parent} = $1 ORDER BY position, id`, [row.parent]);
+      const ids = list.map((r) => r.id);
+      const i = ids.indexOf(row.id), j = i + dir;
+      if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; }
+      for (let k = 0; k < ids.length; k++) await q(`UPDATE ${table} SET position = $1 WHERE id = $2`, [k + 1, ids[k]]);
+    }
+    return send(res, 200, await courseView(member, true));
+  }
+  if (a === "course_save" && req.method === "POST") {
+    await needAdmin(req);
+    const c = await getCourse();
+    const b = await readJson(req);
+    const cfg = { ...(c.config || {}) };
+    if ("tagline" in b) cfg.tagline = clean(b.tagline, 300);
+    if ("hero_url" in b) cfg.hero_url = safeUrl(b.hero_url);
+    if ("community_checkout" in b) cfg.community_checkout = safeUrl(b.community_checkout);
+    if ("community_price" in b) cfg.community_price = Math.max(0, Math.round(Number(b.community_price) || 0));
+    if ("support_whatsapp" in b) cfg.support_whatsapp = String(b.support_whatsapp || "").replace(/\D/g, "").slice(0, 15);
+    if ("product_id" in b) cfg.product_id = Number(b.product_id) || 0;
+    if ("community_product_id" in b) cfg.community_product_id = Number(b.community_product_id) || 0;
+    const title = clean(b.title, 120) || c.title;
+    await q(`UPDATE m_courses SET title = $1, config = $2::text::jsonb WHERE id = $3`, [title, JSON.stringify(cfg), c.id]);
+    return send(res, 200, await courseView(member, true));
+  }
+  if (a === "members" && req.method === "GET") {
+    await needAdmin(req);
+    const c = await getCourse();
+    const cfg = c.config || {};
+    const rows = await q(`SELECT m.id, m.email, m.name, m.blocked, m.last_login, m.created_at,
+      (SELECT COUNT(*)::int FROM m_progress p WHERE p.member_id = m.id) AS done FROM m_members m ORDER BY m.created_at DESC LIMIT 500`);
+    const grants = await q(`SELECT id, email, product_id, code, note, created_at FROM m_grants ORDER BY created_at DESC LIMIT 300`);
+    const buyers = await q(`SELECT DISTINCT ON (lower(customer_email)) lower(customer_email) AS email, customer_name AS name, id AS order_id, paid_at
+      FROM orders WHERE status = 'paid' AND customer_email <> '' AND (product_id = $1 OR items @> $2::text::jsonb)
+      ORDER BY lower(customer_email), paid_at DESC LIMIT 500`, [cfg.product_id || 0, JSON.stringify([{ product_id: cfg.product_id || 0 }])]);
+    const prods = await q(`SELECT id, name, price FROM products ORDER BY id`);
+    const total = await one(`SELECT COUNT(*)::int AS n FROM m_lessons l JOIN m_modules mo ON mo.id = l.module_id WHERE mo.course_id = $1`, [c.id]);
+    const withCom = new Set();
+    for (const r of rows) if (await hasAccess(r.email, cfg.community_product_id)) withCom.add(r.id);
+    return send(res, 200, {
+      members: rows.map((r) => ({ ...r, community: withCom.has(r.id) })),
+      grants, buyers, products: prods, lessons_total: total ? total.n : 0,
+      product_id: cfg.product_id || 0, community_product_id: cfg.community_product_id || 0,
+    });
+  }
+  if (a === "grant" && req.method === "POST") {
+    await needAdmin(req);
+    const c = await getCourse();
+    const cfg = c.config || {};
+    const b = await readJson(req);
+    const email = clean(b.email, 160).toLowerCase();
+    if (!isEmail(email)) return fail(res, 400, "Escreve um e-mail válido.");
+    const pid = b.what === "comunidade" ? cfg.community_product_id : cfg.product_id;
+    const code = "AC-" + rid(4).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6).padEnd(6, "7");
+    await q(`INSERT INTO m_grants (email, product_id, code, note) VALUES ($1,$2,$3,$4)`, [email, pid, code, clean(b.note, 200)]);
+    return send(res, 200, { ok: true, code, email });
+  }
+  if (a === "grant_del" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    await q(`DELETE FROM m_grants WHERE id = $1`, [Number(b.id) || 0]);
+    return send(res, 200, { ok: true });
+  }
+  if (a === "member_block" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    await q(`UPDATE m_members SET blocked = $1 WHERE id = $2`, [!!b.blocked, Number(b.id) || 0]);
+    return send(res, 200, { ok: true });
+  }
+  if (a === "upload" && req.method === "POST") {
+    await needAdmin(req);
+    const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    if (!IMG_TYPES[mime]) return fail(res, 415, "Envia uma imagem JPG, PNG ou WebP.");
+    const data = await readRaw(req);
+    if (data.length < 100) return fail(res, 400, "Imagem vazia.");
+    const id = "pub_" + rid(12);
+    await q(`INSERT INTO files (id, mime, data, size) VALUES ($1,$2,$3,$4)`, [id, mime, data.toString("base64"), data.length]);
+    return send(res, 200, { ok: true, url: "/api/p?a=file&id=" + id });
+  }
+
+  return fail(res, 404, "Ação desconhecida.");
+});
