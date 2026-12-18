@@ -12,6 +12,17 @@
       ],
       "destination": "/inicio",
       "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "checkout.codedropstudio.online"
+        }
+      ],
+      "destination": "https://www.codedropstudio.online/",
+      "permanent": false
     }
   ],
   "rewrites": [
