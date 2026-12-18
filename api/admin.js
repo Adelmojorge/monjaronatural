@@ -216,6 +216,30 @@ export default wrap(async (req, res) => {
     const [p] = await q(`UPDATE producers SET name = $1, phone = $2, email = $3 WHERE id = $4 RETURNING *`, [name, phone, email, P]);
     return send(res, 200, publicProducer(p));
   }
+  if (a === "avatar_save" && M === "POST") {
+    const b = await readJson(req);
+    const url = safeUrl(b.avatar_url);
+    if (url && !/^\/api\/p\?a=file&id=pub_[A-Za-z0-9_-]+$/.test(url) && !/^https:\/\//.test(url)) return fail(res, 400, "Imagem inválida.");
+    const [p] = await q(`UPDATE producers SET avatar_url = $1 WHERE id = $2 RETURNING *`, [url, P]);
+    return send(res, 200, publicProducer(p));
+  }
+  // Abre a área de membros Código Drop já como administrador (só a conta-dona). Link de uso único, 2 minutos.
+  if (a === "codedrop_sso" && M === "POST") {
+    if (!OWNER) return fail(res, 403, "Esta área de membros pertence à conta-dona.");
+    const token = rid(32);
+    await setSettings({ sso_hash: sha256(token), sso_exp: Date.now() + 2 * 60 * 1000 });
+    const host = process.env.MEMBROS_URL || "https://membros.codedropstudio.online";
+    return send(res, 200, { url: `${host.replace(/\/$/, "")}/api/m?a=sso&t=${token}` });
+  }
+  if (a === "my_courses") {
+    const rows = await q(`SELECT c.id, c.slug, c.title, c.config, p.id AS product_id, p.name AS product_name, p.image_url, p.delivery,
+        (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id = l.module_id WHERE m.course_id = c.id) AS lessons,
+        (SELECT COUNT(*)::int FROM m_modules m WHERE m.course_id = c.id) AS modules,
+        (SELECT COUNT(DISTINCT lower(o.customer_email))::int FROM orders o WHERE o.status='paid' AND o.customer_email <> '' AND (o.product_id = p.id OR o.items @> ('[{"product_id":' || p.id || '}]')::jsonb)) AS students
+      FROM m_courses c LEFT JOIN products p ON p.id = (c.config->>'product_id')::int
+      WHERE c.producer_id = $1 AND (p.producer_id = $1 OR p.id IS NULL) ORDER BY c.id`, [P]);
+    return send(res, 200, rows.map((r) => ({ ...r, own_area: r.slug === "codigo-drop", own_url: r.slug === "codigo-drop" ? (process.env.MEMBROS_URL || "https://membros.codedropstudio.online") : "" })));
+  }
 
   // ---------- Estado da configuração ----------
   if (a === "health") {
@@ -247,11 +271,26 @@ export default wrap(async (req, res) => {
       `SELECT p.name, COUNT(*)::int AS n, SUM(o.total)::bigint AS v FROM orders o JOIN products p ON p.id = o.product_id
         WHERE o.producer_id = $1 AND o.status='paid' AND o.created_at >= ${since} GROUP BY p.name ORDER BY v DESC LIMIT 5`, [P]);
     const visits = await one(`SELECT COALESCE(SUM(visits),0)::int AS v FROM checkouts WHERE producer_id = $1`, [P]);
+    const prev = await one(`SELECT COALESCE(SUM(total) FILTER (WHERE status='paid'),0)::bigint AS v, COUNT(*) FILTER (WHERE status='paid')::int AS n, COUNT(*)::int AS orders
+      FROM orders WHERE producer_id = $1 AND created_at >= now() - interval '${days * 2} days' AND created_at < ${since}`, [P]);
+    const daily = await q(
+      `WITH d AS (SELECT generate_series((now() AT TIME ZONE 'Africa/Luanda')::date - ${Math.min(days, 60) - 1}, (now() AT TIME ZONE 'Africa/Luanda')::date, '1 day')::date AS day)
+       SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+              COALESCE((SELECT COUNT(*) FROM orders WHERE producer_id = $1 AND status='paid' AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = d.day),0)::int AS paid,
+              COALESCE((SELECT COUNT(*) FROM visits WHERE producer_id = $1 AND page = 'checkout' AND (at AT TIME ZONE 'Africa/Luanda')::date = d.day),0)::int AS visits,
+              COALESCE((SELECT SUM(total) FROM orders WHERE producer_id = $1 AND status='paid' AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = d.day - ${Math.min(days, 60)}),0)::bigint AS prev_revenue
+         FROM d ORDER BY d.day`, [P]);
+    const vis = await one(`SELECT COUNT(*)::int AS n FROM visits WHERE producer_id = $1 AND page = 'checkout' AND at >= ${since}`, [P]);
     const recent = await q(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.producer_id = $1 ORDER BY o.created_at DESC LIMIT 6`, [P]);
     const by = Object.fromEntries(STATUSES.map((s) => [s, { n: 0, v: 0 }]));
     for (const r of counts) by[r.status] = { n: r.n, v: Number(r.v) };
     const fin = await finance(P);
-    return send(res, 200, { days, by, series: series.map((r) => ({ ...r, revenue: Number(r.revenue) })), top: top.map((t) => ({ ...t, v: Number(t.v) })), visits: visits.v, recent, balance: { available: fin.available, pending: fin.pending } });
+    const dmap = Object.fromEntries(daily.map((r) => [r.day, r]));
+    return send(res, 200, { days, by,
+      series: series.map((r) => ({ ...r, revenue: Number(r.revenue), paid: (dmap[r.day] || {}).paid || 0, visits: (dmap[r.day] || {}).visits || 0, prev_revenue: Number((dmap[r.day] || {}).prev_revenue || 0) })),
+      prev: { revenue: Number(prev.v), paid: prev.n, orders: prev.orders },
+      funnel: { visits: vis.n, orders: Object.values(by).reduce((t, x) => t + x.n, 0), paid: by.paid.n },
+      top: top.map((t) => ({ ...t, v: Number(t.v) })), visits: visits.v, recent, balance: { available: fin.available, pending: fin.pending } });
   }
 
   // ---------- Meta: testes, registo e campanhas ----------

@@ -5,6 +5,8 @@
   var $modal = document.getElementById("modal");
   var S = { me: null, data: null, admin: false, realAdmin: false, preview: false, edit: false, chat: { last: 0, timer: null, list: [] }, vp: null };
   try { S.edit = localStorage.getItem("cd_edit") === "1"; S.preview = localStorage.getItem("cd_preview") === "1"; } catch (e) {}
+  // Vindo do painel MidasPay (entrada direta): abre já em modo editor
+  if (/[?&]editar=1/.test(location.search)) { S.edit = true; S.preview = false; try { localStorage.setItem("cd_edit", "1"); localStorage.setItem("cd_preview", "0"); } catch (e) {} history.replaceState(null, "", location.pathname + location.hash); }
 
   /* ---------------- utilidades ---------------- */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }

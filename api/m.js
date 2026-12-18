@@ -1,7 +1,7 @@
 // API da área de membros (Código Drop) · usada em membros.codedropstudio.online
 // Usa a mesma base de dados da MidasPay: os acessos vêm das vendas pagas (orders.status = 'paid').
 import crypto from "node:crypto";
-import { q, one, getSettings, limited, hit, clearHits } from "./_lib/db.js";
+import { q, one, getSettings, setSettings, limited, hit, clearHits } from "./_lib/db.js";
 import { clientIp, hashPassword, passwordOk } from "./_lib/auth.js";
 import { send, fail, readJson, readRaw, query, rid, clean, isEmail, safeUrl, wrap } from "./_lib/util.js";
 import { SEED } from "./_lib/membros-seed.js";
@@ -277,6 +277,16 @@ export default wrap(async (req, res) => {
   }
 
   // Entrada do administrador: a mesma palavra-passe do painel MidasPay
+  // Entrada direta a partir do painel MidasPay (link de uso único criado pela conta-dona)
+  if (a === "sso" && req.method === "GET") {
+    const s = await getSettings();
+    const t = String(query(req).t || "");
+    const ok = t && s.sso_hash && Number(s.sso_exp) > Date.now() && crypto.createHash("sha256").update(t).digest("hex") === s.sso_hash;
+    if (!ok) { res.statusCode = 302; res.setHeader("Location", "/#/admin"); return res.end(); }
+    await setSettings({ sso_hash: "", sso_exp: 0 });
+    res.setHeader("Set-Cookie", makeCookie(req, ADMIN_COOKIE, "admin." + Number(s.session_v || 1)));
+    res.statusCode = 302; res.setHeader("Location", "/?editar=1#/inicio"); return res.end();
+  }
   if (a === "admin_login" && req.method === "POST") {
     if (await limited("mb_admin:" + ip, 8, 900)) return fail(res, 429, "Muitas tentativas. Espera 15 minutos.");
     const b = await readJson(req);
