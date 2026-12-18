@@ -95,9 +95,38 @@ const DEFAULT_SETTINGS = {
   reset_exp: 0,
   recovery_message:
     "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}",
+  // ---- Plataforma MidasPay (só o dono altera) ----
+  platform_fee_pct: 8,
+  platform_fee_fixed: 0,
+  release_days: 7,
+  withdraw_min: 5000,
+  withdraw_fee: 0,
+  signup_open: true,
+  signup_review: false,
+  platform_whatsapp: "",
 };
 
-const SCHEMA_V = 7;
+// Definições próprias de cada produtor (o dono, id 1, usa a tabela settings como antes)
+export const PRODUCER_DEFAULTS = {
+  notify_email: "",
+  support_whatsapp: "",
+  support_email: "",
+  affiliate_pct: 30,
+  milestones_seen: [],
+  meta_pixel_id: "",
+  meta_capi_token: "",
+  meta_test_code: "",
+  meta_ads_token: "",
+  meta_ad_account: "",
+  meta_currency: "",
+  fx_rate: 0,
+  recovery_message: DEFAULT_SETTINGS_RECOVERY(),
+};
+function DEFAULT_SETTINGS_RECOVERY() {
+  return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
+}
+
+const SCHEMA_V = 8;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -183,6 +212,104 @@ async function migrate(run) {
        last_status TEXT NOT NULL DEFAULT '',
        last_at TIMESTAMPTZ,
        created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    // ---------- MidasPay multi-produtor (v8) ----------
+    `CREATE TABLE IF NOT EXISTS producers (
+       id SERIAL PRIMARY KEY,
+       email TEXT NOT NULL UNIQUE,
+       name TEXT NOT NULL,
+       business_name TEXT NOT NULL DEFAULT '',
+       phone TEXT NOT NULL DEFAULT '',
+       pw_hash TEXT NOT NULL DEFAULT '',
+       role TEXT NOT NULL DEFAULT 'producer',
+       status TEXT NOT NULL DEFAULT 'active',
+       fee_pct NUMERIC,
+       settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+       bank JSONB NOT NULL DEFAULT '{}'::jsonb,
+       session_v INTEGER NOT NULL DEFAULT 1,
+       reset_hash TEXT NOT NULL DEFAULT '',
+       reset_exp BIGINT NOT NULL DEFAULT 0,
+       last_login TIMESTAMPTZ,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'curso'`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS delivery TEXT NOT NULL DEFAULT 'link'`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS marketplace BOOLEAN NOT NULL DEFAULT false`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS aff_pct INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS guarantee_days INTEGER NOT NULL DEFAULT 7`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS fee INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_method TEXT NOT NULL DEFAULT 'manual'`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_entity TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_ref TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_txn TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE orders ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ`,
+    `CREATE INDEX IF NOT EXISTS orders_producer_idx ON orders(producer_id, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS orders_payref_idx ON orders(pay_ref) WHERE pay_ref <> ''`,
+    `ALTER TABLE affiliates ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE affiliates ADD COLUMN IF NOT EXISTS bank JSONB NOT NULL DEFAULT '{}'::jsonb`,
+    `ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE visits ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE capi_log ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `CREATE TABLE IF NOT EXISTS coupons (
+       id SERIAL PRIMARY KEY,
+       producer_id INTEGER NOT NULL,
+       code TEXT NOT NULL,
+       kind TEXT NOT NULL DEFAULT 'pct',
+       value INTEGER NOT NULL DEFAULT 0,
+       product_id INTEGER,
+       max_uses INTEGER NOT NULL DEFAULT 0,
+       uses INTEGER NOT NULL DEFAULT 0,
+       expires_at TIMESTAMPTZ,
+       active BOOLEAN NOT NULL DEFAULT true,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS coupons_code_idx ON coupons(producer_id, upper(code))`,
+    `CREATE TABLE IF NOT EXISTS withdrawals (
+       id SERIAL PRIMARY KEY,
+       kind TEXT NOT NULL DEFAULT 'producer',
+       producer_id INTEGER NOT NULL,
+       affiliate_id INTEGER,
+       amount INTEGER NOT NULL,
+       fee INTEGER NOT NULL DEFAULT 0,
+       bank JSONB NOT NULL DEFAULT '{}'::jsonb,
+       status TEXT NOT NULL DEFAULT 'requested',
+       note TEXT NOT NULL DEFAULT '',
+       paid_at TIMESTAMPTZ,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    // Área de membros (as mesmas tabelas da área Código Drop, agora por produto)
+    `CREATE TABLE IF NOT EXISTS m_courses (
+       id SERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+       config JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS m_modules (
+       id SERIAL PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES m_courses(id) ON DELETE CASCADE,
+       position INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '',
+       cover_url TEXT NOT NULL DEFAULT '', banner_url TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS m_lessons (
+       id SERIAL PRIMARY KEY, module_id INTEGER NOT NULL REFERENCES m_modules(id) ON DELETE CASCADE,
+       position INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+       youtube_id TEXT NOT NULL DEFAULT '', duration TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS m_members (
+       id SERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, pw_hash TEXT NOT NULL,
+       proof TEXT NOT NULL DEFAULT '', blocked BOOLEAN NOT NULL DEFAULT false,
+       last_login TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS m_grants (
+       id SERIAL PRIMARY KEY, email TEXT NOT NULL, product_id INTEGER NOT NULL, code TEXT NOT NULL,
+       note TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS m_progress (
+       member_id INTEGER NOT NULL REFERENCES m_members(id) ON DELETE CASCADE,
+       lesson_id INTEGER NOT NULL REFERENCES m_lessons(id) ON DELETE CASCADE,
+       done_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (member_id, lesson_id))`,
+    `CREATE TABLE IF NOT EXISTS m_messages (
+       id BIGSERIAL PRIMARY KEY, course_id INTEGER NOT NULL, member_id INTEGER, is_admin BOOLEAN NOT NULL DEFAULT false,
+       name TEXT NOT NULL, body TEXT NOT NULL, deleted BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS m_messages_idx ON m_messages(course_id, id)`,
+    `CREATE INDEX IF NOT EXISTS m_grants_email_idx ON m_grants(email)`,
+    `ALTER TABLE m_courses ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS video_url TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS material_url TEXT NOT NULL DEFAULT ''`,
   ];
   // Liberta pedidos antigos que ficaram presos à espera de bloqueios (nunca as ligações normais e rápidas)
   if (!process.env.MIDAS_TEST_PGLITE) {
@@ -206,7 +333,8 @@ async function migrate(run) {
   // Supabase: liga o RLS para a API pública (anon key) não conseguir ler estas tabelas.
   // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
   if (!process.env.MIDAS_TEST_PGLITE) {
-    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits", "visits", "capi_log"]) {
+    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits", "visits", "capi_log", "producers", "coupons", "withdrawals",
+      "m_courses", "m_modules", "m_lessons", "m_members", "m_grants", "m_progress", "m_messages"]) {
       const r = await run(`SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass($1)`, [t]);
       if (r[0] && !r[0].relrowsecurity) await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
     }
@@ -215,6 +343,15 @@ async function migrate(run) {
     await run(`INSERT INTO settings(key, value) VALUES ($1, $2::text::jsonb) ON CONFLICT (key) DO NOTHING`, [k, JSON.stringify(v)]);
   }
   await seed(run);
+  // A conta-dona (id 1) é quem já usava o painel: os dados existentes ficam todos com ela
+  const own = await run(`SELECT id FROM producers WHERE id = 1`);
+  if (!own.length) {
+    const st = Object.fromEntries((await run(`SELECT key, value FROM settings WHERE key IN ('notify_email','business_name')`)).map((r) => [r.key, r.value]));
+    const email = String(st.notify_email || process.env.NOTIFY_EMAIL || process.env.ADMIN_EMAIL || "dono@midaspay.local").toLowerCase();
+    await run(`INSERT INTO producers (id, email, name, business_name, role, status, fee_pct) VALUES (1, $1, $2, $3, 'owner', 'active', 0) ON CONFLICT DO NOTHING`,
+      [email, "Adelmo Jorge", String(st.business_name || "MidasPay")]);
+    await run(`SELECT setval(pg_get_serial_sequence('producers','id'), GREATEST((SELECT MAX(id) FROM producers), 1))`);
+  }
   // O pixel antigo (PCL) deixou de ser usado: os produtos passam a usar o pixel principal das Definições → Rastreamento
   await run(`UPDATE products SET pixels = pixels - 'facebook' WHERE pixels->>'facebook' = '1066925756024597'`);
   await run(`INSERT INTO settings(key, value) VALUES ('schema_v', $1::text::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [String(SCHEMA_V)]);
@@ -254,6 +391,43 @@ export async function getSettings() {
   for (const r of rows) s[r.key] = r.value;
   if (!s.notify_email && process.env.NOTIFY_EMAIL) s.notify_email = process.env.NOTIFY_EMAIL;
   return s;
+}
+
+// Definições efetivas de um produtor (pixel, notificações…). O dono continua a usar a tabela settings.
+export async function producerSettings(pid) {
+  const g = await getSettings();
+  pid = Number(pid) || 1;
+  const p = await one(`SELECT * FROM producers WHERE id = $1`, [pid]);
+  if (pid === 1) return { ...PRODUCER_DEFAULTS, ...g, _pid: 1, _producer: p, business_name: g.business_name || (p && p.business_name) || "" };
+  if (!p) throw Object.assign(new Error("Conta não encontrada."), { status: 404 });
+  const own = p.settings || {};
+  return {
+    ...PRODUCER_DEFAULTS, ...own, _pid: pid, _producer: p,
+    business_name: p.business_name || p.name,
+    notify_email: own.notify_email || p.email,
+    // pagamento: é sempre a MidasPay que recebe (entidade/referência da plataforma)
+    entity: g.entity, reference: g.reference, reference_hours: g.reference_hours,
+  };
+}
+
+export async function setProducerSettings(pid, patch) {
+  pid = Number(pid) || 1;
+  const allowed = Object.keys(PRODUCER_DEFAULTS);
+  const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k) || k === "business_name"));
+  if ("business_name" in clean) {
+    await q(`UPDATE producers SET business_name = $1 WHERE id = $2`, [clean.business_name, pid]);
+    if (pid !== 1) delete clean.business_name;
+  }
+  if (pid === 1) return setSettings(clean);
+  await q(`UPDATE producers SET settings = settings || $1::text::jsonb WHERE id = $2`, [JSON.stringify(clean), pid]);
+}
+
+// Taxa da MidasPay para um produtor (percentagem + valor fixo)
+export function feeFor(total, producer, g) {
+  if (!(total > 0)) return 0;
+  const pct = producer && producer.fee_pct !== null && producer.fee_pct !== undefined ? Number(producer.fee_pct) : Number(g.platform_fee_pct) || 0;
+  const fixed = producer && Number(producer.fee_pct) === 0 && producer.role === "owner" ? 0 : Number(g.platform_fee_fixed) || 0;
+  return Math.min(total, Math.round((total * pct) / 100) + fixed);
 }
 
 export async function setSettings(patch) {

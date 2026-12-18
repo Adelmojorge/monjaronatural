@@ -161,3 +161,25 @@ button,input{font:inherit;color:inherit}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.seal-c,.seal-p{stroke-dashoffset:0}}
 @media (min-width:560px){.shell{padding-top:24px}}
+/* Cupão */
+.coupon{margin:12px 0 0}
+.coupon-open{background:none;border:0;padding:4px 0;font:inherit;font-weight:700;color:#8A6416;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.coupon-row{display:flex;gap:8px}
+.coupon-row input{flex:1;min-width:0;height:48px;border:1.5px solid #E2DED4;border-radius:12px;padding:0 14px;font:inherit;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#fff}
+.coupon-row input:focus{outline:none;border-color:#1C1712}
+.coupon-row button{height:48px;padding:0 18px;border:0;border-radius:12px;background:#1C1712;color:#F2D27A;font:inherit;font-weight:800;cursor:pointer}
+.coupon-msg{margin:6px 0 0;font-size:13.5px;font-weight:600;min-height:0}
+.coupon-msg.ok{color:#1F8A4C}.coupon-msg.bad{color:#C0392B}
+.total span small{display:block;font-size:12.5px;font-weight:700;color:#1F8A4C;margin-top:2px}
+.total strong s{font-size:15px;color:#9A9384;font-weight:600;margin-right:4px}
+/* Pagamento automático */
+.auto{display:flex;gap:14px;align-items:flex-start;background:#F1FAF4;border:1.5px solid #BFE3CC;border-radius:16px;padding:16px;margin:14px 0}
+.auto p{margin:0;font-size:14.5px;line-height:1.5;color:#2D4A38}
+.pulse{width:14px;height:14px;border-radius:50%;background:#1F8A4C;flex:none;margin-top:4px;box-shadow:0 0 0 0 rgba(31,138,76,.5);animation:pp 1.6s infinite}
+@keyframes pp{70%{box-shadow:0 0 0 12px rgba(31,138,76,0)}100%{box-shadow:0 0 0 0 rgba(31,138,76,0)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+[data-el="uploadArea"].quiet .drop{min-height:0;padding:14px}
+.foot-seller{font-size:13px;color:#6B655B;margin:0 0 6px;text-align:center}
+.foot-seller a{color:inherit;font-weight:700}
+.total{gap:12px}
+.total strong{white-space:nowrap;text-align:right}

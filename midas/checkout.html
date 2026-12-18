@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#F4F3EF">
   <link rel="icon" type="image/png" href="/protocolo-monjaro-favicon.png">
   <link rel="preload" href="/midas/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/midas/checkout.css?v=2">
+  <link rel="stylesheet" href="/midas/checkout.css?v=3">
 </head>
 <body>
   <main class="shell" id="app" aria-live="polite">
@@ -57,7 +57,16 @@
           <p class="bumps-h">Antes de concluir, vê isto:</p>
         </div>
 
-        <div class="total"><span>Total a pagar</span><strong data-el="total"></strong></div>
+        <div class="coupon" data-el="couponBox" hidden>
+          <button type="button" class="coupon-open" data-el="couponOpen">Tens um cupão de desconto?</button>
+          <div class="coupon-row" data-el="couponRow" hidden>
+            <input data-el="couponIn" placeholder="Código do cupão" autocapitalize="characters" autocomplete="off" maxlength="30" aria-label="Código do cupão">
+            <button type="button" data-el="couponApply">Aplicar</button>
+          </div>
+          <p class="coupon-msg" data-el="couponMsg" role="status"></p>
+        </div>
+
+        <div class="total"><span>Total a pagar<small data-el="discountLine" hidden></small></span><strong data-el="total"></strong></div>
 
         <button class="cta" type="submit" data-el="cta">
           <img src="/midas/multicaixa.jpg" alt="" width="34" height="34">
@@ -94,6 +103,10 @@
       </div>
       <p class="valid" data-el="valid"></p>
 
+      <div class="auto" data-el="autoArea" hidden>
+        <span class="pulse" aria-hidden="true"></span>
+        <p><b>À espera do teu pagamento…</b><br>Esta referência é só tua. Assim que pagares, confirmamos sozinhos em segundos e o acesso segue para o teu e-mail. Podes deixar esta página aberta.</p>
+      </div>
       <div data-el="uploadArea">
         <p class="next">Paga agora e envia o comprovativo: o acesso chega ao teu e-mail assim que confirmarmos.</p>
         <label class="drop" data-el="drop">
@@ -125,13 +138,14 @@
 
   <footer class="foot">
     <p class="foot-note" id="footNote"></p>
+    <p class="foot-seller" id="footSeller" hidden></p>
     <p class="foot-brand">
-      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z"/></svg> Pagamento por Multicaixa (EMIS)</span>
+      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z"/></svg> Multicaixa (EMIS) · Processado pela MidasPay</span>
     </p>
   </footer>
 
   <div class="toast" id="toast" role="status"></div>
-  <script src="/midas/t.js?v=1" data-page="checkout" data-pixel="manual"></script>
-  <script src="/midas/checkout.js?v=4"></script>
+  <script src="/midas/t.js?v=2" data-page="checkout" data-pixel="manual"></script>
+  <script src="/midas/checkout.js?v=5"></script>
 </body>
 </html>

@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4", ".json": "application/json", ".ico": "image/x-icon" };
-const handlers = { "/api/p": (await import(root + "/api/p.js")).default, "/api/admin": (await import(root + "/api/admin.js")).default };
+const handlers = { "/api/p": (await import(root + "/api/p.js")).default, "/api/admin": (await import(root + "/api/admin.js")).default,
+  "/api/aluno": (await import(root + "/api/aluno.js")).default, "/api/m": (await import(root + "/api/m.js")).default };
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x");
   let p = u.pathname;

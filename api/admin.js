@@ -1,10 +1,16 @@
-// API do painel Midas (protegida por sessão)
-import { q, one, getSettings, setSettings, expireOld, limited, hit, clearHits } from "./_lib/db.js";
-import { send, fail, readJson, readRaw, query, siteUrl, rid, clean, slugify, safeUrl, isEmail, kz, wrap } from "./_lib/util.js";
-import { passwordOk, sessionCookie, clearCookie, isAuthed, passwordStrength, clientIp, hashPassword, sha256 } from "./_lib/auth.js";
+// API do painel MidasPay (protegida por sessão). Cada produtor só vê e altera o que é seu.
+// A conta-dona (role "owner") vê ainda a área "Plataforma": confirmar pagamentos, produtores, saques e taxas.
+import { q, one, getSettings, setSettings, producerSettings, setProducerSettings, expireOld, limited, hit, clearHits } from "./_lib/db.js";
+import { send, fail, readJson, readRaw, query, siteUrl, rid, clean, slugify, safeUrl, isEmail, normPhone, kz, wrap } from "./_lib/util.js";
+import { passwordOk, passwordStrength, clientIp, sha256 } from "./_lib/auth.js";
+import { currentProducer, producerCookie, checkLogin, setPassword, bumpSession, publicProducer } from "./_lib/account.js";
+import { hashPassword } from "./_lib/auth.js";
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
-import { sendEmail, accessEmail, recoveryEmail, saleEmail, resetEmail } from "./_lib/email.js";
-import { capi, orderCustom, adAccountInfo, insights, splitNameId, utmParts } from "./_lib/meta.js";
+import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail } from "./_lib/email.js";
+import { capi, adAccountInfo, insights, utmParts } from "./_lib/meta.js";
+import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
+import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
+import { courseForProduct, courseTree, ytId } from "./_lib/courses.js";
 
 function resendHelp(err, to) {
   if (/own email|testing emails|verify a domain/i.test(err || "")) {
@@ -13,10 +19,15 @@ function resendHelp(err, to) {
   return "O Resend recusou o envio" + (err ? `: ${err}` : ". Confirma a chave e o remetente.");
 }
 
-const STATUSES = ["pending", "review", "paid", "cancelled", "expired"];
-const ORDER_COLS = `o.id, o.token, o.checkout_id, o.product_id, o.customer_name, o.customer_phone, o.customer_email, o.items, o.total, o.status,
-  (o.proof_file IS NOT NULL) AS has_proof, o.utm, o.notes, o.recovery_count, o.recovered_at, o.expires_at, o.proof_at, o.paid_at, o.cancelled_at, o.created_at,
-  o.affiliate_id, o.commission, (SELECT name FROM affiliates af WHERE af.id = o.affiliate_id) AS affiliate_name,
+const clearCookie = () => `midas_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+const STATUSES = ["pending", "review", "paid", "cancelled", "expired", "refunded"];
+const TYPES = ["curso", "ebook", "mentoria", "comunidade", "evento", "servico", "assinatura", "outro"];
+const DELIVERY = ["area", "link", "manual"];
+const ORDER_COLS = `o.id, o.token, o.checkout_id, o.product_id, o.producer_id, o.customer_name, o.customer_phone, o.customer_email, o.items, o.total, o.status,
+  (o.proof_file IS NOT NULL) AS has_proof, o.utm, o.notes, o.recovery_count, o.recovered_at, o.expires_at, o.proof_at, o.paid_at, o.cancelled_at, o.refunded_at, o.created_at,
+  o.affiliate_id, o.commission, o.discount, o.coupon, o.fee, o.pay_method, o.pay_entity, o.pay_ref,
+  (SELECT name FROM affiliates af WHERE af.id = o.affiliate_id) AS affiliate_name,
+  (SELECT COALESCE(NULLIF(business_name,''), name) FROM producers pr WHERE pr.id = o.producer_id) AS producer_name,
   p.name AS product_name, c.slug AS checkout_slug`;
 
 function cleanPixels(px = {}) {
@@ -41,6 +52,8 @@ function cleanCheckoutConfig(cfg = {}) {
     redirect_url: safeUrl(cfg.redirect_url),
     footer_note: clean(cfg.footer_note, 240),
     ask_email: cfg.ask_email !== false,
+    coupons: cfg.coupons !== false,
+    accent: /^#[0-9a-f]{6}$/i.test(cfg.accent || "") ? cfg.accent : "",
     bumps: (Array.isArray(cfg.bumps) ? cfg.bumps : []).slice(0, 3).map((b) => ({
       product_id: Number(b.product_id) || 0,
       title: clean(b.title, 80),
@@ -52,145 +65,221 @@ function cleanCheckoutConfig(cfg = {}) {
   };
 }
 
-async function deliverAccess(req, order) {
-  if (!order.customer_email) return;
-  const ids = (order.items || []).map((i) => i.product_id);
-  const products = await q(`SELECT name, delivery_url, delivery_note FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]);
-  const useful = products.filter((p) => p.delivery_url || p.delivery_note);
-  if (!useful.length) return;
-  await sendEmail({ to: order.customer_email, ...accessEmail({ site: siteUrl(req), order, products: useful }) });
+function cleanBank(b = {}) {
+  const iban = String(b.iban || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 34);
+  return { iban, holder: clean(b.holder, 120), bank: clean(b.bank, 60), express: normPhone(b.express || "").slice(0, 9) };
 }
+const ibanOk = (iban) => /^AO\d{23}$/.test(iban) || /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban);
 
 export default wrap(async (req, res) => {
   const qs = query(req);
   const a = qs.a;
   const M = req.method;
+  const ip = clientIp(req);
 
-  // ---------- Sessão ----------
+  // ---------- Entrar / criar conta ----------
   if (a === "login" && M === "POST") {
-    const ip = clientIp(req);
     if (await limited("login:" + ip, 8, 900)) return fail(res, 429, "Demasiadas tentativas. Por segurança, espera 15 minutos e tenta outra vez.");
     const b = await readJson(req);
-    const sp = await getSettings();
-    if (!passwordOk(b.password, sp.admin_pw_hash)) {
+    const p = await checkLogin(b.email, b.password);
+    if (!p) {
       await hit("login:" + ip);
       await new Promise((r) => setTimeout(r, 700));
-      return fail(res, 401, "Palavra-passe incorreta.");
+      return fail(res, 401, b.email ? "E-mail ou palavra-passe errados." : "Palavra-passe incorreta.");
     }
+    if (p.status === "blocked") return fail(res, 403, "Esta conta está suspensa. Fala com o suporte da MidasPay.");
     await clearHits("login:" + ip);
-    const s0 = await getSettings();
-    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, s0.session_v || 1) });
+    await q(`UPDATE producers SET last_login = now() WHERE id = $1`, [p.id]);
+    const v = p.id === 1 ? Number((await getSettings()).session_v || 1) : Number(p.session_v || 1);
+    return send(res, 200, { ok: true }, { "Set-Cookie": producerCookie(req, p.id, v) });
+  }
+  if (a === "register" && M === "POST") {
+    const g = await getSettings();
+    if (g.signup_open === false) return fail(res, 403, "As inscrições de novos produtores estão fechadas de momento.");
+    if (await limited("register:" + ip, 5, 3600)) return fail(res, 429, "Muitas contas criadas a partir desta ligação. Tenta mais tarde.");
+    const b = await readJson(req);
+    const name = clean(b.name, 100), email = clean(b.email, 160).toLowerCase(), phone = normPhone(b.phone), biz = clean(b.business_name, 80);
+    const pw = String(b.password || "");
+    if (name.length < 3 || !/\s/.test(name)) return fail(res, 400, "Escreve o teu nome e apelido.");
+    if (!isEmail(email)) return fail(res, 400, "Confirma o teu e-mail.");
+    if (phone && !/^9\d{8}$/.test(phone)) return fail(res, 400, "O WhatsApp tem 9 dígitos e começa por 9.");
+    if (pw.length < 8) return fail(res, 400, "A palavra-passe precisa de pelo menos 8 caracteres.");
+    if (await one(`SELECT id FROM producers WHERE lower(email) = $1`, [email])) return fail(res, 409, "Já existe uma conta com este e-mail. Entra ou recupera a palavra-passe.");
+    await hit("register:" + ip);
+    const [p] = await q(`INSERT INTO producers (email, name, business_name, phone, pw_hash, status, last_login) VALUES ($1,$2,$3,$4,$5,$6, now()) RETURNING *`,
+      [email, name, biz || name, phone, hashPassword(pw), g.signup_review ? "pending" : "active"]);
+    sendEmail({ to: email, ...welcomeEmail({ site: siteUrl(req), name }) }).catch(() => {});
+    if (g.notify_email) sendEmail({ to: g.notify_email, subject: `Novo produtor na MidasPay: ${biz || name}`, html: `<p><b>${name}</b> (${email}${phone ? ", " + phone : ""}) criou uma conta de produtor${g.signup_review ? " e aguarda aprovação" : ""}.</p>` }).catch(() => {});
+    return send(res, 200, { ok: true }, { "Set-Cookie": producerCookie(req, p.id, 1) });
   }
   if (a === "logout") return send(res, 200, { ok: true }, { "Set-Cookie": clearCookie() });
 
   // ---------- Recuperar a palavra-passe (link por e-mail, 30 min, uso único) ----------
   if (a === "reset_request" && M === "POST") {
-    const ip = clientIp(req);
-    if (await limited("reset:" + ip, 3, 3600) || await limited("reset:all", 8, 3600)) return fail(res, 429, "Já pediste vários links. Espera uma hora e verifica o teu e-mail (e a pasta de spam).");
+    if (await limited("reset:" + ip, 3, 3600) || await limited("reset:all", 12, 3600)) return fail(res, 429, "Já pediste vários links. Espera uma hora e verifica o teu e-mail (e a pasta de spam).");
     await hit("reset:" + ip); await hit("reset:all");
+    const b = await readJson(req);
+    const email = clean(b.email, 160).toLowerCase();
     const s = await getSettings();
-    const to = s.notify_email || process.env.ADMIN_EMAIL || "";
-    if (!to || !process.env.RESEND_API_KEY) return fail(res, 400, "Não há e-mail de recuperação configurado. Na Vercel, muda o ADMIN_PASSWORD e volta a publicar.");
+    const base = process.env.VERCEL ? (process.env.SITE_URL || siteUrl(req)).replace(/\/$/, "") : siteUrl(req);
+    const owner = await one(`SELECT email FROM producers WHERE id = 1`);
     const token = rid(32);
-    await setSettings({ reset_hash: sha256(token), reset_exp: Date.now() + 30 * 60 * 1000 });
-    const base = process.env.VERCEL ? (process.env.SITE_URL || "https://monjaronatural.vercel.app").replace(/\/$/, "") : siteUrl(req);
+    let to = "";
+    if (!email || (owner && owner.email === email)) {
+      to = s.notify_email || process.env.ADMIN_EMAIL || "";
+      if (!to || !process.env.RESEND_API_KEY) return fail(res, 400, "Não há e-mail de recuperação configurado. Na Vercel, muda o ADMIN_PASSWORD e volta a publicar.");
+      await setSettings({ reset_hash: sha256(token), reset_exp: Date.now() + 30 * 60 * 1000 });
+    } else {
+      const p = await one(`SELECT id, email FROM producers WHERE lower(email) = $1 AND id <> 1`, [email]);
+      if (!process.env.RESEND_API_KEY) return fail(res, 400, "O envio de e-mails ainda não está configurado. Fala com o suporte da MidasPay.");
+      // Não revelamos se o e-mail existe
+      if (!p) return send(res, 200, { ok: true, to: email });
+      await q(`UPDATE producers SET reset_hash = $1, reset_exp = $2 WHERE id = $3`, [sha256(token), Date.now() + 30 * 60 * 1000, p.id]);
+      to = p.email;
+    }
     const r = await sendEmail({ to, ...resetEmail({ site: base, link: `${base}/midas?reset=${token}` }) });
     if (!r.ok) return fail(res, 502, "Não foi possível enviar o e-mail agora. Tenta daqui a pouco.");
     const [u, d] = to.split("@");
     return send(res, 200, { ok: true, to: u.slice(0, 2) + "•••" + u.slice(-1) + "@" + d });
   }
   if (a === "reset_confirm" && M === "POST") {
-    const ip = clientIp(req);
     if (await limited("resetc:" + ip, 10, 900)) return fail(res, 429, "Demasiadas tentativas. Espera 15 minutos.");
     const b = await readJson(req);
+    const h = sha256(String(b.token || ""));
     const s = await getSettings();
-    const valid = s.reset_hash && Number(s.reset_exp) > Date.now() && sha256(String(b.token || "")) === s.reset_hash;
-    if (!valid) { await hit("resetc:" + ip); return fail(res, 400, "Este link já não é válido (expirou ou já foi usado). Pede um novo."); }
+    let p = null;
+    if (s.reset_hash && Number(s.reset_exp) > Date.now() && h === s.reset_hash) p = await one(`SELECT * FROM producers WHERE id = 1`);
+    else p = await one(`SELECT * FROM producers WHERE reset_hash = $1 AND reset_exp > $2 AND id <> 1`, [h, Date.now()]);
+    if (!p) { await hit("resetc:" + ip); return fail(res, 400, "Este link já não é válido (expirou ou já foi usado). Pede um novo."); }
     const pw = String(b.password || "");
-    if (pw.length < 10 || passwordStrength(pw) < 3) return fail(res, 400, "Usa pelo menos 10 caracteres, misturando maiúsculas, minúsculas, números ou símbolos.");
-    const v = (Number(s.session_v) || 1) + 1;
-    await setSettings({ admin_pw_hash: hashPassword(pw), admin_pw_score: passwordStrength(pw), reset_hash: "", reset_exp: 0, session_v: v });
+    if (p.id === 1 && (pw.length < 10 || passwordStrength(pw) < 3)) return fail(res, 400, "Usa pelo menos 10 caracteres, misturando maiúsculas, minúsculas, números ou símbolos.");
+    if (pw.length < 8) return fail(res, 400, "Usa pelo menos 8 caracteres.");
+    const v = await setPassword(p, pw);
     await clearHits("login:" + ip);
-    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
+    return send(res, 200, { ok: true }, { "Set-Cookie": producerCookie(req, p.id, v) });
+  }
+  if (a === "platform_public") {
+    const g = await getSettings();
+    return send(res, 200, { signup_open: g.signup_open !== false, fee_pct: Number(g.platform_fee_pct) || 0, fee_fixed: Number(g.platform_fee_fixed) || 0, release_days: Number(g.release_days) || 0, whatsapp: g.platform_whatsapp || "" }, { "Cache-Control": "public, max-age=120" });
   }
 
-  const S0 = await getSettings();
-  if (!isAuthed(req, S0.session_v || 1)) return fail(res, 401, "Sessão terminada. Entra novamente.");
+  // ======================================================================
+  const me = await currentProducer(req);
+  if (!me) return fail(res, 401, "Sessão terminada. Entra novamente.");
+  const P = me.id;
+  const OWNER = me.role === "owner";
+  const S0 = await producerSettings(P);
+  const G = await getSettings();
+  const ownerOnly = () => { if (!OWNER) throw Object.assign(new Error("Só a administração da MidasPay pode fazer isto."), { status: 403 }); };
+
   if (a === "logout_all" && M === "POST") {
-    const v = (Number(S0.session_v) || 1) + 1;
-    await setSettings({ session_v: v });
-    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
+    const v = await bumpSession(me);
+    return send(res, 200, { ok: true }, { "Set-Cookie": producerCookie(req, P, v) });
   }
-  if (a === "me") return send(res, 200, { ok: true });
+  if (a === "me") {
+    const [prods, cks, area, paid] = await Promise.all([
+      one(`SELECT COUNT(*)::int AS n FROM products WHERE producer_id = $1`, [P]),
+      one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(visits),0)::int AS v FROM checkouts WHERE producer_id = $1`, [P]),
+      one(`SELECT COUNT(*)::int AS n FROM m_lessons l JOIN m_modules m ON m.id = l.module_id JOIN m_courses c ON c.id = m.course_id WHERE c.producer_id = $1`, [P]),
+      one(`SELECT COUNT(*)::int AS n FROM orders WHERE producer_id = $1 AND status = 'paid'`, [P]),
+    ]);
+    const delivers = await one(`SELECT COUNT(*)::int AS n FROM products WHERE producer_id = $1 AND (delivery <> 'area' OR delivery_url <> '' OR delivery_note <> '')`, [P]);
+    const bank = me.bank || {};
+    return send(res, 200, {
+      ok: true, producer: publicProducer(me),
+      onboarding: { product: prods.n > 0, content: area.n > 0 || delivers.n > 0, checkout: cks.v > 0 || paid.n > 0, bank: !!bank.iban, first_sale: paid.n > 0 },
+      platform: { fee_pct: me.fee_pct !== null && me.fee_pct !== undefined ? Number(me.fee_pct) : Number(G.platform_fee_pct) || 0, fee_fixed: OWNER ? 0 : Number(G.platform_fee_fixed) || 0, release_days: Number(G.release_days) || 0, auto_pay: ppEnabled(), whatsapp: G.platform_whatsapp || "" },
+    });
+  }
   if (a === "password_change" && M === "POST") {
-    const ip = clientIp(req);
     if (await limited("login:" + ip, 8, 900)) return fail(res, 429, "Demasiadas tentativas. Espera 15 minutos.");
     const b = await readJson(req);
-    if (!passwordOk(b.current, S0.admin_pw_hash)) { await hit("login:" + ip); return fail(res, 400, "A palavra-passe atual está errada."); }
+    const ok = P === 1 ? passwordOk(b.current, G.admin_pw_hash) : (() => { try { return passwordOk(b.current, me.pw_hash); } catch { return false; } })();
+    if (!ok) { await hit("login:" + ip); return fail(res, 400, "A palavra-passe atual está errada."); }
     const pw = String(b.password || "");
     if (pw.length < 10 || passwordStrength(pw) < 3) return fail(res, 400, "Usa pelo menos 10 caracteres, misturando maiúsculas, minúsculas, números ou símbolos.");
-    const v = (Number(S0.session_v) || 1) + 1;
-    await setSettings({ admin_pw_hash: hashPassword(pw), admin_pw_score: passwordStrength(pw), reset_hash: "", reset_exp: 0, session_v: v });
-    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, v) });
+    const v = await setPassword(me, pw);
+    return send(res, 200, { ok: true }, { "Set-Cookie": producerCookie(req, P, v) });
+  }
+  if (a === "profile_save" && M === "POST") {
+    const b = await readJson(req);
+    const name = clean(b.name, 100), phone = normPhone(b.phone);
+    if (name.length < 3) return fail(res, 400, "Escreve o teu nome.");
+    if (phone && !/^9\d{8}$/.test(phone)) return fail(res, 400, "O WhatsApp tem 9 dígitos e começa por 9.");
+    let email = me.email;
+    if (b.email !== undefined) {
+      email = clean(b.email, 160).toLowerCase();
+      if (!isEmail(email)) return fail(res, 400, "Confirma o e-mail.");
+      const clash = await one(`SELECT id FROM producers WHERE lower(email) = $1 AND id <> $2`, [email, P]);
+      if (clash) return fail(res, 409, "Já existe outra conta com este e-mail.");
+    }
+    const [p] = await q(`UPDATE producers SET name = $1, phone = $2, email = $3 WHERE id = $4 RETURNING *`, [name, phone, email, P]);
+    return send(res, 200, publicProducer(p));
   }
 
   // ---------- Estado da configuração ----------
   if (a === "health") {
     let db = true;
     try { await q("SELECT 1"); } catch { db = false; }
-    const s = db ? await getSettings() : {};
-    return send(res, 200, { db, pw_strength: s.admin_pw_hash ? Number(s.admin_pw_score) || 0 : passwordStrength(), resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>", notify_email: s.notify_email || "", site: siteUrl(req) });
+    return send(res, 200, {
+      db, owner: OWNER,
+      pw_strength: P === 1 ? (G.admin_pw_hash ? Number(G.admin_pw_score) || 0 : passwordStrength()) : 5,
+      resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>",
+      notify_email: S0.notify_email || "", site: siteUrl(req), proxypay: ppEnabled(), proxypay_entity: ppEnabled() ? ppEntity() : "",
+      proxypay_sandbox: !!process.env.PROXYPAY_SANDBOX,
+    });
   }
 
   // ---------- Dashboard ----------
   if (a === "stats") {
     await expireOld();
+    syncProxyPay(req).catch(() => {});
     const days = Math.max(1, Math.min(365, Number(qs.days) || 30));
     const since = `now() - interval '${days} days'`;
-    const counts = await q(`SELECT status, COUNT(*)::int AS n, COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE created_at >= ${since} GROUP BY status`);
+    const counts = await q(`SELECT status, COUNT(*)::int AS n, COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE producer_id = $1 AND created_at >= ${since} GROUP BY status`, [P]);
     const series = await q(
       `WITH d AS (SELECT generate_series((now() AT TIME ZONE 'Africa/Luanda')::date - ${Math.min(days, 60) - 1}, (now() AT TIME ZONE 'Africa/Luanda')::date, '1 day')::date AS day)
        SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-              COALESCE((SELECT SUM(total) FROM orders WHERE status='paid' AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = d.day),0)::bigint AS revenue,
-              COALESCE((SELECT COUNT(*) FROM orders WHERE (created_at AT TIME ZONE 'Africa/Luanda')::date = d.day),0)::int AS orders
-         FROM d ORDER BY d.day`);
+              COALESCE((SELECT SUM(total) FROM orders WHERE producer_id = $1 AND status='paid' AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = d.day),0)::bigint AS revenue,
+              COALESCE((SELECT COUNT(*) FROM orders WHERE producer_id = $1 AND (created_at AT TIME ZONE 'Africa/Luanda')::date = d.day),0)::int AS orders
+         FROM d ORDER BY d.day`, [P]);
     const top = await q(
       `SELECT p.name, COUNT(*)::int AS n, SUM(o.total)::bigint AS v FROM orders o JOIN products p ON p.id = o.product_id
-        WHERE o.status='paid' AND o.created_at >= ${since} GROUP BY p.name ORDER BY v DESC LIMIT 5`);
-    const visits = await one(`SELECT COALESCE(SUM(visits),0)::int AS v FROM checkouts`);
-    const recent = await q(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id ORDER BY o.created_at DESC LIMIT 6`);
+        WHERE o.producer_id = $1 AND o.status='paid' AND o.created_at >= ${since} GROUP BY p.name ORDER BY v DESC LIMIT 5`, [P]);
+    const visits = await one(`SELECT COALESCE(SUM(visits),0)::int AS v FROM checkouts WHERE producer_id = $1`, [P]);
+    const recent = await q(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.producer_id = $1 ORDER BY o.created_at DESC LIMIT 6`, [P]);
     const by = Object.fromEntries(STATUSES.map((s) => [s, { n: 0, v: 0 }]));
     for (const r of counts) by[r.status] = { n: r.n, v: Number(r.v) };
-    return send(res, 200, { days, by, series: series.map((r) => ({ ...r, revenue: Number(r.revenue) })), top: top.map((t) => ({ ...t, v: Number(t.v) })), visits: visits.v, recent });
+    const fin = await finance(P);
+    return send(res, 200, { days, by, series: series.map((r) => ({ ...r, revenue: Number(r.revenue) })), top: top.map((t) => ({ ...t, v: Number(t.v) })), visits: visits.v, recent, balance: { available: fin.available, pending: fin.pending } });
   }
 
   // ---------- Meta: testes, registo e campanhas ----------
   if (a === "meta_test" && M === "POST") {
     const out = {};
     if (S0.meta_pixel_id && S0.meta_capi_token) {
-      const r = await capi({ event: "PageView", eventId: "test_" + rid(6), tracking: { ip: clientIp(req), ua: String(req.headers["user-agent"] || "") }, url: siteUrl(req) + "/", settings: S0 });
+      const r = await capi({ event: "PageView", eventId: "test_" + rid(6), tracking: { ip, ua: String(req.headers["user-agent"] || "") }, url: siteUrl(req) + "/", settings: S0 });
       out.capi = r.ok ? "Ligação OK: a Meta recebeu o evento de teste." : "Erro: " + r.detail;
     } else out.capi = "Falta o ID do pixel ou o token da API de Conversões.";
     if (S0.meta_ads_token && S0.meta_ad_account) {
       try {
         const acc = await adAccountInfo(S0);
-        await setSettings({ meta_currency: acc.currency || "" });
+        await setProducerSettings(P, { meta_currency: acc.currency || "" });
         out.ads = `Conta "${acc.name}" ligada (moeda ${acc.currency}).`;
         out.currency = acc.currency;
       } catch (e) { out.ads = e.message; }
     } else out.ads = "Falta a conta de anúncios ou o token de leitura.";
     return send(res, 200, out);
   }
-  if (a === "capi_log") return send(res, 200, await q(`SELECT at, event, order_id, ok, detail FROM capi_log ORDER BY id DESC LIMIT 40`));
+  if (a === "capi_log") return send(res, 200, await q(`SELECT at, event, order_id, ok, detail FROM capi_log WHERE producer_id = $1 ORDER BY id DESC LIMIT 40`, [P]));
   if (a === "campaigns") {
     const level = ["campaign", "adset", "ad"].includes(qs.level) ? qs.level : "campaign";
     const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
     const until = /^\d{4}-\d{2}-\d{2}$/.test(qs.until || "") ? qs.until : today;
     const since = /^\d{4}-\d{2}-\d{2}$/.test(qs.since || "") ? qs.since : new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
-    const key = { campaign: "utm_campaign", adset: "utm_medium", ad: "utm_content" }[level];
-    const orders = await q(`SELECT id, status, total, utm FROM orders WHERE (created_at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date`, [since, until]);
+    const orders = await q(`SELECT id, status, total, utm FROM orders WHERE producer_id = $3 AND (created_at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date`, [since, until, P]);
     const vcol = { campaign: "campaign", adset: "adset", ad: "ad" }[level];
-    const vis = await q(`SELECT ${vcol} AS k, page, COUNT(*)::int AS n FROM visits WHERE (at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date GROUP BY 1,2`, [since, until]);
+    const vis = await q(`SELECT ${vcol} AS k, page, COUNT(*)::int AS n FROM visits WHERE producer_id = $3 AND (at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date GROUP BY 1,2`, [since, until, P]);
     const rows = new Map();
     const row = (k, name, parent) => {
       if (!rows.has(k)) rows.set(k, { key: k, id: /^\d{8,}$/.test(k) ? k : "", name: name || "", parent: parent || "", vsl: 0, checkout: 0, orders: 0, paid: 0, revenue: 0, pending: 0, spend: 0, impressions: 0, clicks: 0 });
@@ -210,7 +299,7 @@ export default wrap(async (req, res) => {
       if (v.page === "vsl") r.vsl += v.n;
       if (v.page === "checkout") r.checkout += v.n;
     }
-    let spendInfo = { connected: !!(S0.meta_ads_token && S0.meta_ad_account), currency: S0.meta_currency || "", fx: Number(S0.fx_rate) || 0, error: "" };
+    const spendInfo = { connected: !!(S0.meta_ads_token && S0.meta_ad_account), currency: S0.meta_currency || "", fx: Number(S0.fx_rate) || 0, error: "" };
     if (spendInfo.connected) {
       try {
         const data = await insights(S0, level, since, until);
@@ -236,67 +325,93 @@ export default wrap(async (req, res) => {
 
   // ---------- Jornada de Midas ----------
   if (a === "journey") {
-    const r = await one(`SELECT COALESCE(SUM(total),0)::bigint AS v, COUNT(*)::int AS n, MIN(paid_at) AS first FROM orders WHERE status='paid'`);
-    const best = await one(`SELECT COALESCE(MAX(d.v),0)::bigint AS v FROM (SELECT SUM(total) AS v FROM orders WHERE status='paid' GROUP BY (paid_at AT TIME ZONE 'Africa/Luanda')::date) d`);
-    const today = await one(`SELECT COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE status='paid' AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = (now() AT TIME ZONE 'Africa/Luanda')::date`);
+    const r = await one(`SELECT COALESCE(SUM(total),0)::bigint AS v, COUNT(*)::int AS n, MIN(paid_at) AS first FROM orders WHERE status='paid' AND producer_id = $1`, [P]);
+    const best = await one(`SELECT COALESCE(MAX(d.v),0)::bigint AS v FROM (SELECT SUM(total) AS v FROM orders WHERE status='paid' AND producer_id = $1 GROUP BY (paid_at AT TIME ZONE 'Africa/Luanda')::date) d`, [P]);
+    const today = await one(`SELECT COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE status='paid' AND producer_id = $1 AND (paid_at AT TIME ZONE 'Africa/Luanda')::date = (now() AT TIME ZONE 'Africa/Luanda')::date`, [P]);
     return send(res, 200, { total: Number(r.v), sales: r.n, first_sale: r.first, best_day: Number(best.v), today: Number(today.v), seen: Array.isArray(S0.milestones_seen) ? S0.milestones_seen : [] });
   }
   if (a === "journey_seen" && M === "POST") {
     const b = await readJson(req);
     const seen = new Set(Array.isArray(S0.milestones_seen) ? S0.milestones_seen : []);
     for (const m of (Array.isArray(b.ids) ? b.ids : [])) seen.add(clean(m, 20));
-    await setSettings({ milestones_seen: [...seen] });
+    await setProducerSettings(P, { milestones_seen: [...seen] });
     return send(res, 200, { ok: true });
   }
 
   // ---------- Afiliados ----------
   if (a === "affiliates") {
-    const rows = await q(`SELECT a.*,
+    const rows = await q(`SELECT a.id, a.code, a.token, a.name, a.phone, a.email, a.channel, a.commission_pct, a.status, a.created_at,
         COALESCE((SELECT COUNT(*) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid'),0)::int AS sales,
         COALESCE((SELECT SUM(total) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid'),0)::bigint AS revenue,
         COALESCE((SELECT SUM(commission) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid' AND o.commission_paid_at IS NULL),0)::bigint AS due,
         COALESCE((SELECT SUM(commission) FROM orders o WHERE o.affiliate_id=a.id AND o.status='paid' AND o.commission_paid_at IS NOT NULL),0)::bigint AS paid_out
-      FROM affiliates a ORDER BY CASE a.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, a.created_at DESC`);
-    return send(res, 200, { affiliates: rows.map((r) => ({ ...r, revenue: Number(r.revenue), due: Number(r.due), paid_out: Number(r.paid_out) })), default_pct: Number(S0.affiliate_pct) || 30, site: siteUrl(req) });
+      FROM affiliates a WHERE a.producer_id = $1 ORDER BY CASE a.status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, a.created_at DESC`, [P]);
+    const site = siteUrl(req);
+    return send(res, 200, { affiliates: rows.map((r) => ({ ...r, revenue: Number(r.revenue), due: Number(r.due), paid_out: Number(r.paid_out) })), default_pct: Number(S0.affiliate_pct) || 30, site,
+      signup_url: P === 1 ? `${site}/afiliados` : `${site}/afiliados?p=${P}`, can_payout: OWNER });
   }
   if (a === "affiliate_save" && M === "POST") {
     const b = await readJson(req);
     const pct = Math.max(0, Math.min(90, Math.round(Number(b.commission_pct) || 0)));
     const status = ["pending", "active", "blocked"].includes(b.status) ? b.status : "pending";
-    const [row] = await q(`UPDATE affiliates SET name=$1, phone=$2, email=$3, commission_pct=$4, status=$5 WHERE id=$6 RETURNING *`,
-      [clean(b.name, 120), clean(b.phone, 20).replace(/\D/g, ""), clean(b.email, 160), pct, status, b.id]);
+    const [row] = await q(`UPDATE affiliates SET name=$1, phone=$2, email=$3, commission_pct=$4, status=$5 WHERE id=$6 AND producer_id=$7 RETURNING id, code, token, name, phone, email, commission_pct, status`,
+      [clean(b.name, 120), clean(b.phone, 20).replace(/\D/g, ""), clean(b.email, 160), pct, status, b.id, P]);
     if (!row) return fail(res, 404, "Afiliado não encontrado.");
     return send(res, 200, row);
   }
   if (a === "affiliate_payout" && M === "POST") {
+    ownerOnly();
     const b = await readJson(req);
     const r = await q(`UPDATE orders SET commission_paid_at = now() WHERE affiliate_id=$1 AND status='paid' AND commission_paid_at IS NULL RETURNING commission`, [b.id]);
     return send(res, 200, { ok: true, total: r.reduce((t, x) => t + x.commission, 0) });
   }
   if (a === "affiliate_delete" && M === "POST") {
     const b = await readJson(req);
-    await q(`DELETE FROM affiliates WHERE id=$1`, [b.id]);
+    await q(`DELETE FROM affiliates WHERE id=$1 AND producer_id=$2`, [b.id, P]);
     return send(res, 200, { ok: true });
   }
 
   // ---------- Vendas ----------
+  // scope=all (só o dono): pedidos de todos os produtores, para confirmar pagamentos
+  const ALL = OWNER && qs.scope === "all";
   if (a === "orders") {
     await expireOld();
+    syncProxyPay(req).catch(() => {});
     const where = [], params = [];
+    if (!ALL) { params.push(P); where.push(`o.producer_id = $${params.length}`); }
     if (STATUSES.includes(qs.status)) { params.push(qs.status); where.push(`o.status = $${params.length}`); }
     if (qs.q) { params.push("%" + clean(qs.q, 80) + "%"); where.push(`(o.id ILIKE $${params.length} OR o.customer_name ILIKE $${params.length} OR o.customer_phone ILIKE $${params.length} OR o.customer_email ILIKE $${params.length})`); }
+    if (qs.product) { params.push(Number(qs.product) || 0); where.push(`(o.product_id = $${params.length} OR o.items @> ('[{"product_id":' || $${params.length} || '}]')::jsonb)`); }
     const page = Math.max(0, Number(qs.page) || 0);
     const rows = await q(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id
       ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY o.created_at DESC LIMIT 50 OFFSET ${page * 50}`, params);
-    const counts = await q(`SELECT status, COUNT(*)::int AS n FROM orders GROUP BY status`);
-    return send(res, 200, { orders: rows, counts: Object.fromEntries(counts.map((c) => [c.status, c.n])) });
+    const counts = ALL ? await q(`SELECT status, COUNT(*)::int AS n FROM orders GROUP BY status`) : await q(`SELECT status, COUNT(*)::int AS n FROM orders WHERE producer_id = $1 GROUP BY status`, [P]);
+    return send(res, 200, { orders: rows, counts: Object.fromEntries(counts.map((c) => [c.status, c.n])), can_confirm: OWNER });
   }
+  if (a === "orders_csv") {
+    const rows = await q(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id
+      WHERE o.producer_id = $1 ORDER BY o.created_at DESC LIMIT 5000`, [P]);
+    const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const head = ["Pedido", "Data", "Estado", "Cliente", "Telefone", "E-mail", "Produto", "Cupão", "Desconto", "Total", "Taxa MidasPay", "Comissão", "Líquido", "Afiliado", "utm_source", "utm_campaign"];
+    const lines = rows.map((o) => [o.id, new Date(o.created_at).toISOString(), o.status, o.customer_name, o.customer_phone, o.customer_email, (o.items || []).map((i) => i.name).join(" + "),
+      o.coupon, o.discount, o.total, o.fee, o.commission, o.total - o.fee - o.commission, o.affiliate_name || "", (o.utm || {}).utm_source || "", (o.utm || {}).utm_campaign || ""].map(cell).join(";"));
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="vendas-midaspay.csv"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.end("\ufeff" + [head.map(cell).join(";"), ...lines].join("\n"));
+  }
+  const ownOrder = async (id) => {
+    const o = await one(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id = $1`, [id]);
+    if (!o || (!OWNER && o.producer_id !== P)) throw Object.assign(new Error("Pedido não encontrado."), { status: 404 });
+    return o;
+  };
   if (a === "order") {
-    const o = await one(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id = $1`, [qs.id]);
-    if (!o) return fail(res, 404, "Pedido não encontrado.");
-    return send(res, 200, o);
+    const o = await ownOrder(String(qs.id || ""));
+    return send(res, 200, { ...o, can_confirm: OWNER, mine: o.producer_id === P });
   }
   if (a === "proof") {
+    await ownOrder(String(qs.id || ""));
     const o = await one(`SELECT proof_file FROM orders WHERE id = $1`, [qs.id]);
     const f = o && o.proof_file ? await one(`SELECT mime, data FROM files WHERE id = $1`, [o.proof_file]) : null;
     if (!f) return fail(res, 404, "Este pedido não tem comprovativo.");
@@ -309,23 +424,34 @@ export default wrap(async (req, res) => {
   if (a === "order_status" && M === "POST") {
     const b = await readJson(req);
     const to = b.status;
-    if (!["paid", "cancelled", "pending", "review"].includes(to)) return fail(res, 400, "Estado inválido.");
-    const cur = await one(`SELECT status FROM orders WHERE id = $1`, [b.id]);
-    if (!cur) return fail(res, 404, "Pedido não encontrado.");
-    const extra = to === "paid" ? ", paid_at = now(), cancelled_at = NULL" : to === "cancelled" ? ", cancelled_at = now()" : ", paid_at = NULL, cancelled_at = NULL, expires_at = GREATEST(expires_at, now() + interval '24 hours')";
-    const [o] = await q(`UPDATE orders SET status = $1 ${extra} WHERE id = $2 RETURNING *`, [to, b.id]);
-    if (to === "paid" && cur.status !== "paid") {
-      await Promise.all([
-        deliverAccess(req, o), fire("order.paid", o),
-        capi({ event: "Purchase", eventId: "pur_" + o.id, order: o, tracking: o.tracking || {}, customData: orderCustom(o, S0), url: (o.tracking || {}).url, settings: S0 }),
-      ]);
+    if (!["paid", "cancelled", "pending", "review", "refunded"].includes(to)) return fail(res, 400, "Estado inválido.");
+    const cur = await ownOrder(String(b.id || ""));
+    // Quem recebe o dinheiro é a MidasPay: só a administração confirma, reabre ou reembolsa.
+    if (!OWNER && !(to === "cancelled" && ["pending", "expired"].includes(cur.status))) return fail(res, 403, "A confirmação dos pagamentos é feita pela MidasPay. Podes cancelar apenas pedidos ainda por pagar.");
+    if (to === "paid") {
+      await markPaid(req, cur.id);
+      return send(res, 200, { ok: true, status: "paid" });
     }
+    if (to === "refunded" && cur.status !== "paid") return fail(res, 400, "Só se reembolsa uma venda paga.");
+    const extra = to === "cancelled" ? ", cancelled_at = now()" : to === "refunded" ? ", refunded_at = now()" : ", paid_at = NULL, cancelled_at = NULL, refunded_at = NULL, expires_at = GREATEST(expires_at, now() + interval '24 hours')";
+    const [o] = await q(`UPDATE orders SET status = $1 ${extra} WHERE id = $2 RETURNING *`, [to, cur.id]);
     if (to === "cancelled" && cur.status !== "cancelled") await fire("order.cancelled", o);
+    if (to === "refunded") await fire("order.refunded", o);
     return send(res, 200, { ok: true, status: o.status });
   }
   if (a === "order_note" && M === "POST") {
     const b = await readJson(req);
-    await q(`UPDATE orders SET notes = $1 WHERE id = $2`, [clean(b.notes, 1000), b.id]);
+    const o = await ownOrder(String(b.id || ""));
+    await q(`UPDATE orders SET notes = $1 WHERE id = $2`, [clean(b.notes, 1000), o.id]);
+    return send(res, 200, { ok: true });
+  }
+  if (a === "order_resend" && M === "POST") {
+    const b = await readJson(req);
+    const o = await ownOrder(String(b.id || ""));
+    if (o.status !== "paid") return fail(res, 400, "Só se reenvia o acesso de vendas pagas.");
+    if (!process.env.RESEND_API_KEY) return fail(res, 400, "O envio de e-mails não está configurado.");
+    const { deliverAccess } = await import("./_lib/orders.js");
+    await deliverAccess(siteUrl(req), o);
     return send(res, 200, { ok: true });
   }
 
@@ -333,67 +459,195 @@ export default wrap(async (req, res) => {
   if (a === "recovery") {
     await expireOld();
     const rows = await q(`SELECT ${ORDER_COLS} FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id
-      WHERE o.status IN ('pending','expired') AND o.created_at >= now() - interval '30 days' ORDER BY o.created_at DESC LIMIT 200`);
-    const rec = await one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE recovered_at IS NOT NULL AND status='paid'`);
-    const s = await getSettings();
-    return send(res, 200, { orders: rows, recovered: { n: rec.n, v: Number(rec.v) }, template: s.recovery_message, entity: s.entity, reference: s.reference, site: siteUrl(req) });
+      WHERE o.producer_id = $1 AND o.status IN ('pending','expired') AND o.created_at >= now() - interval '30 days' ORDER BY o.created_at DESC LIMIT 200`, [P]);
+    const rec = await one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total),0)::bigint AS v FROM orders WHERE producer_id = $1 AND recovered_at IS NOT NULL AND status='paid'`, [P]);
+    return send(res, 200, { orders: rows, recovered: { n: rec.n, v: Number(rec.v) }, template: S0.recovery_message, entity: G.entity, reference: G.reference, site: siteUrl(req) });
   }
   if (a === "recovery_touch" && M === "POST") {
     const b = await readJson(req);
     // Ao contactar, reabre o pedido por mais 24 h para o cliente poder pagar
     await q(`UPDATE orders SET recovery_count = recovery_count + 1, recovered_at = now(),
               status = CASE WHEN status='expired' THEN 'pending' ELSE status END,
-              expires_at = GREATEST(expires_at, now() + interval '24 hours') WHERE id = $1`, [b.id]);
+              expires_at = GREATEST(expires_at, now() + interval '24 hours') WHERE id = $1 AND producer_id = $2`, [b.id, P]);
     return send(res, 200, { ok: true });
   }
   if (a === "recovery_email" && M === "POST") {
     if (!process.env.RESEND_API_KEY) return fail(res, 400, "Configura o RESEND_API_KEY para enviar e-mails.");
     const b = await readJson(req);
-    const o = await one(`SELECT o.*, p.name AS product_name, c.slug AS checkout_slug FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id=$1`, [b.id]);
+    const o = await one(`SELECT o.*, p.name AS product_name, c.slug AS checkout_slug FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id=$1 AND o.producer_id=$2`, [b.id, P]);
     if (!o || !isEmail(o.customer_email)) return fail(res, 400, "Este pedido não tem e-mail válido.");
-    const s = await getSettings();
     const site = siteUrl(req);
     const link = `${site}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
     await q(`UPDATE orders SET recovery_count = recovery_count + 1, recovered_at = now(), status = CASE WHEN status='expired' THEN 'pending' ELSE status END, expires_at = GREATEST(expires_at, now() + interval '24 hours') WHERE id=$1`, [o.id]);
-    const r = await sendEmail({ to: o.customer_email, ...recoveryEmail({ site, order: o, productName: o.product_name || "o teu produto", link, entity: s.entity, reference: s.reference }) });
+    const r = await sendEmail({ to: o.customer_email, ...recoveryEmail({ site, order: o, productName: o.product_name || "o teu produto", link, entity: o.pay_entity || G.entity, reference: o.pay_ref || G.reference }) });
     if (!r.ok) return fail(res, 502, resendHelp(r.error, o.customer_email));
     return send(res, 200, { ok: true });
   }
 
   // ---------- Produtos ----------
+  const ownProduct = async (id) => {
+    const p = await one(`SELECT * FROM products WHERE id = $1 AND producer_id = $2`, [Number(id) || 0, P]);
+    if (!p) throw Object.assign(new Error("Produto não encontrado."), { status: 404 });
+    return p;
+  };
   if (a === "products") {
-    const rows = await q(`SELECT p.*, (SELECT COUNT(*)::int FROM orders o WHERE o.product_id=p.id AND o.status='paid') AS sales FROM products p ORDER BY p.id`);
-    return send(res, 200, rows);
+    const rows = await q(`SELECT p.*, (SELECT COUNT(*)::int FROM orders o WHERE o.product_id=p.id AND o.status='paid') AS sales,
+        COALESCE((SELECT SUM(o.total)::bigint FROM orders o WHERE o.product_id=p.id AND o.status='paid'),0) AS revenue,
+        (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id=l.module_id JOIN m_courses c ON c.id=m.course_id WHERE (c.config->>'product_id')::int = p.id) AS lessons
+      FROM products p WHERE p.producer_id = $1 ORDER BY p.id`, [P]);
+    return send(res, 200, rows.map((r) => ({ ...r, revenue: Number(r.revenue) })));
   }
   if (a === "product_save" && M === "POST") {
     const b = await readJson(req);
     const name = clean(b.name, 120);
     if (!name) return fail(res, 400, "Dá um nome ao produto.");
-    const vals = [name, clean(b.description, 600), Math.max(0, Math.round(Number(b.price) || 0)), safeUrl(b.image_url), safeUrl(b.delivery_url), clean(b.delivery_note, 1500), b.active !== false];
+    const type = TYPES.includes(b.type) ? b.type : "curso";
+    const delivery = DELIVERY.includes(b.delivery) ? b.delivery : "link";
+    const vals = [name, clean(b.description, 600), Math.max(0, Math.round(Number(b.price) || 0)), safeUrl(b.image_url), safeUrl(b.delivery_url), clean(b.delivery_note, 1500), b.active !== false,
+      type, delivery, !!b.marketplace, Math.max(0, Math.min(90, Math.round(Number(b.aff_pct) || 0))), Math.max(0, Math.min(365, Math.round(Number(b.guarantee_days ?? 7)))), clean(b.category, 40)];
     let row;
     if (b.id) {
-      [row] = await q(`UPDATE products SET name=$1, description=$2, price=$3, image_url=$4, delivery_url=$5, delivery_note=$6, active=$7 WHERE id=$8 RETURNING *`, [...vals, b.id]);
+      await ownProduct(b.id);
+      [row] = await q(`UPDATE products SET name=$1, description=$2, price=$3, image_url=$4, delivery_url=$5, delivery_note=$6, active=$7, type=$8, delivery=$9, marketplace=$10, aff_pct=$11, guarantee_days=$12, category=$13
+        WHERE id=$14 AND producer_id=$15 RETURNING *`, [...vals, b.id, P]);
     } else {
-      [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, vals);
+      [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, producer_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`, [...vals, P]);
       // Cria logo um checkout para o produto novo (exceto produtos só para order bump)
       if (!b.no_checkout) {
-      let slug = slugify(name) || "produto";
-      if (await one(`SELECT 1 FROM checkouts WHERE slug=$1`, [slug])) slug += "-" + row.id;
-      await q(`INSERT INTO checkouts (slug, product_id, config) VALUES ($1,$2,$3::text::jsonb)`, [slug, row.id, JSON.stringify(cleanCheckoutConfig({ guarantee_days: 7, badges: ["No telemóvel", "Acesso imediato"] }))]);
+        let slug = slugify(name) || "produto";
+        if (await one(`SELECT 1 FROM checkouts WHERE slug=$1`, [slug])) slug += "-" + row.id;
+        await q(`INSERT INTO checkouts (slug, product_id, config, producer_id) VALUES ($1,$2,$3::text::jsonb,$4)`, [slug, row.id,
+          JSON.stringify(cleanCheckoutConfig({ guarantee_days: row.guarantee_days, badges: ["Acesso imediato", "Compra segura"] })), P]);
       }
     }
+    if (row.delivery === "area") await courseForProduct(row.id, { create: true, producerId: P, title: row.name });
     return send(res, 200, row);
   }
   if (a === "product_delete" && M === "POST") {
     const b = await readJson(req);
+    await ownProduct(b.id);
     const used = await one(`SELECT COUNT(*)::int AS n FROM orders WHERE product_id=$1`, [b.id]);
     if (used.n > 0) { await q(`UPDATE products SET active=false WHERE id=$1`, [b.id]); return send(res, 200, { ok: true, archived: true }); }
-    await q(`DELETE FROM products WHERE id=$1`, [b.id]);
+    await q(`DELETE FROM products WHERE id=$1 AND producer_id=$2`, [b.id, P]);
     return send(res, 200, { ok: true });
   }
   if (a === "pixels_save" && M === "POST") {
     const b = await readJson(req);
-    await q(`UPDATE products SET pixels=$1::text::jsonb WHERE id=$2`, [JSON.stringify(cleanPixels(b.pixels)), b.id]);
+    await q(`UPDATE products SET pixels=$1::text::jsonb WHERE id=$2 AND producer_id=$3`, [JSON.stringify(cleanPixels(b.pixels)), b.id, P]);
+    return send(res, 200, { ok: true });
+  }
+
+  // ---------- Área de membros (conteúdo do produto) ----------
+  const ownCourse = async (productId) => {
+    const p = await ownProduct(productId);
+    const c = await courseForProduct(p.id, { create: true, producerId: P, title: p.name });
+    if (c.producer_id !== P && !(OWNER && c.producer_id === 1)) throw Object.assign(new Error("Conteúdo não encontrado."), { status: 404 });
+    return { p, c };
+  };
+  const courseOut = async (productId) => {
+    const { p, c } = await ownCourse(productId);
+    const fresh = await one(`SELECT * FROM m_courses WHERE id = $1`, [c.id]);
+    const tree = await courseTree(fresh);
+    const students = await one(`SELECT COUNT(DISTINCT lower(customer_email))::int AS n FROM orders WHERE status='paid' AND customer_email <> '' AND (product_id = $1 OR items @> $2::text::jsonb)`, [p.id, JSON.stringify([{ product_id: p.id }])]);
+    return { product: { id: p.id, name: p.name, image_url: p.image_url, delivery: p.delivery }, course: tree, students: students.n };
+  };
+  if (a === "course") return send(res, 200, await courseOut(qs.product));
+  if (a === "course_save" && M === "POST") {
+    const b = await readJson(req);
+    const { c } = await ownCourse(b.product_id);
+    const cfg = { ...(c.config || {}) };
+    if ("tagline" in b) cfg.tagline = clean(b.tagline, 300);
+    if ("hero_url" in b) cfg.hero_url = safeUrl(b.hero_url);
+    if ("support_whatsapp" in b) cfg.support_whatsapp = String(b.support_whatsapp || "").replace(/\D/g, "").slice(0, 15);
+    await q(`UPDATE m_courses SET title = $1, config = $2::text::jsonb WHERE id = $3`, [clean(b.title, 120) || c.title, JSON.stringify(cfg), c.id]);
+    return send(res, 200, await courseOut(b.product_id));
+  }
+  if (a === "module_save" && M === "POST") {
+    const b = await readJson(req);
+    const { c } = await ownCourse(b.product_id);
+    const title = clean(b.title, 120);
+    if (title.length < 2) return fail(res, 400, "Escreve o título do módulo.");
+    const vals = [title, clean(b.subtitle, 200), safeUrl(b.cover_url)];
+    if (b.id) await q(`UPDATE m_modules SET title=$1, subtitle=$2, cover_url=$3 WHERE id=$4 AND course_id=$5`, [...vals, Number(b.id), c.id]);
+    else {
+      const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_modules WHERE course_id=$1`, [c.id]);
+      await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url) VALUES ($1,$2,$3,$4,$5)`, [c.id, mx.p + 1, ...vals]);
+    }
+    return send(res, 200, await courseOut(b.product_id));
+  }
+  if (a === "module_del" && M === "POST") {
+    const b = await readJson(req);
+    const { c } = await ownCourse(b.product_id);
+    await q(`DELETE FROM m_modules WHERE id = $1 AND course_id = $2`, [Number(b.id) || 0, c.id]);
+    return send(res, 200, await courseOut(b.product_id));
+  }
+  if (a === "lesson_save" && M === "POST") {
+    const b = await readJson(req);
+    const { c } = await ownCourse(b.product_id);
+    const title = clean(b.title, 160);
+    if (title.length < 2) return fail(res, 400, "Escreve o título da aula.");
+    const vurl = String(b.video || "").trim().slice(0, 500);
+    const yt = ytId(vurl);
+    if (vurl && !yt && !/^https:\/\//.test(vurl)) return fail(res, 400, "O link do vídeo tem de começar por https:// (YouTube, Vimeo, Panda, Bunny ou um ficheiro .mp4).");
+    const body = String(b.body || "").slice(0, 20000);
+    const vals = [title, body, yt, yt ? "" : vurl, clean(b.duration, 12), safeUrl(b.material_url)];
+    if (b.id) {
+      const own = await one(`SELECT l.id FROM m_lessons l JOIN m_modules m ON m.id = l.module_id WHERE l.id = $1 AND m.course_id = $2`, [Number(b.id), c.id]);
+      if (!own) return fail(res, 404, "Aula não encontrada.");
+      await q(`UPDATE m_lessons SET title=$1, body=$2, youtube_id=$3, video_url=$4, duration=$5, material_url=$6 WHERE id=$7`, [...vals, Number(b.id)]);
+    } else {
+      const mod = await one(`SELECT id FROM m_modules WHERE id = $1 AND course_id = $2`, [Number(b.module_id) || 0, c.id]);
+      if (!mod) return fail(res, 400, "Escolhe o módulo.");
+      const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_lessons WHERE module_id=$1`, [mod.id]);
+      await q(`INSERT INTO m_lessons (module_id, position, title, body, youtube_id, video_url, duration, material_url) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [mod.id, mx.p + 1, ...vals]);
+    }
+    return send(res, 200, await courseOut(b.product_id));
+  }
+  if (a === "lesson_del" && M === "POST") {
+    const b = await readJson(req);
+    const { c } = await ownCourse(b.product_id);
+    await q(`DELETE FROM m_lessons WHERE id = $1 AND module_id IN (SELECT id FROM m_modules WHERE course_id = $2)`, [Number(b.id) || 0, c.id]);
+    return send(res, 200, await courseOut(b.product_id));
+  }
+  if (a === "move" && M === "POST") {
+    const b = await readJson(req);
+    const { c } = await ownCourse(b.product_id);
+    const dir = b.dir === "up" ? -1 : 1;
+    const isMod = b.kind === "module";
+    const row = isMod ? await one(`SELECT id, course_id AS parent FROM m_modules WHERE id = $1 AND course_id = $2`, [Number(b.id) || 0, c.id])
+      : await one(`SELECT l.id, l.module_id AS parent FROM m_lessons l JOIN m_modules m ON m.id = l.module_id WHERE l.id = $1 AND m.course_id = $2`, [Number(b.id) || 0, c.id]);
+    if (row) {
+      const table = isMod ? "m_modules" : "m_lessons", parent = isMod ? "course_id" : "module_id";
+      const ids = (await q(`SELECT id FROM ${table} WHERE ${parent} = $1 ORDER BY position, id`, [row.parent])).map((r) => r.id);
+      const i = ids.indexOf(row.id), j = i + dir;
+      if (j >= 0 && j < ids.length) [ids[i], ids[j]] = [ids[j], ids[i]];
+      for (let k = 0; k < ids.length; k++) await q(`UPDATE ${table} SET position = $1 WHERE id = $2`, [k + 1, ids[k]]);
+    }
+    return send(res, 200, await courseOut(b.product_id));
+  }
+  if (a === "students") {
+    const p = await ownProduct(qs.product);
+    const buyers = await q(`SELECT DISTINCT ON (lower(customer_email)) lower(customer_email) AS email, customer_name AS name, id AS order_id, paid_at, customer_phone AS phone
+      FROM orders WHERE status = 'paid' AND customer_email <> '' AND (product_id = $1 OR items @> $2::text::jsonb) ORDER BY lower(customer_email), paid_at DESC LIMIT 1000`, [p.id, JSON.stringify([{ product_id: p.id }])]);
+    const grants = await q(`SELECT id, email, code, note, created_at FROM m_grants WHERE product_id = $1 ORDER BY created_at DESC LIMIT 500`, [p.id]);
+    const emails = [...buyers.map((x) => x.email), ...grants.map((x) => x.email)];
+    const members = emails.length ? await q(`SELECT email, last_login, (SELECT COUNT(*)::int FROM m_progress pr WHERE pr.member_id = m.id) AS done FROM m_members m WHERE email = ANY($1::text[])`, ["{" + emails.map((e) => '"' + e.replace(/"/g, "") + '"').join(",") + "}"]) : [];
+    const mm = Object.fromEntries(members.map((m) => [m.email, m]));
+    return send(res, 200, { buyers: buyers.map((x) => ({ ...x, member: mm[x.email] || null })), grants: grants.map((x) => ({ ...x, member: mm[x.email] || null })) });
+  }
+  if (a === "grant" && M === "POST") {
+    const b = await readJson(req);
+    const p = await ownProduct(b.product_id);
+    const email = clean(b.email, 160).toLowerCase();
+    if (!isEmail(email)) return fail(res, 400, "Escreve um e-mail válido.");
+    const code = "AC-" + rid(6).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6).padEnd(6, "7");
+    await q(`INSERT INTO m_grants (email, product_id, code, note) VALUES ($1,$2,$3,$4)`, [email, p.id, code, clean(b.note, 200)]);
+    return send(res, 200, { ok: true, code, email, link: `${siteUrl(req)}/aluno?e=${encodeURIComponent(email)}&o=${code}` });
+  }
+  if (a === "grant_del" && M === "POST") {
+    const b = await readJson(req);
+    await q(`DELETE FROM m_grants WHERE id = $1 AND product_id IN (SELECT id FROM products WHERE producer_id = $2)`, [Number(b.id) || 0, P]);
     return send(res, 200, { ok: true });
   }
 
@@ -402,7 +656,7 @@ export default wrap(async (req, res) => {
     const rows = await q(`SELECT c.*, p.name AS product_name, p.price AS product_price,
         (SELECT COUNT(*)::int FROM orders o WHERE o.checkout_id=c.id) AS orders,
         (SELECT COUNT(*)::int FROM orders o WHERE o.checkout_id=c.id AND o.status='paid') AS paid
-      FROM checkouts c JOIN products p ON p.id=c.product_id ORDER BY c.id`);
+      FROM checkouts c JOIN products p ON p.id=c.product_id WHERE c.producer_id = $1 ORDER BY c.id`, [P]);
     return send(res, 200, rows);
   }
   if (a === "checkout_save" && M === "POST") {
@@ -410,17 +664,25 @@ export default wrap(async (req, res) => {
     const slug = slugify(b.slug);
     if (!slug) return fail(res, 400, "Escolhe um endereço para o checkout.");
     if (!b.product_id) return fail(res, 400, "Escolhe o produto principal.");
+    await ownProduct(b.product_id);
     const clash = await one(`SELECT id FROM checkouts WHERE slug=$1`, [slug]);
-    if (clash && clash.id !== Number(b.id)) return fail(res, 409, "Já existe um checkout com esse endereço.");
-    const cfg = JSON.stringify(cleanCheckoutConfig(b.config));
+    if (clash && clash.id !== Number(b.id)) return fail(res, 409, "Esse endereço já está a ser usado. Escolhe outro.");
+    const cfg0 = cleanCheckoutConfig(b.config);
+    // Os order bumps têm de ser produtos teus
+    if (cfg0.bumps.length) {
+      const mine = new Set((await q(`SELECT id FROM products WHERE producer_id = $1`, [P])).map((r) => r.id));
+      cfg0.bumps = cfg0.bumps.filter((x) => mine.has(x.product_id));
+    }
+    const cfg = JSON.stringify(cfg0);
     let row;
-    if (b.id) [row] = await q(`UPDATE checkouts SET slug=$1, product_id=$2, config=$3::text::jsonb, active=$4 WHERE id=$5 RETURNING *`, [slug, b.product_id, cfg, b.active !== false, b.id]);
-    else [row] = await q(`INSERT INTO checkouts (slug, product_id, config, active) VALUES ($1,$2,$3::text::jsonb,$4) RETURNING *`, [slug, b.product_id, cfg, b.active !== false]);
+    if (b.id) [row] = await q(`UPDATE checkouts SET slug=$1, product_id=$2, config=$3::text::jsonb, active=$4 WHERE id=$5 AND producer_id=$6 RETURNING *`, [slug, b.product_id, cfg, b.active !== false, b.id, P]);
+    else [row] = await q(`INSERT INTO checkouts (slug, product_id, config, active, producer_id) VALUES ($1,$2,$3::text::jsonb,$4,$5) RETURNING *`, [slug, b.product_id, cfg, b.active !== false, P]);
+    if (!row) return fail(res, 404, "Checkout não encontrado.");
     return send(res, 200, row);
   }
   if (a === "bump_toggle" && M === "POST") {
     const b = await readJson(req);
-    const c = await one(`SELECT config FROM checkouts WHERE id=$1`, [b.checkout_id]);
+    const c = await one(`SELECT config FROM checkouts WHERE id=$1 AND producer_id=$2`, [b.checkout_id, P]);
     if (!c) return fail(res, 404, "Checkout não encontrado.");
     const cfg = c.config || {};
     const list = Array.isArray(cfg.bumps) ? cfg.bumps : [];
@@ -433,12 +695,77 @@ export default wrap(async (req, res) => {
   }
   if (a === "checkout_delete" && M === "POST") {
     const b = await readJson(req);
-    await q(`DELETE FROM checkouts WHERE id=$1`, [b.id]);
+    await q(`DELETE FROM checkouts WHERE id=$1 AND producer_id=$2`, [b.id, P]);
     return send(res, 200, { ok: true });
   }
 
+  // ---------- Cupões ----------
+  if (a === "coupons") {
+    const rows = await q(`SELECT c.*, p.name AS product_name,
+        (SELECT COUNT(*)::int FROM orders o WHERE o.producer_id = c.producer_id AND upper(o.coupon) = upper(c.code) AND o.status = 'paid') AS paid_uses,
+        COALESCE((SELECT SUM(o.discount)::bigint FROM orders o WHERE o.producer_id = c.producer_id AND upper(o.coupon) = upper(c.code) AND o.status = 'paid'),0) AS discounted
+      FROM coupons c LEFT JOIN products p ON p.id = c.product_id WHERE c.producer_id = $1 ORDER BY c.active DESC, c.id DESC`, [P]);
+    return send(res, 200, rows.map((r) => ({ ...r, discounted: Number(r.discounted) })));
+  }
+  if (a === "coupon_save" && M === "POST") {
+    const b = await readJson(req);
+    const code = clean(b.code, 30).toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (code.length < 3) return fail(res, 400, "O código precisa de 3 ou mais letras ou números (ex.: NATAL20).");
+    const kind = b.kind === "fixed" ? "fixed" : "pct";
+    const value = Math.max(1, Math.round(Number(b.value) || 0));
+    if (kind === "pct" && value > 90) return fail(res, 400, "O desconto máximo é 90%.");
+    const pid = Number(b.product_id) || null;
+    if (pid) await ownProduct(pid);
+    const exp = b.expires_at && /^\d{4}-\d{2}-\d{2}$/.test(b.expires_at) ? b.expires_at + "T23:59:59+01:00" : null;
+    const clash = await one(`SELECT id FROM coupons WHERE producer_id = $1 AND upper(code) = $2`, [P, code]);
+    if (clash && clash.id !== Number(b.id)) return fail(res, 409, "Já tens um cupão com esse código.");
+    const vals = [code, kind, value, pid, Math.max(0, Math.round(Number(b.max_uses) || 0)), exp, b.active !== false];
+    let row;
+    if (b.id) [row] = await q(`UPDATE coupons SET code=$1, kind=$2, value=$3, product_id=$4, max_uses=$5, expires_at=$6, active=$7 WHERE id=$8 AND producer_id=$9 RETURNING *`, [...vals, b.id, P]);
+    else [row] = await q(`INSERT INTO coupons (code, kind, value, product_id, max_uses, expires_at, active, producer_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`, [...vals, P]);
+    return send(res, 200, row);
+  }
+  if (a === "coupon_delete" && M === "POST") {
+    const b = await readJson(req);
+    await q(`DELETE FROM coupons WHERE id = $1 AND producer_id = $2`, [b.id, P]);
+    return send(res, 200, { ok: true });
+  }
+
+  // ---------- Financeiro ----------
+  if (a === "finance") {
+    const fin = await finance(P);
+    const days = fin.release_days;
+    const statement = await q(`SELECT o.id, o.customer_name, o.total, o.fee, o.commission, o.discount, o.status, o.paid_at, o.refunded_at, o.items,
+        (o.paid_at + ($2 || ' days')::interval) AS release_at, (o.paid_at <= now() - ($2 || ' days')::interval) AS released
+      FROM orders o WHERE o.producer_id = $1 AND o.status IN ('paid','refunded') ORDER BY COALESCE(o.paid_at, o.created_at) DESC LIMIT 100`, [P, String(days)]);
+    const withdrawals = await q(`SELECT id, amount, fee, bank, status, note, paid_at, created_at FROM withdrawals WHERE kind = 'producer' AND producer_id = $1 ORDER BY id DESC LIMIT 50`, [P]);
+    return send(res, 200, { ...fin, bank: me.bank || {}, statement, withdrawals });
+  }
+  if (a === "bank_save" && M === "POST") {
+    const b = cleanBank(await readJson(req));
+    if (!ibanOk(b.iban)) return fail(res, 400, "Confirma o IBAN: em Angola começa por AO06 e tem 25 caracteres.");
+    if (b.holder.length < 3) return fail(res, 400, "Escreve o nome do titular da conta.");
+    const [p] = await q(`UPDATE producers SET bank = $1::text::jsonb WHERE id = $2 RETURNING *`, [JSON.stringify(b), P]);
+    return send(res, 200, { ok: true, bank: p.bank });
+  }
+  if (a === "withdraw" && M === "POST") {
+    if (me.status !== "active") return fail(res, 403, "A tua conta ainda está em análise. Os levantamentos ficam disponíveis depois da aprovação.");
+    const b = await readJson(req);
+    const bank = me.bank || {};
+    if (!bank.iban) return fail(res, 400, "Indica primeiro o teu IBAN.");
+    const fin = await finance(P);
+    const amount = Math.round(Number(b.amount) || 0);
+    if (amount < fin.withdraw_min) return fail(res, 400, `O valor mínimo para levantar é ${kz(fin.withdraw_min)}.`);
+    if (amount > fin.available) return fail(res, 400, `Só tens ${kz(fin.available)} disponíveis.`);
+    const open = await one(`SELECT COUNT(*)::int AS n FROM withdrawals WHERE kind='producer' AND producer_id=$1 AND status='requested'`, [P]);
+    if (open.n >= 3) return fail(res, 429, "Já tens 3 levantamentos em processamento. Aguarda que sejam pagos.");
+    const [w] = await q(`INSERT INTO withdrawals (kind, producer_id, amount, fee, bank) VALUES ('producer',$1,$2,$3,$4::text::jsonb) RETURNING *`, [P, amount, fin.withdraw_fee, JSON.stringify(bank)]);
+    if (G.notify_email && P !== 1) sendEmail({ to: G.notify_email, subject: `Pedido de levantamento: ${kz(amount)} · ${me.business_name || me.name}`, html: `<p><b>${me.business_name || me.name}</b> pediu um levantamento de <b>${kz(amount)}</b> para o IBAN ${bank.iban} (${bank.holder}).</p><p><a href="${siteUrl(req)}/midas#/plataforma/saques">Abrir na MidasPay</a></p>` }).catch(() => {});
+    return send(res, 200, w);
+  }
+
   // ---------- Webhooks ----------
-  if (a === "webhooks") return send(res, 200, { hooks: await q(`SELECT * FROM webhooks ORDER BY id`), events: EVENTS });
+  if (a === "webhooks") return send(res, 200, { hooks: await q(`SELECT * FROM webhooks WHERE producer_id = $1 ORDER BY id`, [P]), events: EVENTS });
   if (a === "webhook_save" && M === "POST") {
     const b = await readJson(req);
     const url = safeUrl(b.url);
@@ -446,14 +773,14 @@ export default wrap(async (req, res) => {
     const events = (Array.isArray(b.events) ? b.events : []).filter((e) => EVENTS.includes(e));
     if (!events.length) return fail(res, 400, "Escolhe pelo menos um evento.");
     let row;
-    if (b.id) [row] = await q(`UPDATE webhooks SET url=$1, events=$2::text::jsonb, active=$3 WHERE id=$4 RETURNING *`, [url, JSON.stringify(events), b.active !== false, b.id]);
-    else [row] = await q(`INSERT INTO webhooks (url, events, secret, active) VALUES ($1,$2::text::jsonb,$3,$4) RETURNING *`, [url, JSON.stringify(events), "whsec_" + rid(18), b.active !== false]);
+    if (b.id) [row] = await q(`UPDATE webhooks SET url=$1, events=$2::text::jsonb, active=$3 WHERE id=$4 AND producer_id=$5 RETURNING *`, [url, JSON.stringify(events), b.active !== false, b.id, P]);
+    else [row] = await q(`INSERT INTO webhooks (url, events, secret, active, producer_id) VALUES ($1,$2::text::jsonb,$3,$4,$5) RETURNING *`, [url, JSON.stringify(events), "whsec_" + rid(18), b.active !== false, P]);
     return send(res, 200, row);
   }
-  if (a === "webhook_delete" && M === "POST") { const b = await readJson(req); await q(`DELETE FROM webhooks WHERE id=$1`, [b.id]); return send(res, 200, { ok: true }); }
+  if (a === "webhook_delete" && M === "POST") { const b = await readJson(req); await q(`DELETE FROM webhooks WHERE id=$1 AND producer_id=$2`, [b.id, P]); return send(res, 200, { ok: true }); }
   if (a === "webhook_test" && M === "POST") {
     const b = await readJson(req);
-    const h = await one(`SELECT * FROM webhooks WHERE id=$1`, [b.id]);
+    const h = await one(`SELECT * FROM webhooks WHERE id=$1 AND producer_id=$2`, [b.id, P]);
     if (!h) return fail(res, 404, "Webhook não encontrado.");
     return send(res, 200, { status: await testHook(h) });
   }
@@ -462,19 +789,17 @@ export default wrap(async (req, res) => {
   const publicSettings = (x) => {
     const o = { ...x };
     o.meta_capi_token_set = !!x.meta_capi_token; o.meta_ads_token_set = !!x.meta_ads_token;
-    delete o.meta_capi_token; delete o.meta_ads_token; delete o.session_v; delete o.admin_pw_hash; delete o.reset_hash; delete o.reset_exp;
+    for (const k of ["meta_capi_token", "meta_ads_token", "session_v", "admin_pw_hash", "reset_hash", "reset_exp", "_producer", "admin_pw_score"]) delete o[k];
     return o;
   };
-  if (a === "settings") return send(res, 200, publicSettings(await getSettings()));
+  if (a === "settings") return send(res, 200, { ...publicSettings(S0), producer: publicProducer(me) });
   if (a === "settings_save" && M === "POST") {
     const b = await readJson(req);
     const patch = {};
     if ("business_name" in b) patch.business_name = clean(b.business_name, 80);
-    if ("entity" in b) patch.entity = clean(b.entity, 10).replace(/\D/g, "");
-    if ("reference" in b) patch.reference = clean(b.reference, 20).replace(/\D/g, "");
     if ("notify_email" in b) { const e = clean(b.notify_email, 160); if (e && !isEmail(e)) return fail(res, 400, "E-mail de notificações inválido."); patch.notify_email = e; }
+    if ("support_email" in b) { const e = clean(b.support_email, 160); if (e && !isEmail(e)) return fail(res, 400, "E-mail de suporte inválido."); patch.support_email = e; }
     if ("support_whatsapp" in b) patch.support_whatsapp = clean(b.support_whatsapp, 20).replace(/\D/g, "");
-    if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
     if ("recovery_message" in b) patch.recovery_message = clean(b.recovery_message, 1000);
     if ("meta_pixel_id" in b) patch.meta_pixel_id = clean(b.meta_pixel_id, 30).replace(/\D/g, "");
     if ("meta_test_code" in b) patch.meta_test_code = clean(b.meta_test_code, 40).replace(/[^A-Za-z0-9]/g, "");
@@ -483,27 +808,125 @@ export default wrap(async (req, res) => {
     if (typeof b.meta_capi_token === "string" && b.meta_capi_token.trim()) patch.meta_capi_token = b.meta_capi_token.trim() === "-" ? "" : clean(b.meta_capi_token, 600).replace(/\s/g, "");
     if (typeof b.meta_ads_token === "string" && b.meta_ads_token.trim()) patch.meta_ads_token = b.meta_ads_token.trim() === "-" ? "" : clean(b.meta_ads_token, 600).replace(/\s/g, "");
     if ("affiliate_pct" in b) patch.affiliate_pct = Math.max(0, Math.min(90, Math.round(Number(b.affiliate_pct) || 0)));
-    await setSettings(patch);
-    return send(res, 200, publicSettings(await getSettings()));
+    // Pagamento por referência: é da plataforma, só o dono muda
+    if (OWNER) {
+      if ("entity" in b) patch.entity = clean(b.entity, 10).replace(/\D/g, "");
+      if ("reference" in b) patch.reference = clean(b.reference, 20).replace(/\D/g, "");
+      if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
+    }
+    await setProducerSettings(P, patch);
+    return send(res, 200, publicSettings(await producerSettings(P)));
   }
   if (a === "test_email" && M === "POST") {
-    const s = await getSettings();
-    if (!process.env.RESEND_API_KEY) return fail(res, 400, "Falta configurar o RESEND_API_KEY na Vercel.");
-    if (!s.notify_email) return fail(res, 400, "Escreve primeiro o e-mail de notificações.");
+    if (!process.env.RESEND_API_KEY) return fail(res, 400, "O envio de e-mails ainda não está configurado.");
+    if (!S0.notify_email) return fail(res, 400, "Escreve primeiro o e-mail de notificações.");
     const mail = saleEmail({ site: siteUrl(req), order: { id: "MD-TESTE", total: 4900, customer_name: "Cliente de teste", customer_phone: "923000000", items: [{ name: "Produto de teste" }] }, productName: "Produto de teste" });
-    const r = await sendEmail({ to: s.notify_email, ...mail, subject: "[Teste] " + mail.subject });
-    if (!r.ok) return fail(res, 502, resendHelp(r.error, s.notify_email));
+    const r = await sendEmail({ to: S0.notify_email, ...mail, subject: "[Teste] " + mail.subject });
+    if (!r.ok) return fail(res, 502, resendHelp(r.error, S0.notify_email));
     return send(res, 200, { ok: true });
   }
 
   // ---------- Upload de imagens (banners, produtos) ----------
   if (a === "upload" && M === "POST") {
+    if (await limited("upload:" + P, 120, 3600)) return fail(res, 429, "Muitos envios seguidos. Espera um pouco.");
+    await hit("upload:" + P);
     const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
     if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) return fail(res, 415, "Envia uma imagem JPG, PNG, WEBP ou GIF.");
     const data = await readRaw(req);
     const id = "pub_" + rid(12);
     await q(`INSERT INTO files (id, mime, data, size) VALUES ($1,$2,$3,$4)`, [id, mime, data.toString("base64"), data.length]);
     return send(res, 200, { url: `/api/p?a=file&id=${id}` });
+  }
+
+  // ======================================================================
+  // ---------- Plataforma (só a conta-dona) ----------
+  if (a && a.startsWith("plat_")) ownerOnly();
+  if (a === "plat_overview") {
+    await expireOld();
+    syncProxyPay(req).catch(() => {});
+    const t = await one(`SELECT COALESCE(SUM(total) FILTER (WHERE status='paid'),0)::bigint AS gmv, COALESCE(SUM(fee) FILTER (WHERE status='paid'),0)::bigint AS fees,
+        COUNT(*) FILTER (WHERE status='paid')::int AS sales, COUNT(*) FILTER (WHERE status='review')::int AS review,
+        COALESCE(SUM(total) FILTER (WHERE status='review'),0)::bigint AS review_v,
+        COALESCE(SUM(total) FILTER (WHERE status='paid' AND paid_at >= now() - interval '30 days'),0)::bigint AS gmv30,
+        COALESCE(SUM(fee) FILTER (WHERE status='paid' AND paid_at >= now() - interval '30 days'),0)::bigint AS fees30
+      FROM orders`);
+    const pr = await one(`SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE status='pending')::int AS pending, COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS new30 FROM producers WHERE id <> 1`);
+    const w = await one(`SELECT COUNT(*)::int AS n, COALESCE(SUM(amount),0)::bigint AS v FROM withdrawals WHERE status='requested'`);
+    const top = await q(`SELECT pr.id, COALESCE(NULLIF(pr.business_name,''), pr.name) AS name, COALESCE(SUM(o.total),0)::bigint AS v, COUNT(o.id)::int AS n
+      FROM producers pr LEFT JOIN orders o ON o.producer_id = pr.id AND o.status='paid' AND o.paid_at >= now() - interval '30 days'
+      GROUP BY pr.id ORDER BY v DESC LIMIT 6`);
+    const n = (x) => Number(x) || 0;
+    return send(res, 200, { gmv: n(t.gmv), fees: n(t.fees), sales: t.sales, review: t.review, review_v: n(t.review_v), gmv30: n(t.gmv30), fees30: n(t.fees30),
+      producers: pr.n, producers_pending: pr.pending, producers_new30: pr.new30, withdrawals: w.n, withdrawals_v: n(w.v), top: top.map((x) => ({ ...x, v: n(x.v) })),
+      proxypay: ppEnabled() });
+  }
+  if (a === "plat_producers") {
+    const rows = await q(`SELECT pr.id, pr.email, pr.name, pr.business_name, pr.phone, pr.role, pr.status, pr.fee_pct, pr.bank, pr.created_at, pr.last_login,
+        (SELECT COUNT(*)::int FROM products p WHERE p.producer_id = pr.id) AS products,
+        COALESCE((SELECT SUM(total)::bigint FROM orders o WHERE o.producer_id = pr.id AND o.status='paid'),0) AS gmv,
+        COALESCE((SELECT SUM(fee)::bigint FROM orders o WHERE o.producer_id = pr.id AND o.status='paid'),0) AS fees,
+        (SELECT COUNT(*)::int FROM orders o WHERE o.producer_id = pr.id AND o.status='paid') AS sales
+      FROM producers pr ORDER BY CASE pr.status WHEN 'pending' THEN 0 ELSE 1 END, gmv DESC, pr.id`);
+    const out = [];
+    for (const r of rows) out.push({ ...r, gmv: Number(r.gmv), fees: Number(r.fees), fee_pct: r.fee_pct === null ? null : Number(r.fee_pct), balance: (await finance(r.id)).available });
+    return send(res, 200, { producers: out, default_fee: Number(G.platform_fee_pct) || 0 });
+  }
+  if (a === "plat_producer_save" && M === "POST") {
+    const b = await readJson(req);
+    if (Number(b.id) === 1) return fail(res, 400, "A conta-dona não pode ser alterada aqui.");
+    const status = ["active", "pending", "blocked"].includes(b.status) ? b.status : "active";
+    const fee = b.fee_pct === "" || b.fee_pct === null || b.fee_pct === undefined ? null : Math.max(0, Math.min(50, Number(b.fee_pct) || 0));
+    const [r] = await q(`UPDATE producers SET status = $1, fee_pct = $2 WHERE id = $3 RETURNING id, status, fee_pct`, [status, fee, b.id]);
+    if (!r) return fail(res, 404, "Produtor não encontrado.");
+    if (status === "blocked") await q(`UPDATE producers SET session_v = session_v + 1 WHERE id = $1`, [b.id]);
+    return send(res, 200, r);
+  }
+  if (a === "plat_withdrawals") {
+    const rows = await q(`SELECT w.*, COALESCE(NULLIF(pr.business_name,''), pr.name) AS producer_name, pr.email AS producer_email, pr.phone AS producer_phone, af.name AS affiliate_name
+      FROM withdrawals w LEFT JOIN producers pr ON pr.id = w.producer_id LEFT JOIN affiliates af ON af.id = w.affiliate_id
+      ORDER BY CASE w.status WHEN 'requested' THEN 0 ELSE 1 END, w.id DESC LIMIT 200`);
+    return send(res, 200, rows);
+  }
+  if (a === "plat_withdrawal_status" && M === "POST") {
+    const b = await readJson(req);
+    const to = ["paid", "rejected"].includes(b.status) ? b.status : null;
+    if (!to) return fail(res, 400, "Estado inválido.");
+    const [w] = await q(`UPDATE withdrawals SET status = $1, note = $2, paid_at = CASE WHEN $1 = 'paid' THEN now() ELSE NULL END WHERE id = $3 AND status = 'requested' RETURNING *`, [to, clean(b.note, 300), b.id]);
+    if (!w) return fail(res, 404, "Levantamento não encontrado ou já tratado.");
+    if (w.kind === "affiliate" && to === "paid") {
+      await q(`UPDATE orders SET commission_paid_at = now() WHERE affiliate_id = $1 AND status = 'paid' AND commission_paid_at IS NULL AND paid_at <= $2`, [w.affiliate_id, w.created_at]);
+    }
+    const pr = await one(`SELECT email, name FROM producers WHERE id = $1`, [w.producer_id]);
+    if (w.kind === "producer" && pr && pr.email) {
+      sendEmail({ to: pr.email, subject: to === "paid" ? `💸 Levantamento pago: ${kz(w.amount)}` : `Levantamento recusado: ${kz(w.amount)}`,
+        html: to === "paid" ? `<p>Olá ${pr.name.split(" ")[0]}, transferimos <b>${kz(w.amount - w.fee)}</b> para o IBAN ${w.bank.iban}.</p>${w.note ? `<p>${w.note}</p>` : ""}` : `<p>Olá ${pr.name.split(" ")[0]}, o levantamento de ${kz(w.amount)} foi recusado e o valor voltou ao teu saldo.</p>${w.note ? `<p>Motivo: ${w.note}</p>` : ""}` }).catch(() => {});
+    }
+    return send(res, 200, w);
+  }
+  if (a === "plat_settings") {
+    const keys = ["platform_fee_pct", "platform_fee_fixed", "release_days", "withdraw_min", "withdraw_fee", "signup_open", "signup_review", "platform_whatsapp", "entity", "reference", "reference_hours", "notify_email"];
+    return send(res, 200, { ...Object.fromEntries(keys.map((k) => [k, G[k]])), proxypay: ppEnabled(), proxypay_entity: ppEntity(), proxypay_sandbox: !!process.env.PROXYPAY_SANDBOX, site: siteUrl(req) });
+  }
+  if (a === "plat_settings_save" && M === "POST") {
+    const b = await readJson(req);
+    const patch = {};
+    if ("platform_fee_pct" in b) patch.platform_fee_pct = Math.max(0, Math.min(50, Number(b.platform_fee_pct) || 0));
+    if ("platform_fee_fixed" in b) patch.platform_fee_fixed = Math.max(0, Math.round(Number(b.platform_fee_fixed) || 0));
+    if ("release_days" in b) patch.release_days = Math.max(0, Math.min(60, Math.round(Number(b.release_days) || 0)));
+    if ("withdraw_min" in b) patch.withdraw_min = Math.max(0, Math.round(Number(b.withdraw_min) || 0));
+    if ("withdraw_fee" in b) patch.withdraw_fee = Math.max(0, Math.round(Number(b.withdraw_fee) || 0));
+    if ("signup_open" in b) patch.signup_open = !!b.signup_open;
+    if ("signup_review" in b) patch.signup_review = !!b.signup_review;
+    if ("platform_whatsapp" in b) patch.platform_whatsapp = clean(b.platform_whatsapp, 20).replace(/\D/g, "");
+    if ("entity" in b) patch.entity = clean(b.entity, 10).replace(/\D/g, "");
+    if ("reference" in b) patch.reference = clean(b.reference, 20).replace(/\D/g, "");
+    if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
+    await setSettings(patch);
+    return send(res, 200, { ok: true });
+  }
+  if (a === "plat_sync" && M === "POST") {
+    if (!ppEnabled()) return fail(res, 400, "A ProxyPay não está ligada.");
+    return send(res, 200, { confirmed: await syncProxyPay(req) });
   }
 
   return fail(res, 404, "Ação desconhecida.");

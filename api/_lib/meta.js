@@ -76,7 +76,7 @@ export async function capi({ event, eventId, order = null, tracking = {}, custom
     ok = r.ok;
     detail = ok ? `recebido (${j.events_received ?? 1})` : String((j.error && (j.error.error_user_msg || j.error.message)) || r.status).slice(0, 240);
   } catch (e) { detail = "sem resposta: " + String(e.message).slice(0, 120); }
-  q(`INSERT INTO capi_log (event, order_id, ok, detail) VALUES ($1,$2,$3,$4)`, [event, order ? order.id : null, ok, detail]).catch(() => {});
+  q(`INSERT INTO capi_log (event, order_id, ok, detail, producer_id) VALUES ($1,$2,$3,$4,$5)`, [event, order ? order.id : null, ok, detail, Number(s._pid) || (order && order.producer_id) || 1]).catch(() => {});
   if (Math.random() < 0.03) q(`DELETE FROM capi_log WHERE at < now() - interval '30 days'`).catch(() => {});
   return { ok, detail };
 }

@@ -75,3 +75,30 @@ MIDASPAY · RASTREAMENTO (Meta)
 - Padrão de UTMs para os anúncios (Parâmetros de URL):
   utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}
 - Painel > Campanhas: gasto, visitas, checkout, pedidos, pagas, faturação, custo por venda e ROAS por campanha, conjunto e anúncio.
+
+======================================================================
+MIDASPAY · PLATAFORMA DE VENDAS DE INFOPRODUTOS (multi-produtor)
+======================================================================
+Páginas
+- /pay ............ página da MidasPay (apresentação, taxas, criar conta)
+- /midas .......... painel (produtores e administração). /midas?criar=1 abre o registo
+- /mercado ........ mercado de afiliados (produtos marcados "No mercado")
+- /aluno .......... área do aluno: todas as compras e o leitor de aulas
+- /c/<slug> ....... checkout de cada produto (cupões: ?cupom=CODIGO)
+- /afiliados?p=ID . inscrição de afiliados de um produtor (sem ?p = conta-dona)
+
+Contas
+- A conta-dona (id 1) é a administração da MidasPay. Entra como antes: só a palavra-passe
+  (ou o e-mail de notificações + palavra-passe). Vê a área "Plataforma".
+- Os produtores criam conta com e-mail e palavra-passe e só veem os seus dados.
+
+Dinheiro
+- É a MidasPay que recebe os pagamentos (referência da plataforma ou ProxyPay).
+- Cada venda: líquido do produtor = total − taxa MidasPay − comissão do afiliado.
+- O saldo fica disponível ao fim de N dias (Plataforma → Taxas e pagamentos).
+- Produtores e afiliados pedem levantamentos para o IBAN; a administração marca como pagos.
+
+Pagamentos automáticos (opcional, ProxyPay / EMIS)
+- Na Vercel: PROXYPAY_API_KEY, PROXYPAY_ENTITY (e PROXYPAY_SANDBOX=1 para testes).
+- Callback na ProxyPay: https://<domínio>/api/p?a=proxypay
+- Sem estas variáveis, o fluxo continua manual (comprovativo + confirmação).
