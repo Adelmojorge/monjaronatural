@@ -156,7 +156,7 @@ export default wrap(async (req, res) => {
   // ---------- Rastreamento (funil) ----------
   if (a === "tracking" && req.method === "GET") {
     const s = await getSettings();
-    const cur = (s.meta_currency || "").toUpperCase(), fx = Number(s.fx_rate) || 0;
+    const fx = Number(s.fx_rate) || 0, cur = (s.meta_currency || (fx > 0 ? "USD" : "")).toUpperCase();
     return send(res, 200, { pixel_id: s.meta_pixel_id || "", currency: cur && cur !== "AOA" && fx > 0 ? cur : "AOA", fx: cur && cur !== "AOA" && fx > 0 ? fx : 1 }, { "Cache-Control": "public, max-age=300" });
   }
   if (a === "ev" && req.method === "POST") {

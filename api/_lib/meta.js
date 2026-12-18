@@ -28,7 +28,7 @@ export function utmParts(utm = {}) {
 // Valor em Kz convertido para a moeda enviada à Meta
 export function money(kz, s) {
   const rate = Number(s.fx_rate) || 0;
-  const cur = (s.meta_currency || "").toUpperCase();
+  const cur = (s.meta_currency || (Number(s.fx_rate) > 0 ? "USD" : "")).toUpperCase();
   if (cur && cur !== "AOA" && rate > 0) return { value: Math.round((kz / rate) * 100) / 100, currency: cur };
   return { value: Math.round(kz), currency: "AOA" };
 }
