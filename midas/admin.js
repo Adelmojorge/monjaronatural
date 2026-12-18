@@ -506,7 +506,7 @@
     const line = smooth(pts);
     const prevLine = prevs.length && prevs.some(Boolean) ? smooth(prevs.map((v, i) => [x(i), y(v)])) : "";
     const grid = [0, .25, .5, .75, 1].map((f) => `<line class="gl" x1="0" x2="${W}" y1="${y(max * f / 1.12).toFixed(1)}" y2="${y(max * f / 1.12).toFixed(1)}"/>`).join("");
-    const ylab = [.5, 1].map((f) => `<text class="ax" x="2" y="${(y(max * f / 1.12) - 6).toFixed(1)}" text-anchor="start">${fmt(Math.round(max * f / 1.12))}</text>`).join("");
+    const ylab = !vals.some(Boolean) && !prevs.some(Boolean) ? `<text class="ax" x="2" y="${(H - pb - 8).toFixed(1)}">Sem dados neste período</text>` : [.5, 1].map((f) => `<text class="ax" x="2" y="${(y(max * f / 1.12) - 6).toFixed(1)}" text-anchor="start">${fmt(Math.round(max * f / 1.12))}</text>`).join("");
     const step = Math.max(1, Math.ceil(n / 7));
     const xl = series.map((d, i) => (i % step === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < step / 2) ? `<text class="ax" x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "")}</text>` : "").join("");
     areaChart._s = { series, x, y, get, getPrev, fmt, W };
