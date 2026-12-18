@@ -184,12 +184,31 @@ async function migrate(run) {
        last_at TIMESTAMPTZ,
        created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   ];
-  for (const s of stmts) await run(s);
+  // Liberta pedidos antigos que ficaram presos à espera de bloqueios (nunca as ligações normais e rápidas)
+  if (!process.env.MIDAS_TEST_PGLITE) {
+    try {
+      await run(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid() AND usename = current_user
+          AND state <> 'idle' AND now() - query_start > interval '60 seconds'`);
+    } catch (_) {}
+  }
+  // Só corre o que falta: ALTER/CREATE INDEX em tabelas que já existem pedem bloqueios e podem travar o site
+  const cols = new Set((await run(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns WHERE table_schema = current_schema()`)).map((r) => r.c));
+  const idx = new Set((await run(`SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()`)).map((r) => r.indexname));
+  const tabs = new Set((await run(`SELECT tablename FROM pg_tables WHERE schemaname = current_schema()`)).map((r) => r.tablename));
+  for (const s of stmts) {
+    let m;
+    if ((m = s.match(/^ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+)/)) && cols.has(m[1] + "." + m[2])) continue;
+    if ((m = s.match(/^CREATE INDEX IF NOT EXISTS (\w+)/)) && idx.has(m[1])) continue;
+    if ((m = s.match(/^CREATE TABLE IF NOT EXISTS (\w+)/)) && tabs.has(m[1])) continue;
+    await run(s);
+  }
   // Supabase: liga o RLS para a API pública (anon key) não conseguir ler estas tabelas.
   // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
   if (!process.env.MIDAS_TEST_PGLITE) {
     for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits", "visits", "capi_log"]) {
-      await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
+      const r = await run(`SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass($1)`, [t]);
+      if (r[0] && !r[0].relrowsecurity) await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
     }
   }
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
