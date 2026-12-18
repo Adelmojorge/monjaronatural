@@ -51,6 +51,21 @@
         if (e.isIntersecting) { sv.play().catch(() => {}); } else { sv.pause(); }
       }), { threshold: 0.4 }).observe(sv);
     }
+    // Vídeos dos blocos novos: tocam sem som quando aparecem; o botão liga o som (só um de cada vez)
+    const vids = [...sales.querySelectorAll("video[data-autoplay]")];
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => {
+        if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause();
+      }), { threshold: 0.4 });
+      vids.forEach((v) => io.observe(v));
+    }
+    sales.querySelectorAll(".vsound").forEach((b) => b.addEventListener("click", () => {
+      const v = b.parentElement.querySelector("video");
+      const turnOn = v.muted;
+      vids.forEach((o) => { o.muted = true; const ob = o.parentElement.querySelector(".vsound"); if (ob) { ob.classList.remove("on"); ob.textContent = "🔊 Toca para ouvir"; } });
+      if (sv) sv.muted = true;
+      if (turnOn) { v.muted = false; v.currentTime = 0; v.play().catch(() => {}); b.classList.add("on"); b.textContent = "🔇 Tirar o som"; }
+    }));
     if (scroll) setTimeout(() => {
       const top = sales.getBoundingClientRect().top + window.scrollY - window.innerHeight + 130;
       if (window.scrollY < top) window.scrollTo({ top, behavior: "smooth" });
