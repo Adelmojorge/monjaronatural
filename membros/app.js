@@ -3,8 +3,8 @@
   "use strict";
   var $app = document.getElementById("app");
   var $modal = document.getElementById("modal");
-  var S = { me: null, data: null, admin: false, edit: false, chat: { last: 0, timer: null, list: [] } };
-  try { S.edit = localStorage.getItem("cd_edit") === "1"; } catch (e) {}
+  var S = { me: null, data: null, admin: false, realAdmin: false, preview: false, edit: false, chat: { last: 0, timer: null, list: [] }, vp: null };
+  try { S.edit = localStorage.getItem("cd_edit") === "1"; S.preview = localStorage.getItem("cd_preview") === "1"; } catch (e) {}
 
   /* ---------------- utilidades ---------------- */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -59,7 +59,7 @@
     close();
     return out.join("");
   }
-  function thumb(l, mod) { return l.youtube_id ? "https://i.ytimg.com/vi/" + l.youtube_id + "/hqdefault.jpg" : (mod.banner_url || mod.cover_url || "/membros/img/hero.jpg"); }
+  function thumb(l, mod) { return mod.banner_url || mod.cover_url || "/membros/img/hero.jpg"; }
   function allLessons() {
     var arr = [];
     (S.data ? S.data.modules : []).forEach(function (m) { m.lessons.forEach(function (l) { arr.push({ l: l, m: m }); }); });
@@ -75,8 +75,11 @@
   /* ---------------- dados ---------------- */
   function load() {
     return api("me").then(function (j) {
-      S.me = j.member; S.admin = !!j.admin;
+      S.me = j.member; S.realAdmin = !!j.admin;
+      if (!S.realAdmin) S.preview = false;
+      S.admin = S.realAdmin && !S.preview;
       S.data = j.course ? j : null;
+      if (S.data && S.preview) { S.data.community = false; S.data.admin = false; }
       if (!S.admin) S.edit = false;
       return j;
     });
@@ -99,6 +102,7 @@
       (S.me ? '<a href="#/conta">' + I.user + " A minha conta</a>" : "") +
       '<a href="#/comunidade">' + I.chat + " Comunidade</a>" +
       (S.data && S.data.course.support_whatsapp ? '<a href="https://wa.me/' + esc(S.data.course.support_whatsapp) + '" target="_blank" rel="noopener">💬 Suporte no WhatsApp</a>' : "") +
+      (S.admin ? '<button data-act="preview-on">👁 Ver como aluno</button>' : "") + (S.preview ? '<button data-act="preview-off">✎ Voltar a administrador</button>' : "") +
       '<button data-act="logout">↩ Sair</button></div></div></div></header>' +
       '<nav class="mobnav"><a href="#/" class="' + (active === "home" ? "on" : "") + '">' + I.home + "Início</a>" +
       '<a href="#/modulos" class="' + (active === "mods" ? "on" : "") + '">' + I.grid + "Módulos</a>" +
@@ -106,13 +110,14 @@
       '<a href="' + (S.admin ? "#/gestao" : "#/conta") + '" class="' + (active === "me" || active === "admin" ? "on" : "") + '">' + I.user + (S.admin ? "Gestão" : "Conta") + "</a></nav>";
   }
   function edBar() {
+    if (S.preview) return '<div class="ed-bar"><span>👁 Estás a ver como aluno (sem comunidade)</span><button class="btn sm green" data-act="preview-off">Voltar a administrador</button></div>';
     return S.admin && S.edit ? '<div class="ed-bar"><span>Modo editor</span><button class="btn sm green" data-act="new-module">+ Módulo</button><button class="btn sm ghost" data-act="course-settings">Definições</button><button class="btn sm ghost" data-act="toggle-edit">Sair</button></div>' : "";
   }
   function footer() {
     return '<footer class="foot">© ' + new Date().getFullYear() + " Código Drop · Adelmo Jorge · Área de membros. Os resultados dependem da dedicação e da execução de cada pessoa.</footer>";
   }
   function mount(html, active) {
-    stopChat();
+    stopChat(); stopPlayer();
     document.body.classList.toggle("has-mobnav", !!active);
     $app.innerHTML = (active ? nav(active) : "") + html + edBar();
     window.scrollTo(0, 0);
@@ -244,20 +249,9 @@
       (nx ? '<div class="next">' + (t.d ? "A seguir: " : "Primeira aula: ") + "<b>" + esc(shortTitle(nx.l.title)) + "</b> · " + esc(modTag(nx.m)) + "</div>" : "") +
       "</div></section>";
 
-    var rows = "";
-    // Continuar a ver
-    var cont = allLessons().filter(function (x) { return !x.l.done; }).slice(0, 10);
-    if (t.d && cont.length) rows += row("Continuar a ver", "", cont.map(function (x) { return lessonCard(x.l, x.m); }).join(""));
-    // Os módulos (top 10 style)
-    rows += '<div class="row top10"><h2>Os módulos do curso <small>' + d.modules.length + ' módulos</small></h2><div class="track-wrap"><button class="arrow l">' + I.left + '</button><div class="track">' +
-      d.modules.map(function (m, i) { return posterCard(m, i < 10 ? i + 1 : 0); }).join("") + '</div><button class="arrow r">' + I.right + "</button></div></div>";
-    // Uma fila por módulo
-    d.modules.forEach(function (m) {
-      var cards = m.lessons.map(function (l) { return lessonCard(l, m); }).join("");
-      if (S.edit) cards += '<div class="card" data-act="new-lesson" data-mod="' + m.id + '" style="display:flex;align-items:center;justify-content:center;min-height:150px;border:1px dashed rgba(233,185,73,.5);background:transparent;color:#f1d58a;font-weight:700">+ Nova aula</div>';
-      if (!cards) return;
-      rows += row(esc(m.title), '<a class="more" href="#/modulo/' + m.id + '">Ver tudo ›</a>' + (S.edit ? edMini("module", m.id) : ""), cards, m.subtitle);
-    });
+    var rows = '<div class="row"><h2>Módulos <small>' + d.modules.length + ' módulos · escolhe um para ver as aulas</small></h2><div class="mgrid">' +
+      d.modules.map(function (m) { return posterCard(m, 0); }).join("") +
+      (S.edit ? '<div class="poster addm" data-act="new-module"><span>+ Novo módulo</span></div>' : "") + "</div></div>";
     mount(hero + '<div class="rows">' + rows + "</div>" + footer(), "home");
   }
   function row(title, extra, cards, sub) {
@@ -285,8 +279,8 @@
   /* ---------------- módulos ---------------- */
   function pageModules() {
     var d = S.data;
-    var html = '<div class="page"><h1 style="font-size:30px;margin-bottom:18px">Módulos</h1><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px">' +
-      d.modules.map(function (m) { return posterCard(m, 0).replace('class="poster"', 'class="poster" style="width:auto"'); }).join("") + "</div></div>" + footer();
+    var html = '<div class="page"><h1 style="font-size:30px;margin-bottom:18px">Módulos</h1><div class="mgrid" style="padding:0">' +
+      d.modules.map(function (m) { return posterCard(m, 0); }).join("") + "</div></div>" + footer();
     mount(html, "mods");
   }
   function pageModule(id) {
@@ -318,7 +312,7 @@
     var l = x.l, m = x.m, all = allLessons(), idx = all.findIndex(function (y) { return y.l.id === id; });
     var prev = all[idx - 1], next = all[idx + 1];
     var player = l.youtube_id
-      ? '<iframe src="https://www.youtube-nocookie.com/embed/' + esc(l.youtube_id) + '?rel=0&modestbranding=1&playsinline=1&color=white" title="' + esc(l.title) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>'
+      ? playerHtml(m)
       : '<div class="nov">' + LOGO.replace('width="26" height="26"', 'width="54" height="54"') + "<b>O vídeo desta aula chega em breve</b><span>Enquanto isso, lê o resumo e faz a tarefa da aula aqui em baixo.</span></div>";
     var list = m.lessons.map(function (y, i) {
       return '<a class="it ' + (y.id === id ? "on" : "") + '" href="#/aula/' + y.id + '"><span class="dot ' + (y.done ? "ok" : "") + '">' + (y.done ? I.check : i + 1) + "</span><span>" + esc(shortTitle(y.title)) + "</span>" + (y.has_video ? "" : "<em>em breve</em>") + "</a>";
@@ -335,8 +329,125 @@
       '<div class="mod-sel"><select id="modsel">' + S.data.modules.map(function (mm) { return '<option value="' + mm.id + '"' + (mm.id === m.id ? " selected" : "") + ">" + esc(mm.title) + "</option>"; }).join("") + "</select></div>" +
       '<div class="list">' + list + "</div></aside></div>";
     mount(html, "mods");
+    if (l.youtube_id) initPlayer(l, next);
     var sel = document.getElementById("modsel");
     sel.onchange = function () { var mm = S.data.modules.filter(function (z) { return z.id === Number(sel.value); })[0]; if (mm && mm.lessons[0]) go("#/aula/" + mm.lessons[0].id); else go("#/modulo/" + sel.value); };
+  }
+
+  /* ---------------- leitor de vídeo próprio (sem marcas externas) ---------------- */
+  var VP_ICON = {
+    play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z"/></svg>',
+    pause: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+    vol: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z" fill="#fff"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
+    mute: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z" fill="#fff"/><path d="m23 9-6 6M17 9l6 6"/></svg>',
+    fs: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" font-size="7" fill="#fff" stroke="none" text-anchor="middle" font-family="sans-serif">10</text></svg>',
+  };
+  function playerHtml(m) {
+    return '<div class="vp" id="vp"><div class="vp-frame"><div id="vpx"></div></div><div class="vp-shield" id="vpShield"></div>' +
+      '<div class="vp-cover on" id="vpCover" style="background-image:url(\'' + esc(m.banner_url || m.cover_url || "/membros/img/hero.jpg") + '\')"><button class="vp-big" id="vpBig" aria-label="Ver aula">' + VP_ICON.play.replace(/22/g, "34") + '</button><div class="vp-msg" id="vpMsg"></div></div>' +
+      '<div class="vp-load" id="vpLoad"><div class="spin"></div></div>' +
+      '<div class="vp-ctrl" id="vpCtrl"><div class="vp-seek" id="vpSeek"><div class="vp-buf" id="vpBuf"></div><div class="vp-cur" id="vpCur"></div><div class="vp-knob" id="vpKnob"></div></div>' +
+      '<div class="vp-row"><button id="vpPlay" aria-label="Reproduzir">' + VP_ICON.play + '</button><button id="vpBack" aria-label="Recuar 10 segundos">' + VP_ICON.back + '</button><button id="vpMute" aria-label="Som">' + VP_ICON.vol + '</button>' +
+      '<span class="vp-time" id="vpTime">0:00 / 0:00</span><span style="flex:1"></span><button class="vp-rate" id="vpRate">1x</button><button id="vpFs" aria-label="Ecrã inteiro">' + VP_ICON.fs + "</button></div></div></div>";
+  }
+  var ytReady = null;
+  function loadYT() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (ytReady) return ytReady;
+    ytReady = new Promise(function (res) {
+      window.onYouTubeIframeAPIReady = res;
+      var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+    });
+    return ytReady;
+  }
+  function fmt(t) { t = Math.max(0, Math.floor(t || 0)); var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
+  function stopPlayer() {
+    if (!S.vp) return;
+    clearInterval(S.vp.iv); clearTimeout(S.vp.hide);
+    try { S.vp.p.destroy(); } catch (e) {}
+    document.removeEventListener("keydown", S.vp.key);
+    S.vp = null;
+  }
+  function initPlayer(l, next) {
+    var $ = function (id) { return document.getElementById(id); };
+    var wrap = $("vp"), cover = $("vpCover"), shield = $("vpShield"), ctrl = $("vpCtrl"), load = $("vpLoad");
+    var st = { p: null, started: false, playing: false, rate: 1, marked: l.done, iv: 0, hide: 0, key: null };
+    S.vp = st;
+    var rates = [1, 1.25, 1.5, 1.75, 2];
+    function showCtrl() { wrap.classList.add("ui"); clearTimeout(st.hide); if (st.playing) st.hide = setTimeout(function () { wrap.classList.remove("ui"); }, 2600); }
+    function setPlayIcon() { $("vpPlay").innerHTML = st.playing ? VP_ICON.pause : VP_ICON.play; }
+    function toggle() { if (!st.p || !st.p.getPlayerState) return; if (st.playing) st.p.pauseVideo(); else st.p.playVideo(); }
+    function start() {
+      if (!st.p || !st.p.playVideo) { $("vpMsg").textContent = "A carregar…"; return; }
+      load.classList.add("on");
+      st.p.playVideo();
+      setTimeout(function () {
+        if (!st.playing && S.vp === st) {
+          // Alguns telemóveis só deixam começar com um toque direto no vídeo
+          load.classList.remove("on"); cover.classList.remove("on"); shield.classList.add("pass");
+          $("vpMsg").textContent = "";
+          toast("Toca no vídeo para começar");
+        }
+      }, 2200);
+    }
+    loadYT().then(function () {
+      if (S.vp !== st) return;
+      st.p = new YT.Player("vpx", {
+        host: "https://www.youtube-nocookie.com",
+        videoId: l.youtube_id,
+        playerVars: { controls: 0, disablekb: 1, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, fs: 0, cc_load_policy: 0, autoplay: 0, origin: location.origin },
+        events: {
+          onReady: function () { $("vpTime").textContent = "0:00 / " + fmt(st.p.getDuration()); },
+          onStateChange: function (e) {
+            var S_ = YT.PlayerState;
+            if (e.data === S_.PLAYING) {
+              st.playing = true; st.started = true; cover.classList.remove("on", "paused"); load.classList.remove("on"); shield.classList.remove("pass"); wrap.classList.add("started"); showCtrl();
+            } else if (e.data === S_.BUFFERING) { load.classList.add("on"); }
+            else if (e.data === S_.PAUSED) { st.playing = false; load.classList.remove("on"); if (st.started) { cover.classList.add("on", "paused"); $("vpMsg").textContent = "Pausado"; } wrap.classList.add("ui"); }
+            else if (e.data === S_.ENDED) {
+              st.playing = false; load.classList.remove("on"); cover.classList.add("on", "paused");
+              $("vpMsg").innerHTML = next ? '<a class="btn green sm" href="#/aula/' + next.l.id + '">Próxima aula ›</a>' : "Terminaste o curso 🎉";
+              markDone();
+            }
+            setPlayIcon();
+          },
+        },
+      });
+    });
+    function markDone() {
+      if (st.marked) return; st.marked = true;
+      api("progress", { lesson_id: l.id, done: true }).then(function () { l.done = true; var b = document.querySelector('[data-act="done"]'); if (b) { b.classList.add("on"); b.textContent = "✓ Concluída"; } });
+    }
+    st.iv = setInterval(function () {
+      if (!st.p || !st.p.getCurrentTime) return;
+      var t = st.p.getCurrentTime() || 0, d = st.p.getDuration() || 0, f = st.p.getVideoLoadedFraction ? st.p.getVideoLoadedFraction() : 0;
+      if (d) { $("vpCur").style.width = (t / d * 100) + "%"; $("vpKnob").style.left = (t / d * 100) + "%"; $("vpBuf").style.width = (f * 100) + "%"; $("vpTime").textContent = fmt(t) + " / " + fmt(d); if (t / d > 0.9) markDone(); }
+    }, 250);
+    $("vpBig").onclick = function (e) { e.stopPropagation(); if (!st.started) start(); else { cover.classList.remove("on"); st.p.playVideo(); } };
+    cover.onclick = function (e) { if (e.target.closest("a")) return; if (!st.started) start(); else st.p.playVideo(); };
+    shield.onclick = function () { if (!st.started) return start(); toggle(); showCtrl(); };
+    shield.ondblclick = function () { fsToggle(); };
+    wrap.onmousemove = showCtrl;
+    $("vpPlay").onclick = function () { if (!st.started) return start(); toggle(); };
+    $("vpBack").onclick = function () { if (st.p) st.p.seekTo(Math.max(0, st.p.getCurrentTime() - 10), true); };
+    $("vpMute").onclick = function () { if (!st.p) return; if (st.p.isMuted()) { st.p.unMute(); this.innerHTML = VP_ICON.vol; } else { st.p.mute(); this.innerHTML = VP_ICON.mute; } };
+    $("vpRate").onclick = function () { if (!st.p) return; st.rate = rates[(rates.indexOf(st.rate) + 1) % rates.length]; st.p.setPlaybackRate(st.rate); this.textContent = st.rate + "x"; };
+    function fsToggle() {
+      var d = document;
+      if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      if (wrap.requestFullscreen) wrap.requestFullscreen().catch(function () { wrap.classList.toggle("pseudo-fs"); });
+      else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+      else wrap.classList.toggle("pseudo-fs");
+    }
+    $("vpFs").onclick = fsToggle;
+    var seek = $("vpSeek");
+    function seekAt(x) { var r = seek.getBoundingClientRect(), f = Math.min(1, Math.max(0, (x - r.left) / r.width)); if (st.p && st.p.getDuration) st.p.seekTo(f * st.p.getDuration(), true); }
+    seek.addEventListener("pointerdown", function (e) { seekAt(e.clientX); seek.setPointerCapture(e.pointerId); seek.onpointermove = function (ev) { seekAt(ev.clientX); }; });
+    seek.addEventListener("pointerup", function () { seek.onpointermove = null; });
+    st.key = function (e) { if (/INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ""))) return; if (e.code === "Space") { e.preventDefault(); if (!st.started) start(); else toggle(); } if (e.code === "ArrowLeft" && st.p) st.p.seekTo(st.p.getCurrentTime() - 5, true); if (e.code === "ArrowRight" && st.p) st.p.seekTo(st.p.getCurrentTime() + 5, true); if (e.key === "f") fsToggle(); };
+    document.addEventListener("keydown", st.key);
+    wrap.oncontextmenu = function (e) { e.preventDefault(); };
   }
 
   /* ---------------- comunidade ---------------- */
@@ -544,6 +655,8 @@
     if (a === "close") closeModal();
     else if (a === "menu") menu.classList.toggle("open");
     else if (a === "logout") api("logout", {}).then(function () { S.me = null; S.admin = false; S.data = null; try { sessionStorage.removeItem("cd_promo"); } catch (er) {} go("#/entrar"); });
+    else if (a === "preview-on") { S.preview = true; try { localStorage.setItem("cd_preview", "1"); sessionStorage.removeItem("cd_promo"); } catch (er) {} load().then(function () { go("#/"); maybePromo(true); }); }
+    else if (a === "preview-off") { S.preview = false; try { localStorage.setItem("cd_preview", "0"); } catch (er) {} load().then(function () { go("#/"); }); }
     else if (a === "toggle-edit") { S.edit = !S.edit; try { localStorage.setItem("cd_edit", S.edit ? "1" : "0"); } catch (er) {} route(); }
     else if (a === "edit-on") { S.edit = true; try { localStorage.setItem("cd_edit", "1"); } catch (er) {} go("#/"); }
     else if (a === "new-module") editModule(0);
@@ -578,8 +691,8 @@
     closeModal();
     var h = location.hash.replace(/^#/, "") || "/";
     var open = { "/entrar": pageLogin, "/criar-conta": pageSignup, "/recuperar": pageReset, "/admin": pageAdminLogin };
-    if (open[h]) { if ((S.me || S.admin) && h !== "/admin") return go("#/"); return open[h](); }
-    if (!S.me && !S.admin) return go("#/entrar");
+    if (open[h]) { if ((S.me || S.realAdmin) && h !== "/admin") return go("#/"); return open[h](); }
+    if (!S.me && !S.realAdmin) return go("#/entrar");
     if (!S.data) return mount('<div class="page"><h1>Sem acesso</h1></div>', "home");
     if (!S.data.access) {
       return mount('<div class="page" style="max-width:640px;text-align:center;padding-top:140px"><h1 style="font-size:30px">Ainda não tens acesso ao curso</h1><p style="color:var(--mut);margin:12px 0 22px">Não encontrámos uma compra paga do Código Drop com o e-mail ' + esc(S.me ? S.me.email : "") + ". Se já pagaste, o acesso abre assim que o pagamento for confirmado.</p>" +
@@ -605,6 +718,12 @@
     else if (p !== "/inicio" && p !== "" && p.indexOf("/membros") !== 0 && !location.hash) history.replaceState(null, "", "/inicio" + location.search);
   })();
 
+  var vpt = new URLSearchParams(location.search).get("vptest");
+  if (vpt && /^[A-Za-z0-9_-]{11}$/.test(vpt)) {
+    $app.innerHTML = '<div style="max-width:900px;margin:40px auto;padding:0 16px">' + playerHtml({ banner_url: "/membros/img/hero.jpg" }) + "</div>";
+    initPlayer({ id: 0, youtube_id: vpt, done: true }, null);
+    return;
+  }
   load().then(function () { route(); maybePromo(false); }).catch(function () {
     $app.innerHTML = authShell('<h1>Sem ligação</h1><p class="sub">Não foi possível abrir a área de membros. Verifica a internet e tenta outra vez.</p><button class="btn green block" onclick="location.reload()">Tentar outra vez</button>');
   });
