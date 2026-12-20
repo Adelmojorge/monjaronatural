@@ -995,3 +995,4 @@ section.card:has(#cch){position:relative}
 .ptype{text-transform:none;letter-spacing:0;font-size:12px;font-weight:700}
 .balcard .k{letter-spacing:0}
 @media (max-width:860px){.top .hello .av{display:none}}
+@media (max-width:1240px) and (min-width:861px){.cprofit{grid-template-columns:minmax(0,1fr)}.cp-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
