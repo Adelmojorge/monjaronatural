@@ -1,3 +1,4 @@
+@font-face{font-family:"Orbitron";src:url(/midas/fonts/orbitron.woff2) format("woff2");font-weight:400 900;font-display:swap}
 /* =====================================================================
    MidasPay 4 · "Noir"
    Referências: Revolut (escuro, números grandes, painéis de vidro),
@@ -7,23 +8,25 @@
    ===================================================================== */
 :root{
   color-scheme:dark;
-  --bg:#09090B; --bg2:#0D0D10;
-  --card:#121215; --card2:#17171B; --card3:#1E1E23;
-  --line:rgba(255,255,255,.075); --line2:rgba(255,255,255,.05); --line3:rgba(255,255,255,.12);
-  --ink:#F5F5F4; --ink2:#D4D4D2; --muted:#9F9FA6; --faint:#6E6E76;
-  --soft:#17171B;
-  --gold:#E8B54A; --gold-l:#F7D98A; --gold-d:#EDBE5B; --gold-bg:rgba(232,181,74,.12);
-  --goldgrad:linear-gradient(135deg,#FCE7A8 0%,#EDBA4E 45%,#C98A1E 100%);
-  --foil:linear-gradient(100deg,#FFF2C6 0%,#F0C35C 40%,#D49A2C 70%,#FBE3A0 100%);
-  --mal:#3DDC97; --mal-bg:rgba(61,220,151,.12); --gar:#FF7A6E; --gar-bg:rgba(255,122,110,.12);
+  --bg:#0C0906; --bg2:#110C08;
+  --card:#1A130D; --card2:#21180F; --card3:#2B1F14;
+  --glass:linear-gradient(180deg,rgba(62,43,25,.5),rgba(28,20,12,.55));
+  --line:rgba(255,220,160,.085); --line2:rgba(255,220,160,.055); --line3:rgba(255,220,160,.14);
+  --ink:#FFF8EC; --ink2:#E6DACB; --muted:#B4A38E; --faint:#7F705E;
+  --soft:#21180F;
+  --gold:#F5B81C; --gold-l:#FFD45C; --gold-d:#FFC83A; --gold-bg:rgba(245,184,28,.13);
+  --goldgrad:linear-gradient(180deg,#FFD84F 0%,#F7B417 55%,#E39A05 100%);
+  --foil:linear-gradient(100deg,#FFF3C4 0%,#FFD45C 35%,#F2A900 65%,#FFE9A3 100%);
+  --mal:#43D98B; --mal-bg:rgba(67,217,139,.13); --gar:#FF7C6B; --gar-bg:rgba(255,124,107,.13);
   --up:var(--mal); --up-bg:var(--mal-bg); --down:var(--gar); --down-bg:var(--gar-bg);
   --paid:var(--mal); --paid-bg:var(--mal-bg); --cancel:var(--gar); --cancel-bg:var(--gar-bg);
-  --review:#F7C75E; --review-bg:rgba(247,199,94,.13); --pending:#C9B48A; --pending-bg:rgba(201,180,138,.12);
-  --expired:#9F9FA6; --expired-bg:rgba(255,255,255,.06);
-  --r:20px; --side:264px;
-  --sh1:0 1px 0 rgba(255,255,255,.04) inset,0 1px 2px rgba(0,0,0,.4);
-  --sh2:0 1px 0 rgba(255,255,255,.06) inset,0 24px 48px -24px rgba(0,0,0,.8);
+  --review:#FFCB45; --review-bg:rgba(255,203,69,.13); --pending:#D8BE8E; --pending-bg:rgba(216,190,142,.12);
+  --expired:#B4A38E; --expired-bg:rgba(255,255,255,.06);
+  --r:22px; --side:92px;
+  --sh1:inset 0 1px 0 rgba(255,236,200,.06),0 1px 2px rgba(0,0,0,.45);
+  --sh2:inset 0 1px 0 rgba(255,236,200,.08),0 30px 60px -30px rgba(0,0,0,.9);
   --ease:cubic-bezier(.2,.8,.2,1);
+  --orb:"Orbitron","Jakarta",system-ui,sans-serif;
 }
 html{background:var(--bg)}
 body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
@@ -322,3 +325,144 @@ button.li{border-bottom-color:var(--line2)}
 .setup,.bumped{background:rgba(232,181,74,.06);border-color:rgba(232,181,74,.35)}
 .items .it{border-bottom-color:var(--line2)}
 .prod img{background:var(--card2)}
+
+/* =====================================================================
+   MidasPay 5 · "Ouro"
+   Referências do Adelmo: dashboard em vidro castanho (barra de ícones,
+   cartões empilhados, transações em cartões) + página "Midas" (fumo dourado,
+   grelha com pontos, botões amarelos, letra futurista).
+   ===================================================================== */
+body{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(60% 45% at 78% -5%,rgba(245,170,20,.22),transparent 70%),
+    radial-gradient(45% 40% at 5% 35%,rgba(200,120,20,.13),transparent 70%),
+    radial-gradient(55% 40% at 60% 105%,rgba(245,184,28,.12),transparent 70%),
+    radial-gradient(rgba(255,210,110,.22) 1px,transparent 1.6px),
+    linear-gradient(rgba(255,220,160,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,220,160,.035) 1px,transparent 1px);
+  background-size:auto,auto,auto,180px 180px,60px 60px,60px 60px;
+  background-position:0 0,0 0,0 0,23px 41px,-1px -1px,-1px -1px;
+  background-attachment:fixed;
+}
+/* tipografia de marca */
+.top h1,.card h2,.cc-v strong,.balcard .v,.foil,.cp-main strong,.kpi strong,.stat .v,.ck strong,.cpv,.ob-count,.modal-h h3,.drawer-h h3,.empty b,.mk-b h3,.owncourse h3{font-family:var(--orb);letter-spacing:.01em}
+.top h1{font-size:28px;font-weight:700;letter-spacing:.01em;text-shadow:0 0 30px rgba(245,184,28,.25)}
+.card h2{font-size:14.5px;font-weight:600;letter-spacing:.02em}
+.cc-v strong{font-size:38px;font-weight:700;letter-spacing:0;background:linear-gradient(180deg,#FFFFFF,#F3DDB0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi strong,.stat .v,.ck strong{font-size:22px;font-weight:700;letter-spacing:0}
+.balcard .v{font-size:30px;letter-spacing:0}
+
+/* ---------- Vidro ---------- */
+.card,.stat,.chapter,.jcard,.ck,.chart-card{background:var(--glass);border:1px solid var(--line);box-shadow:var(--sh1);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+.menu,.modal,.sheet{background:linear-gradient(180deg,#2A1E12,#17110A);border:1px solid var(--line3)}
+
+/* ---------- Botões em comprimido, como na referência ---------- */
+.btn{border-radius:999px;background:rgba(255,230,190,.06);border:1px solid var(--line3);padding:0 18px}
+.btn:hover{background:rgba(255,230,190,.11)}
+.btn.sm{border-radius:999px;padding:0 14px}
+.btn.gold{background:var(--goldgrad);color:#1C1200;font-family:var(--orb);font-weight:600;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 1px rgba(255,200,60,.5),0 10px 30px -6px rgba(245,170,20,.6)}
+.btn.gold.sm{font-size:11.5px}
+.btn.dark{background:#FFF8EC;color:#1C1200;border-color:#FFF8EC}
+.periods,.cc-tabs,.filters.seg{border-radius:999px;background:rgba(255,230,190,.05)}
+.periods button,.cc-tabs button{border-radius:999px}
+.periods button.on,.cc-tabs button.on,.filters.seg button.on{background:rgba(255,230,190,.16);color:#FFF8EC;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.filters button.on,.filters a.tabl.on{background:var(--goldgrad);border-color:transparent;color:#1C1200}
+.filters button.on i{color:#5A3E00}
+.in,select.in,textarea.in{border-radius:14px;background:rgba(10,7,4,.55)}
+
+/* ---------- Barra lateral: só ícones ---------- */
+@media (min-width:861px){
+  .side{width:var(--side);padding:18px 0 16px;align-items:center;background:rgba(14,10,6,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-right:1px solid var(--line2);overflow:visible}
+  .side .brand{padding:0 0 14px;margin-bottom:8px;border-bottom:1px solid var(--line2);width:52px;display:flex;justify-content:center}
+  .side .brand .b-full{display:none}
+  .side .brand .b-emb{display:block;height:58px;width:auto;filter:drop-shadow(0 6px 18px rgba(245,184,28,.45))}
+  .side .who,.side .jmini{display:none}
+  .nav{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;overflow-y:auto;overflow-x:visible;padding:4px 0}
+  .nav .grp{display:block;width:28px;height:1px;padding:0;margin:8px 0;background:var(--line3);font-size:0}
+  .nav .grp:first-child{display:none}
+  .nav a{position:relative;width:46px;height:46px;padding:0;justify-content:center;border-radius:15px;margin:0;color:#9C8B76;flex:none}
+  .nav a .nl{display:none}
+  .nav a svg.i{width:22px;height:22px;color:inherit}
+  .nav a:hover{background:rgba(255,230,190,.07);color:#FFF8EC}
+  .nav a.on{background:var(--goldgrad);color:#1C1200;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px -6px rgba(245,170,20,.7)}
+  .nav a.on svg.i{color:#1C1200}
+  .nav a.on svg.i .d{opacity:.3}
+  .nav a.on:before{display:none}
+  .nav .badge{position:absolute;top:2px;right:0;margin:0;min-width:18px;height:18px;padding:0 5px;line-height:18px;font-size:10.5px;border:2px solid #120D08;background:var(--gar);color:#fff}
+  .nav a:after{content:attr(data-tip);position:absolute;left:58px;top:50%;transform:translate(-4px,-50%);white-space:nowrap;background:#2A1E12;border:1px solid var(--line3);color:#FFF8EC;font-size:13px;font-weight:600;padding:7px 11px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:30;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+  .nav a:hover:after{opacity:1;transform:translate(0,-50%)}
+  .main{margin-left:var(--side)}
+}
+
+/* ---------- Barra de topo ---------- */
+.tbar{background:transparent;border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none;height:72px;padding:0 28px}
+.tb-search{border-radius:999px;height:44px;padding:0 18px;background:rgba(255,230,190,.06);border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.tb-search kbd{border-radius:999px;padding:3px 10px;background:rgba(255,230,190,.08);border:1px solid var(--line3);color:var(--muted)}
+.tb-ic{width:44px;height:44px;border-radius:50%;background:rgba(255,230,190,.06);border:1px solid var(--line)}
+.tb-ic:hover{background:rgba(255,230,190,.12)}
+.tb-me{border-radius:999px;padding:4px 14px 4px 4px;background:rgba(255,230,190,.06);border:1px solid var(--line)}
+.tb-me .av{width:36px;height:36px}
+#view{padding-top:8px}
+
+/* ---------- Painel ---------- */
+.chartcard{padding:24px 24px 14px}
+.chartcard:before{background:linear-gradient(90deg,transparent,rgba(255,200,60,.7),transparent)}
+.ach .ln{stroke:#FFC21F;stroke-width:2.6;filter:drop-shadow(0 6px 14px rgba(245,170,20,.6))}
+.ach-tip{background:#FFF8EC;color:#1C1200;border:0;border-radius:14px}
+.ach-tip b{color:#1C1200}
+.ach-tip span{color:#6B5A44}
+.ach .dot{fill:#FFF8EC;stroke:#FFC21F;stroke-width:3}
+
+/* "Os meus cartões": saldo como cartão com outros empilhados atrás */
+.sidecol{padding-top:18px}
+.balcard{border-radius:24px;background:
+  radial-gradient(120% 80% at 100% 0%,rgba(255,200,70,.45),transparent 55%),
+  linear-gradient(150deg,#6B4413 0%,#3A250D 45%,#1C1309 100%);
+  border:1px solid rgba(255,205,100,.32);
+  box-shadow:inset 0 1px 0 rgba(255,236,190,.25),0 -9px 0 -4px #4A3212,0 -9px 0 -3px rgba(255,205,100,.25),0 -18px 0 -9px #33230E,0 -18px 0 -8px rgba(255,205,100,.15),0 30px 60px -28px rgba(245,170,20,.55)}
+.balcard:after{width:42px;height:32px;border-radius:8px;background:linear-gradient(135deg,#FFF0C2 0%,#E8B84A 50%,#A9781F 100%);opacity:1;box-shadow:inset 0 0 0 1px rgba(80,50,0,.35),inset 10px 0 0 -9px rgba(80,50,0,.4),inset 0 10px 0 -9px rgba(80,50,0,.4)}
+.balcard .k{color:#F1D9A6}
+.balcard .v{background:none;color:#FFF8EC;-webkit-text-fill-color:#FFF8EC;text-shadow:0 2px 20px rgba(255,200,80,.35)}
+.balcard .rows{border-top-color:rgba(255,215,140,.22)}
+.balcard .rows div{color:#E3CBA0}
+.todo{border-radius:20px}
+.todo .ti{border-radius:50%;width:44px;height:44px;background:rgba(255,230,190,.08);border:1px solid var(--line3)}
+
+/* transações como cartões */
+.list .li{background:rgba(255,230,190,.045);border:1px solid var(--line2);border-radius:18px;margin-bottom:8px;padding:12px 14px}
+.list .li:last-child{border-bottom:1px solid var(--line2);margin-bottom:0}
+.list .li:hover{background:rgba(255,230,190,.08)}
+.list .av{width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#5A4020,#24190C);border:1px solid rgba(255,205,100,.25)}
+.li .pill{font-family:var(--ui)}
+
+/* barras: a etapa final em verde, como a barra em destaque da referência */
+.fbar{height:12px}
+.fstep:last-child .fbar i{background:linear-gradient(90deg,#1E8F57,#43D98B);box-shadow:0 0 16px rgba(67,217,139,.5)}
+.tp .tb{height:8px}
+.tp:first-child .tb i{background:var(--goldgrad)}
+
+/* "Primeiros passos" como o cartão laranja da referência */
+.onboard{border:0;background:radial-gradient(90% 120% at 100% 0%,rgba(255,215,120,.45),transparent 55%),linear-gradient(140deg,#B8721A 0%,#7A4710 45%,#3A230B 100%);box-shadow:inset 0 1px 0 rgba(255,236,190,.35),0 30px 60px -30px rgba(245,150,20,.6)}
+.onboard .jc-k,.onboard .ob-count{color:#FFE6A6}
+.onboard h2{color:#FFF8EC}
+.onboard .ob-bar{background:rgba(0,0,0,.25)}
+.onboard .ob-bar i{background:#FFF8EC}
+.onboard .steps li{border-bottom-color:rgba(255,230,190,.15)}
+.onboard .st-t span{color:#F0D7AE}
+.onboard .steps li.ok .st-t b{color:#E9CFA0}
+.onboard .steps li.now .st-n{background:#FFF8EC;color:#1C1200}
+.onboard .st-n{background:rgba(0,0,0,.2);border-color:rgba(255,230,190,.25);color:#FFE6A6}
+.onboard .btn.gold{background:#FFF8EC;color:#1C1200;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
+
+/* ---------- Telemóvel ---------- */
+@media (max-width:860px){
+  .mtop{background:rgba(12,9,6,.7)}
+  .mtop img{height:32px}
+  .top h1{font-size:21px}
+  .cc-v strong{font-size:30px}
+  .sidecol{padding-top:14px}
+  .tabbar{background:rgba(28,20,12,.82);border-color:var(--line3)}
+  .tabbar .on{background:var(--goldgrad);color:#1C1200}
+  .tabbar .on svg.i{color:#1C1200}
+}

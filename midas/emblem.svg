@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 0 116 240" width="58" height="120" role="img" aria-label="MidasPay"><defs>
+<linearGradient id="ehg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE9A6"/><stop offset=".45" stop-color="#E9B23E"/><stop offset="1" stop-color="#9A6412"/></linearGradient>
+<linearGradient id="ehp" x1="60" y1="150" x2="140" y2="240" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7CF6A"/><stop offset=".55" stop-color="#C98C22"/><stop offset="1" stop-color="#6E4508"/></linearGradient>
+<linearGradient id="egm" x1="70" y1="18" x2="135" y2="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF8DC"/><stop offset=".35" stop-color="#FFE08A"/><stop offset=".7" stop-color="#F0B53A"/><stop offset="1" stop-color="#B9791A"/></linearGradient>
+<radialGradient id="eglow" cx="100" cy="85" r="95" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFD66B" stop-opacity=".55"/><stop offset=".5" stop-color="#E9A82A" stop-opacity=".18"/><stop offset="1" stop-color="#E9A82A" stop-opacity="0"/></radialGradient>
+</defs><g transform="translate(0 -6)">
+<path d="M100 10 136 52 130 124 100 152 70 124 64 52Z" fill="url(#egm)"/>
+<path d="M100 10 117 54 100 66 83 54Z" fill="#FFFBEA" opacity=".6"/>
+<path d="M64 52 83 54 100 66 117 54 136 52" fill="none" stroke="#8A5A0E" stroke-opacity=".45" stroke-width="1.2"/>
+<path d="M83 54 70 124M117 54 130 124M100 66 100 152" stroke="#8A5A0E" stroke-opacity=".28" stroke-width="1.1"/>
+<path d="M136 52 130 124 100 152 100 66 117 54Z" fill="#7A4A08" opacity=".2"/>
+<path d="M64 52 70 124 100 152 83 54Z" fill="#fff" opacity=".14"/>
+<path d="M100 10 136 52 130 124 100 152 70 124 64 52Z" fill="none" stroke="#5C3A06" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M85 104V78l7.5 12.5L100 76l7.5 14.5L115 78v26" fill="none" stroke="#3B2405" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g><path d="M64 150C60 156 61 162 65 167C71 173 74 180 76 190L80 238H128C128 214 134 196 146 182C156 170 161 154 157 141
+C155 132 146 130 142 137C140 128 130 126 126 135C124 126 112 124 110 133C108 126 96 126 95 136C92 148 78 150 68 145C66 145 64 147 64 150Z"
+ fill="url(#ehp)" stroke="#2A1904" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M142 137C143 146 141 154 137 160M126 135C127 145 125 154 121 161M110 133C111 143 109 153 105 160" fill="none" stroke="#5A3606" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>
+<path d="M68 145C74 156 86 162 100 163" fill="none" stroke="#5A3606" stroke-opacity=".5" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M999 999M96 135C99 130 105 130 108 134M111 133C114 128 121 128 125 133M127 134C130 129 137 129 141 135M143 136C146 132 152 133 155 138" fill="none" stroke="#FFF1C2" stroke-opacity=".38" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M62 166C55 152 58 138 68 128C75 121 82 116 88 117C94 119 94 126 90 131C84 138 80 147 82 160Z" fill="url(#ehg)" stroke="#2A1904" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M78 122C82 119 86 118 89 119.5" fill="none" stroke="#FFF6D6" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M72 112.8C74.5 112 77 112.6 78.5 114.4" fill="none" stroke="#5A3606" stroke-opacity=".0" stroke-width="1.5"/>
+<path d="M84 200C86 216 86 228 85 236" fill="none" stroke="#FFE7A0" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/></svg>

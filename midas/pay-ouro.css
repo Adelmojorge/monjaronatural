@@ -1,0 +1,99 @@
+/* MidasPay · página pública no estilo "Ouro"
+   Fundo preto com grelha e pó dourado, fumo dourado, títulos futuristas,
+   cartões de vidro e botões amarelos em comprimido. Carrega depois de pub.css. */
+@font-face{font-family:"Orbitron";src:url(/midas/fonts/orbitron.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Inter";src:url(/midas/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--ink:#FFF8EC;--ink2:#E6DACB;--muted:#B4A38E;--line:rgba(255,220,160,.1);--bg:#0A0705;--soft:rgba(255,230,190,.05);--gold:#F5B81C;--gold-d:#FFC83A;--gold-l:#FFD45C;--paid:#43D98B;
+  --orb:"Orbitron",system-ui,sans-serif;--glass:linear-gradient(180deg,rgba(62,43,25,.45),rgba(24,17,10,.55))}
+html{background:var(--bg)}
+body{font-family:"Inter",system-ui,sans-serif;color:var(--ink);background-color:var(--bg);
+  background-image:radial-gradient(rgba(255,210,110,.28) 1px,transparent 1.6px),linear-gradient(rgba(255,220,160,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,220,160,.04) 1px,transparent 1px);
+  background-size:170px 170px,56px 56px,56px 56px;background-position:31px 17px,-1px -1px,-1px -1px}
+.h2,.hero2 .t,.price-card .big,.calc .out strong,.faq summary,.step b,.feat b{font-family:var(--orb)}
+.h2{font-weight:700;letter-spacing:.01em;color:#fff;text-shadow:0 0 34px rgba(245,184,28,.28)}
+.sub{color:var(--muted)}
+.muted{color:var(--muted)}
+.foil{background:linear-gradient(100deg,#FFE9A3 0%,#FFC21F 45%,#E39A05 70%,#FFE08A 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* botões: amarelo em comprimido, letra futurista em maiúsculas */
+.btn{border-radius:999px;background:rgba(255,230,190,.06);border:1px solid rgba(255,220,160,.18);color:var(--ink)}
+.btn.gold{background:linear-gradient(180deg,#FFD84F 0%,#F7B417 55%,#E39A05 100%);border:0;color:#1C1200;font-family:var(--orb);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:0 26px;min-height:46px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 1px rgba(255,200,60,.55),0 12px 34px -8px rgba(245,170,20,.7)}
+.btn.gold:hover{filter:brightness(1.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 1px rgba(255,200,60,.7),0 14px 40px -6px rgba(245,170,20,.85)}
+.btn.gold.sm{min-height:36px;font-size:11px;padding:0 16px}
+.btn.lg{border-radius:999px}
+.btn.ghost{border-color:rgba(255,220,160,.25);color:#F6E8CC}
+
+/* topo */
+.topbar{background:rgba(10,7,5,.6);border-bottom:1px solid rgba(255,220,160,.08)}
+.topbar .logo img{height:34px}
+.topbar nav a.l{color:#E6DACB;font-family:var(--orb);font-weight:500;font-size:12px;letter-spacing:.04em}
+.topbar nav a.l:hover{color:#FFD45C;background:transparent}
+
+/* herói: título, mão com a pedra ao centro, legendas dos lados */
+.hero2{position:relative;overflow:hidden;padding:56px 0 70px;text-align:center}
+.hero2 .fog{position:absolute;pointer-events:none;border-radius:50%;filter:blur(60px)}
+.hero2 .f1{left:50%;top:22%;width:760px;height:520px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(245,170,20,.42),rgba(200,120,10,.16) 55%,transparent)}
+.hero2 .f2{left:50%;top:62%;width:1000px;height:260px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(255,200,60,.35),transparent)}
+.hero2 .wrap{position:relative}
+.hero2 .t{margin:0;font-size:clamp(30px,5.6vw,62px);line-height:1.12;font-weight:700;color:#fff;letter-spacing:.01em;text-shadow:0 0 40px rgba(255,190,60,.3)}
+.hero2 .t .g{background:linear-gradient(180deg,#FFD45C,#E39A05);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stage{display:grid;grid-template-columns:1fr minmax(240px,340px) 1fr;align-items:center;gap:20px;margin:18px 0 10px}
+.cap{margin:0;font-family:var(--orb);font-size:13px;line-height:1.6;color:#E6DACB;letter-spacing:.02em}
+.cap.l{text-align:right;align-self:start;margin-top:60px}
+.cap.r{text-align:left;align-self:end;margin-bottom:90px}
+.orb{position:relative}
+.orb img{width:100%;height:auto;margin:0 auto;filter:drop-shadow(0 30px 50px rgba(245,170,20,.45));animation:hover 6s ease-in-out infinite}
+.coin{position:absolute;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF0B8,#F5B81C 55%,#9C6406);box-shadow:0 0 0 3px rgba(255,210,110,.15),0 10px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;animation:hover 5s ease-in-out infinite}
+.coin svg{width:22px;height:22px;fill:none}
+.coin svg circle{fill:none}
+.c1{left:2%;top:18%;animation-delay:-1s}.c2{right:4%;top:10%;width:26px;height:26px;animation-delay:-2s}
+.c3{left:-6%;top:58%;width:28px;height:28px;animation-delay:-3s}.c4{right:-4%;top:52%;animation-delay:-4s}.c5{right:20%;top:-2%;width:22px;height:22px;animation-delay:-.5s}
+@keyframes hover{50%{transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.orb img,.coin{animation:none}}
+.hero2 .trust{justify-content:center;color:#CDBDA4}
+.hero2 .trust svg{fill:#FFC83A}
+@media (max-width:760px){
+  .hero2{padding:34px 0 50px}
+  .stage{grid-template-columns:1fr;gap:6px}
+  .orb{width:min(250px,70vw);margin:0 auto;order:-1}
+  .cap.l,.cap.r{text-align:center;margin:0;align-self:auto;font-size:12px}
+}
+
+/* secções */
+section.block{position:relative}
+.cta-row{display:flex;justify-content:center;margin-top:30px}
+.step,.feat,.calc,.faq details{background:var(--glass);border:1px solid rgba(255,220,160,.1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,236,200,.07);border-radius:22px;color:var(--ink)}
+.step{text-align:center;padding:30px 24px 26px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}
+.step::before{width:84px;height:84px;border-radius:50%;margin:0 auto 18px;font-family:var(--orb);font-size:34px;color:#1C1200;background:radial-gradient(circle at 35% 30%,#FFF0B8,#F5B81C 55%,#9C6406);box-shadow:0 0 0 6px rgba(255,200,60,.1),0 0 50px rgba(245,170,20,.5);display:flex;align-items:center;justify-content:center}
+.step b{font-size:15px;font-weight:600;color:#fff}
+.step p{color:var(--muted);font-size:14.5px}
+.feat:hover{box-shadow:inset 0 1px 0 rgba(255,236,200,.1),0 24px 50px -20px rgba(245,170,20,.35);border-color:rgba(255,200,60,.3)}
+.feat .fi{border-radius:50%;width:52px;height:52px;background:radial-gradient(circle at 35% 30%,rgba(255,220,120,.35),rgba(245,170,20,.1));border:1px solid rgba(255,200,60,.3)}
+.feat .fi svg{fill:#FFC83A}
+.feat b{font-size:14.5px;font-weight:600;color:#fff}
+.feat p{color:var(--muted)}
+.price-card{background:radial-gradient(120% 80% at 100% 0%,rgba(255,200,70,.4),transparent 55%),linear-gradient(150deg,#6B4413 0%,#3A250D 45%,#1C1309 100%);border:1px solid rgba(255,205,100,.32);box-shadow:inset 0 1px 0 rgba(255,236,190,.25),0 30px 60px -28px rgba(245,170,20,.55);border-radius:26px}
+.price-card li{color:#F0DDBA}
+.price-card li svg{fill:#FFD45C}
+.kicker{font-family:var(--orb);font-weight:600;letter-spacing:.08em;color:#FFD45C;background:rgba(255,200,60,.1);border:1px solid rgba(255,200,60,.25)}
+.calc label{color:var(--ink)}
+.calc input[type=range]{accent-color:#F5B81C}
+.calc .out div{background:rgba(0,0,0,.25);border-color:rgba(255,220,160,.1)}
+.calc .out small{color:var(--muted)}
+.calc .out .you strong{color:var(--paid)}
+.faq summary{font-size:14px;font-weight:600;color:#fff}
+.faq summary::after{color:#FFC83A}
+.faq details p{color:var(--ink2)}
+.final{background:transparent;position:relative;overflow:hidden;padding:80px 28px}
+.final::before{content:"";position:absolute;inset:0;background:radial-gradient(closest-side,rgba(245,170,20,.35),transparent 75%);filter:blur(30px);z-index:-1}
+.final .sub{color:#E6DACB!important}
+
+/* rodapé como na referência: emblema + nome à esquerda */
+.foot{border-top:1px solid rgba(255,220,160,.08);color:var(--muted)}
+.foot .fbrand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.foot .fbrand img{height:42px;width:auto}
+.foot .fbrand b{font-family:var(--orb);font-size:20px;font-weight:600;color:#fff}
+.foot a{color:#E6DACB}
+.foot a:hover{color:#FFD45C}
+.sub.center{margin-left:auto;margin-right:auto;text-align:center}
+.hero2{padding-bottom:90px}

@@ -256,7 +256,7 @@
   function shell() {
     root.innerHTML = `
       <aside class="side">
-        <div class="brand"><img src="/midas/logo-dark.svg" alt="MidasPay"></div>
+        <div class="brand"><img class="b-full" src="/midas/logo-dark.svg" alt="MidasPay"><img class="b-emb" src="/midas/emblem.svg" alt="MidasPay"></div>
         <a class="who" href="#/definicoes" id="who"></a>
         <nav class="nav" id="nav"></nav>
         <a class="jmini" href="#/jornada" id="jminiSide"></a>
@@ -409,7 +409,7 @@
     nav.innerHTML = NAV.map(([k, l, i, g]) => {
       const head = g !== lastG ? `<span class="grp">${g}</span>` : ""; lastG = g;
       const badge = k === "vendas" && reviewCount ? reviewCount : k === "plataforma" && platReview ? platReview : 0;
-      return `${head}<a href="#/${k}" class="${cur === k ? "on" : ""}">${ic(i)}${l}${badge ? `<span class="badge">${badge}</span>` : ""}</a>`;
+      return `${head}<a href="#/${k}" class="${cur === k ? "on" : ""}" data-tip="${l}" aria-label="${l}">${ic(i)}<span class="nl">${l}</span>${badge ? `<span class="badge">${badge}</span>` : ""}</a>`;
     }).join("");
     const who = document.getElementById("who");
     if (who && ME) who.innerHTML = `${avatar(ME.producer, "sm")}<span><b>${esc(ME.producer.business_name || ME.producer.name)}</b><small>${ME.producer.owner ? "Administração MidasPay" : esc(ME.producer.email)}</small></span>`;
