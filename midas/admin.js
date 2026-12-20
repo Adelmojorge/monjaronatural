@@ -627,8 +627,6 @@
       ${P.status === "pending" ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Conta em análise</h2><p class="small" style="margin:0">Já podes criar produtos e conteúdo. Os teus checkouts ficam ativos assim que a MidasPay aprovar a conta (normalmente no mesmo dia).</p></section>` : ""}
       ${needsSetup ? setupCard(h) : ""}
       ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Protege a tua conta</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Em Definições → Segurança, muda-a para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
-      <div class="qh"><b>Atalhos</b></div>
-      <nav class="qgrid" aria-label="Atalhos">${[["vendas", "Vendas", "sales"], ["produtos", "Produtos", "prod"], ["checkouts", "Checkouts", "cart"], ["cupoes", "Cupões", "tag"], ["afiliados", "Afiliados", "people"], ["campanhas", "Campanhas", "target"], ["financeiro", "Financeiro", "wallet"], ["mercado", "Mercado", "store"]].map(([k, l, i]) => `<a href="#/${k}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
       <div class="dboard">
         <section class="card chartcard db-chart">
           <div class="cc-h">
