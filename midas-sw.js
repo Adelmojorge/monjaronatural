@@ -1,6 +1,6 @@
 // Service worker da Midas: guarda só a "casca" do painel. Nunca guarda dados da API.
-const CACHE = "midas-v15";
-const SHELL = ["/midas", "/midas/admin.css?v=12", "/midas/theme.css?v=3", "/midas/admin.js?v=14", "/midas/story.js?v=5", "/midas/emblem.webp", "/midas/fonts/manrope.woff2", "/midas/fonts/inter.woff2", "/midas/fonts/jakarta.woff2",
+const CACHE = "midas-v16";
+const SHELL = ["/midas", "/midas/admin.css?v=12", "/midas/theme.css?v=4", "/midas/admin.js?v=15", "/midas/story.js?v=5", "/midas/emblem.webp", "/midas/fonts/manrope.woff2", "/midas/fonts/inter.woff2", "/midas/fonts/jakarta.woff2",
   "/midas/mark.svg", "/midas/logo-dark.svg", "/midas/favicon.png", "/midas/icon-192.png", "/midas/icon-512.png"];
 
 self.addEventListener("install", (e) => {
