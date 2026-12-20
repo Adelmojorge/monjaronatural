@@ -503,3 +503,121 @@ body{font-family:"Inter",system-ui,-apple-system,sans-serif;letter-spacing:-.011
 }
 .qh{display:none}
 @media (max-width:860px){.qh{display:flex}}
+
+/* =====================================================================
+   Painel com a estrutura da referência do Adelmo:
+   gráfico grande | cartões e saldo à direita | destaque laranja + barras
+   ===================================================================== */
+.tb-ic{cursor:pointer;color:var(--ink2)}
+.tb-ic svg.i{width:20px;height:20px}
+.tb-ic.gold{background:var(--goldgrad);border:0;color:#1C1200;box-shadow:0 8px 22px -8px rgba(245,170,20,.8)}
+.tb-ic.gold svg.i{color:#1C1200}
+.tb-me{gap:10px;padding:4px 14px 4px 4px}
+.tb-me .tm-t{display:flex;flex-direction:column;text-align:left;line-height:1.2}
+.tb-me .tm-t b{font-size:13.5px;font-weight:600;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-me .tm-t small{font-size:11.5px;color:var(--muted);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-me>svg.i{width:16px;height:16px;color:var(--muted)}
+
+.dboard{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.08fr) minmax(310px,.95fr);grid-template-areas:"chart chart wallet" "promo bars wallet";gap:18px;margin-bottom:18px}
+.db-chart{grid-area:chart}.db-promo{grid-area:promo}.db-bars{grid-area:bars}.db-wallet{grid-area:wallet}
+.dboard>*{min-width:0}
+
+/* gráfico */
+.db-chart .cc-h{align-items:flex-start}
+.cc-t{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.db-chart .cc-v{margin-top:6px}
+.db-chart .cc-v strong{font-size:34px;font-weight:500}
+.db-chart .periods{margin-left:auto;width:auto}
+.db-chart .periods button{font-size:13px;padding:6px 13px}
+.db-chart .ach svg{height:230px}
+.cc-f{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.cc-f .muted b{color:var(--ink);font-weight:600;margin-left:6px}
+.cc-f .cc-tabs{margin:0;background:none;border:0;padding:0;gap:14px}
+.cc-f .cc-tabs button{display:inline-flex;align-items:center;gap:7px;padding:4px 2px;font-size:13px;color:var(--muted);background:none!important;box-shadow:none!important}
+.cc-f .cc-tabs button i{width:12px;height:12px;border-radius:4px;border:1.5px solid var(--faint)}
+.cc-f .cc-tabs button.on{color:var(--ink)}
+.cc-f .cc-tabs button.on i{background:var(--goldgrad);border-color:transparent}
+
+/* destaque laranja, como o "Trusted by Thousands" */
+.promo{position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:290px;border:0;
+  background:radial-gradient(110% 80% at 0% 0%,rgba(255,215,130,.55),transparent 55%),linear-gradient(160deg,#C9862B 0%,#8A4F14 45%,#3B220B 100%);
+  box-shadow:inset 0 1px 0 rgba(255,236,190,.35),0 30px 60px -30px rgba(245,150,20,.6)}
+.promo .pr-k{position:relative;z-index:1;font-size:12.5px;font-weight:600;color:#FFE3A8}
+.promo h3{position:relative;z-index:1;margin:6px 0 8px;font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.03em;color:#fff;max-width:240px}
+.promo h3 span{color:#FFD9A0;opacity:.85}
+.promo p{position:relative;z-index:1;margin:0 0 12px;font-size:13.5px;color:#F7E3C3;max-width:230px}
+.pr-bar{position:relative;z-index:1;height:6px;border-radius:9px;background:rgba(0,0,0,.25);max-width:200px;overflow:hidden}
+.pr-bar i{display:block;height:100%;background:#FFF8EC;border-radius:9px}
+.pr-avs{position:relative;z-index:1;display:flex}
+.pr-avs span{width:36px;height:36px;border-radius:50%;margin-right:-8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#1C1200;background:linear-gradient(135deg,#FFE9B8,#E7A84A);border:2.5px solid #9A5A18}
+.pr-avs span.more{background:#E8742A;color:#fff;font-size:18px}
+.pr-btn{position:relative;z-index:1;margin-top:auto;width:100%;height:48px;background:#FFF8EC!important;color:#1C1200!important;border:0!important;font-weight:600;font-size:14.5px;box-shadow:0 12px 28px -10px rgba(0,0,0,.5)}
+.pr-art{position:absolute;right:-30px;bottom:40px;width:170px;height:260px;background:url(/midas/hand.webp) center/contain no-repeat;opacity:.55;transform:rotate(-8deg);filter:saturate(1.1);-webkit-mask-image:linear-gradient(to bottom,#000 60%,transparent);mask-image:linear-gradient(to bottom,#000 60%,transparent)}
+
+/* barras, como o "Investments" */
+.db-bars .cardh{align-items:flex-start}
+.db-bars .bv{display:flex;align-items:center;gap:8px;margin-top:4px}
+.db-bars .bv strong{font-size:22px;font-weight:500;letter-spacing:-.03em}
+.vbars{display:flex;align-items:flex-end;gap:10px;height:200px;margin-top:8px}
+.vb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center;min-width:0}
+.vb .vl{font-size:12px;color:var(--ink2);margin-bottom:6px;white-space:nowrap}
+.vb i{display:block;border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,rgba(150,95,45,.75),rgba(70,42,20,.25));box-shadow:inset 0 1px 0 rgba(255,210,150,.15);transform-origin:50% 100%;animation:barUp .7s cubic-bezier(.2,.8,.2,1) both}
+.vb:nth-child(2) i{animation-delay:.05s}.vb:nth-child(3) i{animation-delay:.1s}.vb:nth-child(4) i{animation-delay:.15s}.vb:nth-child(5) i{animation-delay:.2s}.vb:nth-child(6) i{animation-delay:.25s}
+.vb small{margin-top:8px;font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vb.hi i{background:linear-gradient(180deg,#43D98B 0%,rgba(67,217,139,.45) 30%,rgba(20,80,50,.15) 100%);box-shadow:inset 0 3px 0 #7CF0B4,0 0 30px rgba(67,217,139,.25)}
+.vb.hi .vl{align-self:center;background:linear-gradient(180deg,#5BE39C,#2FB56E);color:#04140D;font-weight:700;border-radius:999px;padding:3px 10px;box-shadow:0 0 0 3px rgba(67,217,139,.2)}
+
+/* saldo: painel laranja com cartões empilhados, como o "My cards" */
+.wallet{display:flex;flex-direction:column;border:0;
+  background:linear-gradient(180deg,rgba(200,120,45,.55) 0%,rgba(110,62,22,.45) 38%,rgba(30,20,12,.6) 70%);
+  box-shadow:inset 0 1px 0 rgba(255,220,170,.25),var(--sh1)}
+.wallet .cardh h2{font-size:18px}
+.wallet .cardh .btn{background:rgba(255,240,220,.14);border-color:rgba(255,240,220,.22)}
+.wstack{position:relative;padding-top:58px;margin:4px 0 16px}
+.wghost{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;border-radius:18px;padding:10px 16px;font-size:12px;color:rgba(255,240,220,.7);border:1px solid rgba(255,220,170,.16)}
+.wghost b{font-weight:600;color:rgba(255,248,236,.85)}
+.wghost.g2{top:0;margin:0 22px;height:60px;background:linear-gradient(180deg,rgba(140,90,45,.6),rgba(90,55,25,.6))}
+.wghost.g1{top:26px;margin:0 10px;height:60px;background:linear-gradient(180deg,rgba(110,68,30,.85),rgba(70,42,18,.85))}
+.wcard{position:relative;border-radius:22px;padding:18px 20px 20px;min-height:176px;display:flex;flex-direction:column;
+  background:linear-gradient(160deg,#3A2A1C 0%,#1E150D 55%,#140E08 100%);border:1px solid rgba(255,220,170,.16);box-shadow:inset 0 1px 0 rgba(255,236,200,.12),0 24px 40px -20px rgba(0,0,0,.9)}
+.wcard:before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(80% 60% at 100% 0%,rgba(255,200,90,.14),transparent 60%);pointer-events:none}
+.wc-top{display:flex;justify-content:space-between;align-items:center}
+.wc-top img{height:26px;width:auto}
+.wc-top .chip{width:42px;height:32px;border-radius:8px;background:linear-gradient(135deg,#F4F1EA 0%,#C9C4B8 50%,#8F8A80 100%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),inset 12px 0 0 -11px rgba(0,0,0,.35),inset 0 11px 0 -10px rgba(0,0,0,.35),inset -12px 0 0 -11px rgba(0,0,0,.35)}
+.wc-k{margin-top:auto;font-size:13px;color:#CDBBA0}
+.wc-v{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.wc-v strong{font-size:30px;font-weight:500;letter-spacing:-.04em;color:#FFF8EC;white-space:nowrap}
+.wbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.wbtns .wb{height:48px;font-size:14px;font-weight:600}
+.wbtns .btn:not(.gold){background:rgba(120,80,45,.45);border-color:rgba(255,220,170,.18)}
+.wbtns .btn.gold{background:linear-gradient(180deg,#FFB547,#F08A24);color:#1C0C00;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 12px 28px -10px rgba(240,138,36,.8)}
+.wbtns .btn.gold svg.i{color:#1C0C00}
+.tx-h{margin-bottom:10px}
+.tx-h h2{font-size:17px}
+.txs{display:grid;gap:8px}
+.tx{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;background:rgba(255,230,190,.05);border:1px solid var(--line2);text-decoration:none;transition:background .15s}
+.tx:hover{background:rgba(255,230,190,.09)}
+.tx .av{width:42px;height:42px;border-radius:12px;flex:none;background:linear-gradient(135deg,#3C2B19,#22180E);border:1px solid rgba(255,205,100,.2);font-size:13px}
+.tx-t{flex:1;min-width:0}
+.tx-t b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-t small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx em{font-style:normal;font-weight:600;font-size:14px;white-space:nowrap}
+.tx em.pos{color:var(--mal)}.tx em.neg{color:var(--gar)}.tx em.pend{color:var(--gold-l)}
+.row3.two{grid-template-columns:1fr 1fr}
+.kpi4 a.kpi{text-decoration:none;color:inherit}
+
+@media (max-width:1180px){
+  .dboard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"chart chart" "wallet wallet" "promo bars"}
+}
+@media (max-width:860px){
+  .dboard{grid-template-columns:minmax(0,1fr);grid-template-areas:"wallet" "chart" "promo" "bars";gap:14px}
+  .db-chart .cc-h{flex-direction:column}
+  .db-chart .periods{margin-left:0;width:100%}
+  .db-chart .cc-v strong{font-size:30px}
+  .row3.two{grid-template-columns:1fr}
+  .promo{min-height:260px}
+}
+.vb small{flex:none;height:16px}
+.vb .vl{flex:none}
+.promo h3,.promo p{max-width:210px}
+.pr-art{right:-34px;bottom:78px;width:140px;height:210px;opacity:.38}

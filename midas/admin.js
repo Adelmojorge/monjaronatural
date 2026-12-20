@@ -266,8 +266,9 @@
         <header class="tbar">
           <label class="tb-search">${ic("search")}<input id="gsearch" type="search" placeholder="Procurar vendas por cliente, telefone ou n.º do pedido…" aria-label="Procurar vendas" autocomplete="off"><kbd>/</kbd></label>
           <div class="tb-r">
+            <button class="tb-ic" data-act="reload" title="Atualizar" aria-label="Atualizar">${ic("rec")}</button>
             <a class="tb-ic" href="#/vendas" id="tbBell" title="Vendas por confirmar" aria-label="Vendas por confirmar">${ic("bell")}</a>
-            <button class="btn sm gold" data-act="newProduct">${ic("plus")} Novo produto</button>
+            <button class="tb-ic gold" data-act="newProduct" title="Novo produto" aria-label="Novo produto">${ic("plus")}</button>
             <button class="tb-me" data-act="meMenu" id="tbMe" aria-haspopup="menu" aria-label="A minha conta"></button>
           </div>
         </header>
@@ -414,7 +415,7 @@
     const who = document.getElementById("who");
     if (who && ME) who.innerHTML = `${avatar(ME.producer, "sm")}<span><b>${esc(ME.producer.business_name || ME.producer.name)}</b><small>${ME.producer.owner ? "Administração MidasPay" : esc(ME.producer.email)}</small></span>`;
     const tm = document.getElementById("tbMe"), mm = document.getElementById("mtopMe"), bell = document.getElementById("tbBell");
-    if (tm && ME) tm.innerHTML = `${avatar(ME.producer)}<b>${esc(firstName())}</b>`;
+    if (tm && ME) tm.innerHTML = `${avatar(ME.producer)}<span class="tm-t"><b>${esc(ME.producer.name)}</b><small>${esc(ME.producer.email)}</small></span>${ic("dn")}`;
     if (mm && ME) mm.innerHTML = avatar(ME.producer, "sm");
     if (bell) { const n = reviewCount + platReview; bell.innerHTML = ic("bell") + (n ? `<i>${n}</i>` : ""); bell.href = platReview && !reviewCount ? "#/plataforma/confirmar" : "#/vendas"; }
     document.getElementById("tabbar").innerHTML = TABS.map((k) => {
@@ -600,45 +601,67 @@
     const vsTxt = period === 1 ? "vs. ontem" : `vs. ${period} dias anteriores`;
     const f = s.funnel, fmax = Math.max(1, f.visits, f.orders);
     const topMax = Math.max(1, ...s.top.map((t) => t.v));
-    view().innerHTML = `<div class="top"><div class="hello">${avatar(P)}<div><h1>${greeting()}</h1><p>${esc(oracle)}</p></div></div>
-        <div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div></div>
-      <div class="qh"><b>Atalhos</b></div>
-      <nav class="qgrid" aria-label="Atalhos">${[["vendas", "Vendas", "sales"], ["produtos", "Produtos", "prod"], ["checkouts", "Checkouts", "cart"], ["cupoes", "Cupões", "tag"], ["afiliados", "Afiliados", "people"], ["campanhas", "Campanhas", "target"], ["financeiro", "Financeiro", "wallet"], ["mercado", "Mercado", "store"]].map(([k, l, i]) => `<a href="#/${k}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
-      ${onboardingCard()}
+    // Barras por blocos do período (como o gráfico "Investments" da referência)
+    const NB = period === 1 ? 1 : 6, chunk = Math.ceil(s.series.length / NB);
+    const blocks = Array.from({ length: NB }, (_, b) => s.series.slice(b * chunk, (b + 1) * chunk)).filter((x) => x.length)
+      .map((x) => ({ v: x.reduce((t, d) => t + d.revenue, 0), n: x.reduce((t, d) => t + d.paid, 0), l: new Date(x[x.length - 1].day + "T12:00").toLocaleDateString("pt-PT", period > 30 ? { month: "short" } : { day: "numeric", month: "short" }).replace(".", "") }));
+    const bmax = Math.max(1, ...blocks.map((b) => b.v));
+    const short = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace(".", ",").replace(",0", "") + " M" : v >= 1e3 ? Math.round(v / 1e3) + " mil" : String(Math.round(v));
+    const o = ME.onboarding || {}, obSteps = [[o.product, "Cria o teu primeiro produto", "#/produtos", "Criar produto"], [o.content, "Adiciona o conteúdo", "#/conteudo", "Adicionar aulas"], [o.checkout, "Partilha o link do checkout", "#/checkouts", "Ver checkouts"], [o.bank, "Indica onde queres receber", "#/financeiro", "Pôr IBAN"]];
+    const obDone = obSteps.filter((x) => x[0]).length, obNext = obSteps.find((x) => !x[0]);
+    const lost = by.pending.n + by.expired.n, recentNames = s.recent.slice(0, 3);
+    const promo = !P.owner && obNext
+      ? `<span class="pr-k">Primeiros passos · ${obDone}/4</span><h3>Começa a vender <span>em 4 passos</span></h3><p>Próximo: ${obNext[1]}.</p>
+         <div class="pr-bar"><i style="width:${obDone * 25}%"></i></div><a class="btn pr-btn" href="${obNext[2]}">${obNext[3]}</a>`
+      : `<span class="pr-k">Recuperação</span><h3>Recupera <span>${kz(by.pending.v + by.expired.v)}</span></h3><p>${lost} ${lost === 1 ? "pedido ficou" : "pedidos ficaram"} a meio ${per}. Uma mensagem no WhatsApp traz muitos de volta.</p>
+         <div class="pr-avs">${recentNames.map((r) => `<span>${esc(initials(r.customer_name))}</span>`).join("")}${lost > 3 ? `<span class="more">+</span>` : ""}</div><a class="btn pr-btn" href="#/recuperacao">Recuperar vendas</a>`;
+    const txRow = (r) => { const sign = r.status === "paid" ? "+" : r.status === "cancelled" || r.status === "expired" ? "−" : ""; const cls = r.status === "paid" ? "pos" : r.status === "cancelled" || r.status === "expired" ? "neg" : "pend";
+      return `<a class="tx" href="#/vendas/${esc(r.id)}"><span class="av">${esc(initials(r.customer_name))}</span><span class="tx-t"><b>${esc(r.customer_name)}</b><small>${when(r.created_at)} · ${esc(STATUS[r.status] ? STATUS[r.status][0] : r.status)}</small></span><em class="${cls}">${sign}${kz(r.total)}</em></a>`; };
+    view().innerHTML = `
       ${P.status === "pending" ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Conta em análise</h2><p class="small" style="margin:0">Já podes criar produtos e conteúdo. Os teus checkouts ficam ativos assim que a MidasPay aprovar a conta (normalmente no mesmo dia).</p></section>` : ""}
       ${needsSetup ? setupCard(h) : ""}
       ${h.pw_strength < 3 ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Protege a tua conta</h2><p class="small" style="margin:0">A palavra-passe do painel é fraca. Em Definições → Segurança, muda-a para uma com 14 ou mais caracteres, com maiúsculas, números e símbolos.</p></section>` : ""}
-      <div class="dash">
-        <section class="card chartcard">
+      <div class="qh"><b>Atalhos</b></div>
+      <nav class="qgrid" aria-label="Atalhos">${[["vendas", "Vendas", "sales"], ["produtos", "Produtos", "prod"], ["checkouts", "Checkouts", "cart"], ["cupoes", "Cupões", "tag"], ["afiliados", "Afiliados", "people"], ["campanhas", "Campanhas", "target"], ["financeiro", "Financeiro", "wallet"], ["mercado", "Mercado", "store"]].map(([k, l, i]) => `<a href="#/${k}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
+      <div class="dboard">
+        <section class="card chartcard db-chart">
           <div class="cc-h">
-            <div><span class="cc-k">${METRICS[dashMetric][0]} ${per}</span>
+            <div><span class="cc-t">${dashMetric === "revenue" ? "Faturação total" : dashMetric === "paid" ? "Vendas pagas" : "Visitas ao checkout"}</span>
               <div class="cc-v"><strong>${dashMetric === "revenue" ? kz(by.paid.v) : dashMetric === "paid" ? by.paid.n : f.visits}</strong>
-              ${dashMetric === "revenue" ? delta(by.paid.v, s.prev.revenue) : dashMetric === "paid" ? delta(by.paid.n, s.prev.paid) : ""}<small>${dashMetric !== "visits" ? vsTxt : "pessoas que abriram os teus checkouts"}</small></div></div>
-            <div class="cc-tabs" role="tablist">${Object.entries(METRICS).map(([k, [l]]) => `<button data-metric="${k}" class="${dashMetric === k ? "on" : ""}" role="tab" aria-selected="${dashMetric === k}">${l.split(" ")[0]}</button>`).join("")}</div>
+              ${dashMetric === "revenue" ? delta(by.paid.v, s.prev.revenue) : dashMetric === "paid" ? delta(by.paid.n, s.prev.paid) : ""}</div></div>
+            <div class="periods">${[[90, "90 dias"], [30, "30 dias"], [7, "7 dias"], [1, "Hoje"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div>
           </div>
-          ${dashMetric === "revenue" ? `<div class="legend"><span><i></i>Este período</span><span><i class="prev"></i>Período anterior</span></div>` : ""}
           <div class="ach">${areaChart(s.series)}<div class="ach-tip" id="achTip" hidden></div></div>
+          <div class="cc-f"><span class="muted">Ticket médio <b>${kz(ticket)}</b></span>
+            <div class="cc-tabs" role="tablist">${Object.entries(METRICS).map(([k, [l]]) => `<button data-metric="${k}" class="${dashMetric === k ? "on" : ""}" role="tab" aria-selected="${dashMetric === k}"><i></i>${l.split(" ")[0]}</button>`).join("")}</div></div>
         </section>
-        <div class="sidecol">
-          <section class="card balcard">
-            ${P.owner ? `<span class="k">Faturação total ${per}</span><span class="v">${kz(by.paid.v)}</span>
-              <div class="rows"><div><span>Por confirmar</span><b>${kz(by.review.v)}</b></div><div><span>Aguardam pagamento</span><b>${kz(by.pending.v)}</b></div></div>
-              <a class="btn gold" href="#/plataforma">${ic("globe")} Abrir a Plataforma</a>`
-            : `<span class="k">SALDO DISPONÍVEL</span><span class="v">${kz(s.balance.available)}</span>
-              <div class="rows"><div><span>A libertar</span><b>${kz(s.balance.pending)}</b></div><div><span>Faturação ${per}</span><b>${kz(by.paid.v)}</b></div></div>
-              <a class="btn gold" href="#/financeiro">${ic("bank")} ${s.balance.available ? "Levantar dinheiro" : "Ver financeiro"}</a>`}
-          </section>
-          <a class="card todo ${by.review.n ? "hot" : ""}" href="#/vendas" data-filter="review"><span class="ti">${ic("sales")}</span><span><b>${by.review.n ? "Comprovativos por confirmar" : "Tudo em dia"}</b><span>${by.review.n ? (P.owner ? "Confirma para libertar o acesso" : "A MidasPay está a confirmar") : "Sem comprovativos à espera"}</span></span><em>${by.review.n || "✓"}</em></a>
-          <a class="card todo" href="#/recuperacao"><span class="ti">${ic("rec")}</span><span><b>Recuperar vendas</b><span>${by.pending.n + by.expired.n} ${by.pending.n + by.expired.n === 1 ? "pedido ficou" : "pedidos ficaram"} a meio · ${kz(by.pending.v + by.expired.v)}</span></span><em>${ic("arrow")}</em></a>
-        </div>
+        <section class="card promo db-promo">${promo}<div class="pr-art" aria-hidden="true"></div></section>
+        <section class="card db-bars">
+          <div class="cardh"><div><h2>Vendas pagas</h2><div class="bv"><strong>${by.paid.n}</strong>${delta(by.paid.n, s.prev.paid)}</div></div><a class="btn sm" href="#/vendas">Ver vendas</a></div>
+          <div class="vbars">${blocks.map((b, k) => `<div class="vb ${k === blocks.length - 1 ? "hi" : ""}"><span class="vl">${short(b.v)}</span><i style="height:calc((100% - 56px) * ${Math.max(.03, b.v / bmax).toFixed(3)})"></i><small>${esc(b.l)}</small></div>`).join("")}</div>
+        </section>
+        <aside class="card wallet db-wallet">
+          <div class="cardh"><h2>${P.owner ? "Plataforma" : "O teu saldo"}</h2><a class="btn sm" href="${P.owner ? "#/plataforma" : "#/financeiro"}">${ic("plus")} ${P.owner ? "Abrir" : "IBAN"}</a></div>
+          <div class="wstack">
+            <div class="wghost g2"><span>${P.owner ? "Aguardam pagamento" : "Por confirmar"}</span><b>${kz(P.owner ? by.pending.v : by.review.v)}</b></div>
+            <div class="wghost g1"><span>${P.owner ? "Por confirmar" : "A libertar"}</span><b>${kz(P.owner ? by.review.v : s.balance.pending)}</b></div>
+            <div class="wcard"><div class="wc-top"><img src="/midas/logo-dark.svg" alt="MidasPay"><span class="chip"></span></div>
+              <span class="wc-k">${P.owner ? `Faturação ${per}` : "Saldo disponível"}</span>
+              <div class="wc-v"><strong>${kz(P.owner ? by.paid.v : s.balance.available)}</strong>${delta(by.paid.v, s.prev.revenue)}</div></div>
+          </div>
+          <div class="wbtns"><a class="btn wb" href="#/vendas" data-filter="review">${ic("sales")} ${by.review.n ? `Confirmar (${by.review.n})` : "Vendas"}</a>
+            <a class="btn gold wb" href="${P.owner ? "#/plataforma" : "#/financeiro"}">${ic("bank")} ${P.owner ? "Plataforma" : "Levantar"}</a></div>
+          <div class="cardh tx-h"><h2>Últimas vendas</h2><a class="more" style="margin:0" href="#/vendas">Ver todas</a></div>
+          <div class="txs">${s.recent.length ? s.recent.slice(0, 4).map(txRow).join("") : `<div class="empty" style="padding:16px 0"><b>Ainda sem pedidos</b>Partilha o link de um checkout para começar.</div>`}</div>
+        </aside>
       </div>
       <div class="kpi4">
-        <section class="card kpi"><span class="kh">Vendas pagas ${delta(by.paid.n, s.prev.paid)}</span><strong>${by.paid.n}</strong><small>${totalOrders} ${totalOrders === 1 ? "pedido" : "pedidos"} no total</small>${spark(s.series.map((d) => d.paid))}</section>
         <section class="card kpi"><span class="kh">Ticket médio ${delta(ticket, prevTicket)}</span><strong>${kz(ticket)}</strong><small>por venda paga</small>${spark(s.series.map((d) => (d.paid ? d.revenue / d.paid : 0)))}</section>
-        <section class="card kpi"><span class="kh">Conversão</span><strong>${conv.toFixed(conv < 10 && conv > 0 ? 1 : 0).replace(".", ",")}%</strong><small>${s.funnel.visits ? "das visitas ao checkout" : "dos pedidos criados"}</small>${spark(s.series.map((d) => (d.visits ? d.paid / d.visits : 0)))}</section>
+        <section class="card kpi"><span class="kh">Conversão</span><strong>${conv.toFixed(conv < 10 && conv > 0 ? 1 : 0).replace(".", ",")}%</strong><small>${s.funnel.visits ? "das visitas ao checkout" : "dos pedidos criados"}</small>${spark(s.series.map((d) => (d.visits ? (d.paid / d.visits) * 100 : 0)))}</section>
         <section class="card kpi"><span class="kh">Visitas ao checkout</span><strong>${f.visits}</strong><small>pessoas que abriram ${per}</small>${spark(s.series.map((d) => d.visits))}</section>
+        <a class="card kpi" href="#/recuperacao"><span class="kh">Por recuperar</span><strong>${kz(by.pending.v + by.expired.v)}</strong><small>${lost} ${lost === 1 ? "pedido" : "pedidos"} a meio</small>${spark(s.series.map((d) => Math.max(0, d.orders - d.paid)))}</a>
       </div>
-      <div class="row3">
+      <div class="row3 two">
         <section class="card"><div class="cardh"><h2>Funil de vendas</h2><span class="small muted">${per}</span></div>
           <div class="funnel">
             ${[["Visitas ao checkout", f.visits, ""], ["Pedidos criados", f.orders, f.visits ? `${Math.round((f.orders / f.visits) * 100)}% das visitas` : ""], ["Vendas pagas", f.paid, f.orders ? `${Math.round((f.paid / f.orders) * 100)}% dos pedidos` : ""]]
@@ -648,8 +671,6 @@
           ${s.top.length ? `<div class="tprod">${s.top.map((t) => `<div class="tp"><div class="tl"><span>${esc(t.name)}</span><b>${kz(t.v)}</b></div><div class="tb"><i style="width:${(t.v / topMax) * 100}%"></i></div></div>`).join("")}</div>`
             : `<div class="empty" style="padding:20px 0"><b>Sem vendas ${per}</b>Os produtos aparecem aqui à medida que vendes.</div>`}
           <a class="more" href="#/produtos">Gerir produtos →</a></section>
-        <section class="card"><div class="cardh"><h2>Últimas vendas</h2><a class="more" style="margin:0" href="#/vendas">Ver todas</a></div>
-          <div class="list">${s.recent.length ? s.recent.slice(0, 5).map(orderRow).join("") : `<div class="empty" style="padding:20px 0"><b>Ainda sem pedidos</b>Partilha o link de um checkout para começar.</div>`}</div></section>
       </div>
       <div id="journeyCard" style="margin-top:16px"></div>`;
     bindArea();
@@ -2032,6 +2053,7 @@
       else if (d.ofilter !== undefined) { orderFilter = d.ofilter; pageOrders(); }
       else if (d.copy) copy(d.copy);
       else if (d.act === "newProduct") productModal();
+      else if (d.act === "reload") { cache = {}; route(); }
       else if (d.editProduct) productModal((cache.products || []).find((p) => p.id === Number(d.editProduct)));
       else if (d.act === "delProduct") { if (confirm("Apagar este produto? Se já tiver vendas, fica apenas inativo.")) { document.querySelector(".modal-bg").remove(); const r = await api("product_delete", { id: Number(d.id) }); toast(r.archived ? "Produto desativado (tem vendas)" : "Produto apagado"); route(); } }
       else if (d.act === "newCheckout") { if (!(cache.products || []).length) return toast("Cria um produto primeiro.", true); checkoutModal(); }
