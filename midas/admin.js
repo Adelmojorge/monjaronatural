@@ -108,6 +108,10 @@
 
   const ic = (k) => `<svg class="i ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${P[k] || ""}</svg>`;
 
+  // Chip EMV e símbolo sem contacto dos cartões do saldo
+  const EMV = `<svg viewBox="0 0 50 38" aria-hidden="true"><defs><linearGradient id="emvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".45" stop-color="#E2B04A"/><stop offset=".75" stop-color="#B98522"/><stop offset="1" stop-color="#F3D27D"/></linearGradient></defs><rect x=".6" y=".6" width="48.8" height="36.8" rx="7" fill="url(#emvG)" stroke="#6E4A10" stroke-opacity=".55" stroke-width="1.2"/><g fill="none" stroke="#6B4510" stroke-opacity=".55" stroke-width="1.1"><path d="M0 12.5h15M0 25.5h15M35 12.5h15M35 25.5h15M15 0v38M35 0v38M25 0v7M25 31v7"/><rect x="15" y="7" width="20" height="24" rx="4.5"/></g></svg>`;
+  const NFC = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 8.5a5 5 0 0 1 0 7"/><path d="M10 6a9 9 0 0 1 0 12"/><path d="M13.5 3.5a13 13 0 0 1 0 17"/></svg>`;
+
   // [rota, nome, ícone, grupo]
   const NAV_ALL = [
     ["painel", "Painel", "dash", "Vender"], ["vendas", "Vendas", "sales", "Vender"], ["recuperacao", "Recuperação", "rec", "Vender"], ["financeiro", "Financeiro", "wallet", "Vender"],
@@ -615,6 +619,8 @@
          <div class="pr-bar"><i style="width:${obDone * 25}%"></i></div><a class="btn pr-btn" href="${obNext[2]}">${obNext[3]}</a>`
       : `<span class="pr-k">Recuperação</span><h3>Recupera <span>${kz(by.pending.v + by.expired.v)}</span></h3><p>${lost} ${lost === 1 ? "pedido ficou" : "pedidos ficaram"} a meio ${per}. Uma mensagem no WhatsApp traz muitos de volta.</p>
          <div class="pr-avs">${recentNames.map((r) => `<span>${esc(initials(r.customer_name))}</span>`).join("")}${lost > 3 ? `<span class="more">+</span>` : ""}</div><a class="btn pr-btn" href="#/recuperacao">Recuperar vendas</a>`;
+    const iban = String((P.bank && P.bank.iban) || "").replace(/\D/g, "");
+    const cardTail = iban.length >= 4 ? iban.slice(-4) : String(1000 + (Number(P.id) || 0) * 37 % 9000).slice(-4);
     const txRow = (r) => { const sign = r.status === "paid" ? "+" : r.status === "cancelled" || r.status === "expired" ? "−" : ""; const cls = r.status === "paid" ? "pos" : r.status === "cancelled" || r.status === "expired" ? "neg" : "pend";
       return `<a class="tx" href="#/vendas/${esc(r.id)}"><span class="av">${esc(initials(r.customer_name))}</span><span class="tx-t"><b>${esc(r.customer_name)}</b><small>${when(r.created_at)} · ${esc(STATUS[r.status] ? STATUS[r.status][0] : r.status)}</small></span><em class="${cls}">${sign}${kz(r.total)}</em></a>`; };
     view().innerHTML = `
@@ -643,11 +649,14 @@
         <aside class="card wallet db-wallet">
           <div class="cardh"><h2>${P.owner ? "Plataforma" : "O teu saldo"}</h2><a class="btn sm" href="${P.owner ? "#/plataforma" : "#/financeiro"}">${ic("plus")} ${P.owner ? "Abrir" : "IBAN"}</a></div>
           <div class="wstack">
-            <div class="wghost g2"><span>${P.owner ? "Aguardam pagamento" : "Por confirmar"}</span><b>${kz(P.owner ? by.pending.v : by.review.v)}</b></div>
-            <div class="wghost g1"><span>${P.owner ? "Por confirmar" : "A libertar"}</span><b>${kz(P.owner ? by.review.v : s.balance.pending)}</b></div>
-            <div class="wcard"><div class="wc-top"><img src="/midas/logo-dark.svg" alt="MidasPay"><span class="chip"></span></div>
-              <span class="wc-k">${P.owner ? `Faturação ${per}` : "Saldo disponível"}</span>
-              <div class="wc-v"><strong>${kz(P.owner ? by.paid.v : s.balance.available)}</strong>${delta(by.paid.v, s.prev.revenue)}</div></div>
+            <div class="bcard ghost g2"><span class="emv sm">${EMV}</span><span class="gk">${P.owner ? "Aguardam pagamento" : "Por confirmar"}</span><b>${kz(P.owner ? by.pending.v : by.review.v)}</b></div>
+            <div class="bcard ghost g1"><span class="emv sm">${EMV}</span><span class="gk">${P.owner ? "Por confirmar" : "A libertar"}</span><b>${kz(P.owner ? by.review.v : s.balance.pending)}</b></div>
+            <div class="bcard bmain">
+              <div class="bc-top"><img src="/midas/logo-dark.svg" alt="MidasPay"><span class="nfc">${NFC}</span></div>
+              <div class="bc-mid"><span class="emv">${EMV}</span><div class="bc-bal"><span class="wc-k">${P.owner ? `Faturação ${per}` : "Saldo disponível"}</span><strong>${kz(P.owner ? by.paid.v : s.balance.available)}</strong></div></div>
+              <div class="bc-num">•••• •••• •••• ${esc(cardTail)}</div>
+              <div class="bc-bot"><span class="bc-name">${esc((P.business_name || P.name || "").toUpperCase())}</span>${delta(by.paid.v, s.prev.revenue)}<span class="bc-net">Multicaixa</span></div>
+            </div>
           </div>
           <div class="wbtns"><a class="btn wb" href="#/vendas" data-filter="review">${ic("sales")} ${by.review.n ? `Confirmar (${by.review.n})` : "Vendas"}</a>
             <a class="btn gold wb" href="${P.owner ? "#/plataforma" : "#/financeiro"}">${ic("bank")} ${P.owner ? "Plataforma" : "Levantar"}</a></div>

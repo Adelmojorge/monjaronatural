@@ -621,3 +621,33 @@ body{font-family:"Inter",system-ui,-apple-system,sans-serif;letter-spacing:-.011
 .vb .vl{flex:none}
 .promo h3,.promo p{max-width:210px}
 .pr-art{right:-34px;bottom:78px;width:140px;height:210px;opacity:.38}
+
+/* ----- Cartões Multicaixa a sério: proporção de cartão bancário, chip EMV, sem contacto ----- */
+.wstack{padding-top:62px;margin:6px 0 18px}
+.bcard{position:relative;border-radius:16px;overflow:hidden;color:#FFF8EC}
+.bcard:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.09) 45%,transparent 60%),radial-gradient(120% 90% at 100% 0%,rgba(255,215,130,.16),transparent 55%)}
+.bcard.ghost{position:absolute;left:0;right:0;height:96px;padding:12px 18px;display:flex;align-items:flex-start;gap:12px;font-size:12px;border:1px solid rgba(255,220,170,.22);box-shadow:0 -1px 0 rgba(255,240,210,.18) inset,0 10px 24px -12px rgba(0,0,0,.8)}
+.bcard.ghost .gk{flex:1;color:rgba(255,245,230,.78)}
+.bcard.ghost b{font-weight:600;color:#FFF8EC}
+.bcard.ghost .emv{width:30px;height:23px;opacity:.85}
+.bcard.g2{top:0;margin:0 22px;background:linear-gradient(135deg,#C8913A 0%,#8E5B1A 55%,#5C3A10 100%)}
+.bcard.g1{top:30px;margin:0 11px;background:linear-gradient(135deg,#5B3A1A 0%,#33220F 60%,#1E140A 100%)}
+.bcard.bmain{aspect-ratio:1.586/1;padding:18px 20px 16px;display:flex;flex-direction:column;
+  background:radial-gradient(90% 70% at 100% 0%,rgba(255,200,90,.2),transparent 60%),repeating-linear-gradient(125deg,rgba(255,255,255,.012) 0 2px,transparent 2px 6px),linear-gradient(150deg,#3B2A1B 0%,#1E150D 50%,#0F0A06 100%);
+  border:1px solid rgba(255,220,170,.22);box-shadow:inset 0 1px 0 rgba(255,236,200,.18),0 28px 44px -22px rgba(0,0,0,.95),0 0 0 1px rgba(0,0,0,.4)}
+.bc-top{display:flex;justify-content:space-between;align-items:center}
+.bc-top img{height:28px;width:auto}
+.bc-top .nfc{width:24px;height:24px;color:rgba(255,240,215,.75);transform:rotate(0deg)}
+.bc-top .nfc svg{width:100%;height:100%}
+.bc-mid{display:flex;align-items:center;gap:16px;margin-top:auto}
+.emv{display:inline-block;width:46px;height:35px;flex:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.emv svg{width:100%;height:100%;display:block}
+.bc-bal{min-width:0}
+.bc-bal .wc-k{display:block;font-size:12px;color:#CDBBA0;margin:0}
+.bc-bal strong{display:block;font-size:26px;font-weight:500;letter-spacing:-.035em;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.bc-num{margin-top:10px;font:500 15px/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.14em;color:rgba(255,245,230,.88);text-shadow:0 1px 0 rgba(0,0,0,.6)}
+.bc-bot{display:flex;align-items:center;gap:8px;margin-top:10px}
+.bc-name{flex:1;min-width:0;font-size:11.5px;font-weight:600;letter-spacing:.12em;color:rgba(255,240,215,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-net{font-size:11px;font-weight:800;font-style:italic;letter-spacing:.02em;color:#FFF8EC;background:linear-gradient(180deg,#F5B81C,#D48A06);color:#1C1200;padding:3px 8px;border-radius:6px}
+.bc-bot .delta{font-size:11px}
+@media (max-width:420px){.bcard.bmain{padding:16px 16px 14px}.bc-bal strong{font-size:23px}.bc-num{font-size:13.5px}}
