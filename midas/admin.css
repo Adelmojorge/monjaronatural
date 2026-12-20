@@ -956,3 +956,42 @@ section.card:has(#cch){position:relative}
 @media (max-width:760px){.mk-hero{grid-template-columns:1fr}}
 @media (max-width:860px){.periods{flex-wrap:nowrap}.periods button{white-space:nowrap;flex:none}}
 @media (max-width:700px){.ct-bar .csearch{order:5;flex-basis:100%}}
+
+/* ----- Movimento ----- */
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes barUp{from{transform:scaleY(0)}}
+@keyframes barX{from{transform:scaleX(0)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes shimmer{to{background-position:-200% 0}}
+#view.enter{animation:viewIn .22s cubic-bezier(.2,.8,.2,1)}
+.grow .br,.grow .bs,.grow .hours i{transform-box:fill-box;transform-origin:50% 100%;animation:barUp .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(min(var(--i,0),20) * 18ms)}
+.grow .hours i{transform-origin:50% 100%}
+.grow .pl,.grow .ach .ln{stroke-dasharray:3000;stroke-dashoffset:3000;animation:draw 1s .25s cubic-bezier(.4,0,.2,1) forwards}
+.grow .ach path[fill]{animation:fadeIn .8s .35s both}
+.grow .cf-b i,.grow .fbar i,.grow .bk-b i,.grow .ob-bar i,.grow .tb i{transform-origin:0 50%;animation:barX .7s cubic-bezier(.2,.8,.2,1) both}
+.grow.mk-grid>*{animation:viewIn .3s cubic-bezier(.2,.8,.2,1) both}
+.btn.gold{position:relative;overflow:hidden;isolation:isolate}
+.btn.gold:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 35%,rgba(255,250,230,.6) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+.btn.gold:hover:after{transform:translateX(120%);transition:transform .65s cubic-bezier(.4,0,.2,1)}
+.nav a svg.i{transition:color .16s,transform .16s}
+.nav a:hover svg.i{transform:translateX(1px)}
+.modal-bg{animation:fadeIn .15s}
+.modal{animation:modalIn .2s cubic-bezier(.2,.8,.2,1)}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(.985)}}
+.skel{display:grid;gap:16px;padding-top:4px}
+.skel i{display:block;border-radius:12px;background:linear-gradient(90deg,#ECE9E2 0%,#F7F1E0 50%,#ECE9E2 100%) 0 0/200% 100%;animation:shimmer 1.3s linear infinite}
+.skel .s-h{height:30px;width:240px}.skel .s-p{height:14px;width:360px;max-width:80%;margin-top:-6px}
+.skel .s-g{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.skel .s-g i{height:104px}
+.skel .s-b{height:280px}
+@media (max-width:860px){.skel .s-g{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:reduce){
+  #view.enter,.grow *,.modal,.modal-bg,.skel i{animation:none!important}
+  .grow .pl,.grow .ach .ln{stroke-dasharray:none;stroke-dashoffset:0}
+  .btn.gold:hover:after{transition:none}
+}
+
+/* ----- Auditoria: correções ----- */
+.ptype{text-transform:none;letter-spacing:0;font-size:12px;font-weight:700}
+.balcard .k{letter-spacing:0}
+@media (max-width:860px){.top .hello .av{display:none}}

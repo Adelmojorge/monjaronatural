@@ -1,7 +1,7 @@
 @font-face{font-family:Manrope;src:url(/midas/fonts/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
 :root{
-  --ink:#1C1712; --ink2:#4A443B; --muted:#7A7366; --line:#E6E3DC; --bg:#F4F3EF; --card:#fff;
-  --gold:#C9962B; --gold-l:#F2D27A; --gold-d:#9A6B12; --green:#1F8A4C; --red:#C2412D;
+  --ink:#16110B; --ink2:#4A443B; --muted:#7A7366; --line:#E6E3DC; --bg:#F4F3EF; --card:#fff;
+  --gold:#C9962B; --gold-l:#F2D27A; --gold-d:#9A6B12; --green:#0E7A58; --red:#C2412D;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -166,16 +166,16 @@ button,input{font:inherit;color:inherit}
 .coupon-open{background:none;border:0;padding:4px 0;font:inherit;font-weight:700;color:#8A6416;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .coupon-row{display:flex;gap:8px}
 .coupon-row input{flex:1;min-width:0;height:48px;border:1.5px solid #E2DED4;border-radius:12px;padding:0 14px;font:inherit;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#fff}
-.coupon-row input:focus{outline:none;border-color:#1C1712}
-.coupon-row button{height:48px;padding:0 18px;border:0;border-radius:12px;background:#1C1712;color:#F2D27A;font:inherit;font-weight:800;cursor:pointer}
+.coupon-row input:focus{outline:none;border-color:#16110B}
+.coupon-row button{height:48px;padding:0 18px;border:0;border-radius:12px;background:#16110B;color:#F2D27A;font:inherit;font-weight:800;cursor:pointer}
 .coupon-msg{margin:6px 0 0;font-size:13.5px;font-weight:600;min-height:0}
-.coupon-msg.ok{color:#1F8A4C}.coupon-msg.bad{color:#C0392B}
-.total span small{display:block;font-size:12.5px;font-weight:700;color:#1F8A4C;margin-top:2px}
+.coupon-msg.ok{color:#0E7A58}.coupon-msg.bad{color:#C0392B}
+.total span small{display:block;font-size:12.5px;font-weight:700;color:#0E7A58;margin-top:2px}
 .total strong s{font-size:15px;color:#9A9384;font-weight:600;margin-right:4px}
 /* Pagamento automático */
 .auto{display:flex;gap:14px;align-items:flex-start;background:#F1FAF4;border:1.5px solid #BFE3CC;border-radius:16px;padding:16px;margin:14px 0}
 .auto p{margin:0;font-size:14.5px;line-height:1.5;color:#2D4A38}
-.pulse{width:14px;height:14px;border-radius:50%;background:#1F8A4C;flex:none;margin-top:4px;box-shadow:0 0 0 0 rgba(31,138,76,.5);animation:pp 1.6s infinite}
+.pulse{width:14px;height:14px;border-radius:50%;background:#0E7A58;flex:none;margin-top:4px;box-shadow:0 0 0 0 rgba(31,138,76,.5);animation:pp 1.6s infinite}
 @keyframes pp{70%{box-shadow:0 0 0 12px rgba(31,138,76,0)}100%{box-shadow:0 0 0 0 rgba(31,138,76,0)}}
 @media (prefers-reduced-motion:reduce){.pulse{animation:none}}
 [data-el="uploadArea"].quiet .drop{min-height:0;padding:14px}

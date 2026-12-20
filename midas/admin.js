@@ -431,6 +431,28 @@
     } catch (_) {}
   }
 
+  // ---------- Movimento ("toque de Midas": responde a ações e destaca o número principal) ----------
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motionSeen = new Set();
+  function countUp(el) {
+    const m = el.textContent.trim().match(/^(-?)([\d.]+)( Kz)$/); if (!m) return;
+    const end = Number(m[2].replace(/\./g, "")) * (m[1] ? -1 : 1); if (!end) return;
+    const t0 = performance.now(), D = 850;
+    el.style.minWidth = el.offsetWidth + "px";
+    const step = (t) => { const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3); el.textContent = kz(Math.round(end * e)); if (p < 1) requestAnimationFrame(step); else el.style.minWidth = ""; };
+    requestAnimationFrame(step);
+  }
+  function motionIn() {
+    const v = view(); if (!v || calm()) return;
+    v.classList.remove("enter"); void v.offsetWidth; v.classList.add("enter");
+    const key = location.hash.split("/")[1] || "painel";
+    if (motionSeen.has(key)) return;
+    motionSeen.add(key);
+    v.querySelectorAll(".cp-main strong,.balcard .v,.cc-v strong,.hero .foil").forEach(countUp);
+    v.querySelectorAll(".cchart,.ach,.cfun,.funnel,.hours,.brk,.ob-bar,.tprod,.mk-grid").forEach((e) => e.classList.add("grow"));
+  }
+  const SKEL = `<div class="skel" aria-busy="true" aria-label="A carregar"><i class="s-h"></i><i class="s-p"></i><div class="s-g"><i></i><i></i><i></i><i></i></div><i class="s-b"></i></div>`;
+
   // ---------- Rotas ----------
   async function route() {
     const [page, arg] = location.hash.slice(2).split("/");
@@ -438,7 +460,7 @@
     document.querySelectorAll(".sheet-bg").forEach((n) => n.remove());
     const v = view();
     if (!v) return;
-    v.innerHTML = `<div class="loading">A carregar…</div>`;
+    v.innerHTML = SKEL;
     try {
       switch (page || "painel") {
         case "painel": await pageDash(); break;
@@ -463,6 +485,7 @@
       if (document.getElementById("view")) v.innerHTML = `<div class="card empty"><b>Não foi possível carregar</b>${esc(x.message)}</div>`;
     }
     window.scrollTo(0, 0);
+    motionIn();
   }
 
   // ---------- Painel ----------
@@ -594,7 +617,7 @@
         </section>
         <div class="sidecol">
           <section class="card balcard">
-            ${P.owner ? `<span class="k">FATURAÇÃO TOTAL ${per.toUpperCase()}</span><span class="v">${kz(by.paid.v)}</span>
+            ${P.owner ? `<span class="k">Faturação total ${per}</span><span class="v">${kz(by.paid.v)}</span>
               <div class="rows"><div><span>Por confirmar</span><b>${kz(by.review.v)}</b></div><div><span>Aguardam pagamento</span><b>${kz(by.pending.v)}</b></div></div>
               <a class="btn gold" href="#/plataforma">${ic("globe")} Abrir a Plataforma</a>`
             : `<span class="k">SALDO DISPONÍVEL</span><span class="v">${kz(s.balance.available)}</span>
@@ -1250,7 +1273,7 @@
     return `<div class="cchart"><svg id="cch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Faturação, gasto e lucro por dia">
       ${[.5, 1].map((f) => `<line class="gl" x1="0" x2="${W}" y1="${y(max * f / 1.1).toFixed(1)}" y2="${y(max * f / 1.1).toFixed(1)}"/><text class="ax" x="2" y="${(y(max * f / 1.1) - 5).toFixed(1)}">${kz(Math.round(max * f / 1.1))}</text>`).join("")}
       <line class="zl" x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
-      ${series.map((d, i) => `<rect class="br" x="${(cx(i) - b - 1).toFixed(1)}" y="${y(d.revenue).toFixed(1)}" width="${b.toFixed(1)}" height="${Math.max(0, y(0) - y(d.revenue)).toFixed(1)}" rx="2"/><rect class="bs" x="${(cx(i) + 1).toFixed(1)}" y="${y(d.spend).toFixed(1)}" width="${b.toFixed(1)}" height="${Math.max(0, y(0) - y(d.spend)).toFixed(1)}" rx="2"/>`).join("")}
+      ${series.map((d, i) => `<g style="--i:${i}"><rect class="br" x="${(cx(i) - b - 1).toFixed(1)}" y="${y(d.revenue).toFixed(1)}" width="${b.toFixed(1)}" height="${Math.max(0, y(0) - y(d.revenue)).toFixed(1)}" rx="2"/><rect class="bs" x="${(cx(i) + 1).toFixed(1)}" y="${y(d.spend).toFixed(1)}" width="${b.toFixed(1)}" height="${Math.max(0, y(0) - y(d.spend)).toFixed(1)}" rx="2"/></g>`).join("")}
       <path class="pl" d="${smooth(prof)}" vector-effect="non-scaling-stroke"/>
       ${series.map((d, i) => (i % step === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < step / 2) ? `<text class="ax" x="${cx(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "")}</text>` : "").join("")}
       <rect id="cchHit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg></div>`;

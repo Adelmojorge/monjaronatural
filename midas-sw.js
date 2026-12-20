@@ -1,5 +1,5 @@
 // Service worker da Midas: guarda só a "casca" do painel. Nunca guarda dados da API.
-const CACHE = "midas-v10";
+const CACHE = "midas-v11";
 const SHELL = ["/midas", "/midas/admin.css?v=8", "/midas/admin.js?v=9", "/midas/story.js?v=1", "/midas/fonts/manrope.woff2", "/midas/fonts/inter.woff2", "/midas/fonts/jakarta.woff2",
   "/midas/mark.svg", "/midas/logo-dark.svg", "/midas/favicon.png", "/midas/icon-192.png", "/midas/icon-512.png"];
 
