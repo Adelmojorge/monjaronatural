@@ -10,6 +10,23 @@ import { applyProxyPayment, syncProxyPay } from "./_lib/orders.js";
 
 const PROOF_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "image/heic": 1, "application/pdf": 1 };
 
+// Para onde vai o cliente depois de enviar o comprovativo: página própria, ou upsell → downsell.
+// Se o pedido já tem o produto do upsell (por ex. comprado como order bump), não o voltamos a oferecer.
+async function afterPurchase(cfg, producerId, items) {
+  if (cfg.redirect_url) return cfg.redirect_url;
+  const has = new Set((items || []).map((i) => Number(i.product_id)));
+  const page = async (id) => {
+    if (!id || has.has(Number(id))) return "";
+    const r = await one(`SELECT p.sales_url, (SELECT k.slug FROM checkouts k WHERE k.product_id = p.id AND k.active ORDER BY k.id LIMIT 1) AS slug
+      FROM products p WHERE p.id = $1 AND p.producer_id = $2 AND p.active AND p.price > 0`, [id, producerId]);
+    return r ? (r.sales_url || (r.slug ? `/p/${r.slug}` : "")) : "";
+  };
+  const up = await page(cfg.upsell_product_id);
+  const down = await page(cfg.downsell_product_id);
+  if (!up) return down ? down + (down.includes("?") ? "&" : "?") + "oferta=2" : "";
+  return up + (up.includes("?") ? "&" : "?") + "oferta=1" + (down ? "&nao=" + encodeURIComponent(down + (down.includes("?") ? "&" : "?") + "oferta=2") : "");
+}
+
 async function loadCheckout(slug) {
   const c = await one(
     `SELECT c.*, p.name AS p_name, p.description AS p_description, p.price AS p_price, p.image_url AS p_image, p.pixels AS p_pixels, p.active AS p_active,
@@ -68,20 +85,7 @@ export default wrap(async (req, res) => {
     const { c, cfg, bumps } = r;
     q(`UPDATE checkouts SET visits = visits + 1 WHERE id = $1`, [c.id]).catch(() => {});
     const s = await producerSettings(c.producer_id);
-    const offerPage = async (id) => {
-      if (!id) return "";
-      const r = await one(`SELECT p.sales_url, (SELECT k.slug FROM checkouts k WHERE k.product_id = p.id AND k.active ORDER BY k.id LIMIT 1) AS slug
-        FROM products p WHERE p.id = $1 AND p.producer_id = $2 AND p.active AND p.price > 0`, [id, c.producer_id]);
-      return r ? (r.sales_url || (r.slug ? `/p/${r.slug}` : "")) : "";
-    };
-    let redirect = cfg.redirect_url || "";
-    if (!redirect && cfg.upsell_product_id) {
-      const up = await offerPage(cfg.upsell_product_id);
-      if (up) {
-        const down = await offerPage(cfg.downsell_product_id);
-        redirect = up + (up.includes("?") ? "&" : "?") + "oferta=1" + (down ? "&nao=" + encodeURIComponent(down.includes("?") ? down + "&oferta=2" : down + "?oferta=2") : "");
-      }
-    }
+    const redirect = await afterPurchase(cfg, c.producer_id, []);
     const hasCoupons = cfg.coupons !== false && !!(await one(`SELECT 1 FROM coupons WHERE producer_id = $1 AND active LIMIT 1`, [c.producer_id]));
     return send(res, 200, {
       slug: c.slug,
@@ -232,10 +236,9 @@ export default wrap(async (req, res) => {
       fire("order.proof_submitted", u),
       capi({ event: "AddPaymentInfo", eventId: "api_" + u.id, order: u, tracking: u.tracking || {}, customData: orderCustom(u, s), url: (u.tracking || {}).url, settings: s }),
     ]);
-    let redirect = "";
-    const ck = u.checkout_id ? await one(`SELECT config FROM checkouts WHERE id = $1`, [u.checkout_id]) : null;
-    if (ck && ck.config && ck.config.redirect_url) redirect = ck.config.redirect_url;
-    return send(res, 200, { ok: true, status: u.status, redirect });
+    const ck = u.checkout_id ? await one(`SELECT config, producer_id FROM checkouts WHERE id = $1`, [u.checkout_id]) : null;
+    const redirect = ck ? await afterPurchase(ck.config || {}, ck.producer_id, u.items) : "";
+    return send(res, 200, { ok: true, status: u.status, redirect: redirect || "none" });
   }
 
   // ---------- Rastreamento (funil) ----------

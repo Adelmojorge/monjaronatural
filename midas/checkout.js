@@ -375,7 +375,7 @@
       done.querySelector("h2").textContent = "Pagamento confirmado!";
       app.querySelector('[data-el="doneText"]').textContent = "O acesso foi enviado para o teu e-mail.";
     }
-    const target = order.redirect || (data && data.config.redirect_url) || "";
+    const target = order.redirect === "none" ? "" : order.redirect || (data && data.config.redirect_url) || "";
     if (target) {
       const url = target + (target.includes("?") ? "&" : "?") + new URLSearchParams(utm).toString();
       const btn = app.querySelector('[data-el="nextBtn"]');
