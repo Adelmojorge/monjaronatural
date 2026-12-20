@@ -284,7 +284,7 @@ button.li{border-bottom-color:var(--line2)}
 .loading{color:var(--muted)}
 
 /* ----- Telemóvel ----- */
-@media (max-width:860px){
+@media (max-width:640px){
   .main{padding:0 0 120px}
   .mtop{background:rgba(9,9,11,.78);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);border-bottom:1px solid var(--line2);margin:0 0 16px;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top))}
   .mtop img{height:30px}
@@ -371,7 +371,7 @@ body{
 .in,select.in,textarea.in{border-radius:14px;background:rgba(10,7,4,.55)}
 
 /* ---------- Barra lateral: só ícones ---------- */
-@media (min-width:861px){
+@media (min-width:641px){
   .side{width:var(--side);padding:18px 0 16px;align-items:center;background:rgba(14,10,6,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-right:1px solid var(--line2);overflow:visible}
   .side .brand{padding:0 0 14px;margin-bottom:8px;border-bottom:1px solid var(--line2);width:52px;display:flex;justify-content:center}
   .side .brand .b-full{display:none}
@@ -455,7 +455,7 @@ body{
 .onboard .btn.gold{background:#FFF8EC;color:#1C1200;box-shadow:0 10px 24px -8px rgba(0,0,0,.5)}
 
 /* ---------- Telemóvel ---------- */
-@media (max-width:860px){
+@media (max-width:640px){
   .mtop{background:rgba(12,9,6,.7)}
   .mtop img{height:32px}
   .top h1{font-size:21px}
@@ -483,11 +483,11 @@ body{font-family:"Inter",system-ui,-apple-system,sans-serif;letter-spacing:-.011
 .btn.gold.sm{font-size:13px}
 .nav a:after{font-family:"Inter",system-ui,sans-serif}
 .side .brand .b-emb{height:62px}
-@media (max-width:860px){.top h1{font-size:24px}.cc-v strong{font-size:34px}}
+@media (max-width:640px){.top h1{font-size:24px}.cc-v strong{font-size:34px}}
 
 /* Atalhos em quadrados (telemóvel), como as "Categories" da referência */
 .qgrid{display:none}
-@media (max-width:860px){
+@media (max-width:640px){
   .qgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
   .qgrid a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;aspect-ratio:1/1;border-radius:20px;text-decoration:none;color:var(--ink2);font-size:11.5px;font-weight:600;letter-spacing:-.01em;
     background:var(--glass);border:1px solid var(--line);box-shadow:var(--sh1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
@@ -502,7 +502,7 @@ body{font-family:"Inter",system-ui,-apple-system,sans-serif;letter-spacing:-.011
   .tabbar .on svg.i{color:#1C1200;background:var(--goldgrad);border-radius:50%;width:42px;height:42px;padding:9px;margin:-9px 0 -3px;box-shadow:0 8px 20px -6px rgba(245,170,20,.8)}
 }
 .qh{display:none}
-@media (max-width:860px){.qh{display:flex}}
+@media (max-width:640px){.qh{display:flex}}
 
 /* =====================================================================
    Painel com a estrutura da referência do Adelmo:
@@ -609,7 +609,7 @@ body{font-family:"Inter",system-ui,-apple-system,sans-serif;letter-spacing:-.011
 @media (max-width:1180px){
   .dboard{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"chart chart" "wallet wallet" "promo bars"}
 }
-@media (max-width:860px){
+@media (max-width:640px){
   .dboard{grid-template-columns:minmax(0,1fr);grid-template-areas:"wallet" "chart" "promo" "bars";gap:14px}
   .db-chart .cc-h{flex-direction:column}
   .db-chart .periods{margin-left:0;width:100%}
@@ -651,3 +651,27 @@ body{font-family:"Inter",system-ui,-apple-system,sans-serif;letter-spacing:-.011
 .bc-net{font-size:11px;font-weight:800;font-style:italic;letter-spacing:.02em;color:#FFF8EC;background:linear-gradient(180deg,#F5B81C,#D48A06);color:#1C1200;padding:3px 8px;border-radius:6px}
 .bc-bot .delta{font-size:11px}
 @media (max-width:420px){.bcard.bmain{padding:16px 16px 14px}.bc-bal strong{font-size:23px}.bc-num{font-size:13.5px}}
+
+/* ----- Janela de computador estreita: o painel encolhe por inteiro (zoom no html)
+   e mantém o desenho de computador; estas regras anulam os pontos de quebra intermédios. ----- */
+html.fit .dash{grid-template-columns:minmax(0,1fr) 340px}
+html.fit .kpi4{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.fit .row3{grid-template-columns:1fr 1fr 1.2fr}
+html.fit .row3.two{grid-template-columns:1fr 1fr}
+html.fit .dboard{grid-template-columns:minmax(0,.82fr) minmax(0,1.08fr) minmax(310px,.95fr);grid-template-areas:"chart chart wallet" "promo bars wallet"}
+html.fit .owncourse{grid-template-columns:260px 1fr}
+html.fit .mk-hero{grid-template-columns:1.2fr 1fr}
+html.fit .cgrid3{grid-template-columns:repeat(4,minmax(0,1fr))}
+html.fit .cgrid2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+html.fit .cprofit{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+html.fit .cp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html.fit .ctable thead{display:table-header-group}
+html.fit .ctable{display:table}
+html.fit .ctable tbody{display:table-row-group}
+html.fit .ctable tfoot{display:table-footer-group}
+html.fit .ctable tr{display:table-row;padding:0;border-bottom:0}
+html.fit .ctable td{display:table-cell;width:auto;padding:11px 12px;border-bottom:1px solid var(--line2);text-align:right}
+html.fit .ctable td:first-child{display:table-cell;margin:0;text-align:left}
+html.fit .ctable td[data-l]:before{content:none}
+html.fit .ctable td.tg{display:table-cell;float:none}
+html.fit .ct-bar .csearch{order:0;flex-basis:auto}

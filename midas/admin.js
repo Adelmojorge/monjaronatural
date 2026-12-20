@@ -108,6 +108,18 @@
 
   const ic = (k) => `<svg class="i ph" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${P[k] || ""}</svg>`;
 
+  // Escala do desenho de computador: numa janela de computador estreita (por ex. com o
+  // painel lateral do navegador aberto) o painel encolhe por inteiro em vez de mudar de forma.
+  const FIT_W = 1320;
+  const Z = () => parseFloat(document.documentElement.style.zoom) || 1;
+  function fit() {
+    const w = innerWidth, fine = matchMedia("(pointer: fine)").matches;
+    const r = w / FIT_W, z = fine && w > 640 && r < .97 ? Math.max(.5, r) : 1;
+    document.documentElement.style.zoom = z === 1 ? "" : z.toFixed(4);
+    document.documentElement.classList.toggle("fit", z !== 1);
+  }
+  fit(); addEventListener("resize", fit);
+
   // Chip EMV e símbolo sem contacto dos cartões do saldo
   const EMV = `<svg viewBox="0 0 50 38" aria-hidden="true"><defs><linearGradient id="emvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".45" stop-color="#E2B04A"/><stop offset=".75" stop-color="#B98522"/><stop offset="1" stop-color="#F3D27D"/></linearGradient></defs><rect x=".6" y=".6" width="48.8" height="36.8" rx="7" fill="url(#emvG)" stroke="#6E4A10" stroke-opacity=".55" stroke-width="1.2"/><g fill="none" stroke="#6B4510" stroke-opacity=".55" stroke-width="1.1"><path d="M0 12.5h15M0 25.5h15M35 12.5h15M35 25.5h15M15 0v38M35 0v38M25 0v7M25 31v7"/><rect x="15" y="7" width="20" height="24" rx="4.5"/></g></svg>`;
   const NFC = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 8.5a5 5 0 0 1 0 7"/><path d="M10 6a9 9 0 0 1 0 12"/><path d="M13.5 3.5a13 13 0 0 1 0 17"/></svg>`;
@@ -310,8 +322,9 @@
       <hr><button data-act="logout" role="menuitem">${ic("out")} Terminar sessão</button>`;
     document.body.appendChild(m);
     const r = anchor.getBoundingClientRect();
-    m.style.top = (r.bottom + 8) + "px";
-    m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth)) + "px";
+    const z = Z(), mw = m.offsetWidth * z;
+    m.style.top = (r.bottom + 8) / z + "px";
+    m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) / z + "px";
     setTimeout(() => {
       const off = (e) => { if (!m.contains(e.target) || e.target.closest("a,button")) { setTimeout(() => m.remove(), 0); document.removeEventListener("click", off, true); } };
       document.addEventListener("click", off, true);
@@ -580,9 +593,10 @@
       dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("visibility", "visible");
       tip.hidden = false;
       tip.innerHTML = `<b>${S.fmt(S.get(d))}</b><span>${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" })} · ${d.paid} ${d.paid === 1 ? "venda" : "vendas"}${S.getPrev && S.getPrev(d) ? ` · antes ${S.fmt(S.getPrev(d))}` : ""}</span>`;
-      const px = (cx / S.W) * r.width;
-      tip.style.left = Math.max(70, Math.min(r.width - 70, px)) + "px";
-      tip.style.top = Math.max(-6, (cy / 240) * r.height - 62) + "px";
+      const z = Z(), rw = r.width / z, rh = r.height / z;
+      const px = (cx / S.W) * rw;
+      tip.style.left = Math.max(70, Math.min(rw - 70, px)) + "px";
+      tip.style.top = Math.max(-6, (cy / 240) * rh - 62) + "px";
     };
     svg.addEventListener("pointermove", (e) => show(e.clientX));
     svg.addEventListener("pointerdown", (e) => show(e.clientX));
@@ -614,7 +628,7 @@
     const o = ME.onboarding || {}, obSteps = [[o.product, "Cria o teu primeiro produto", "#/produtos", "Criar produto"], [o.content, "Adiciona o conteúdo", "#/conteudo", "Adicionar aulas"], [o.checkout, "Partilha o link do checkout", "#/checkouts", "Ver checkouts"], [o.bank, "Indica onde queres receber", "#/financeiro", "Pôr IBAN"]];
     const obDone = obSteps.filter((x) => x[0]).length, obNext = obSteps.find((x) => !x[0]);
     const lost = by.pending.n + by.expired.n, recentNames = s.recent.slice(0, 3);
-    const promo = !P.owner && obNext
+    const promo = obNext
       ? `<span class="pr-k">Primeiros passos · ${obDone}/4</span><h3>Começa a vender <span>em 4 passos</span></h3><p>Próximo: ${obNext[1]}.</p>
          <div class="pr-bar"><i style="width:${obDone * 25}%"></i></div><a class="btn pr-btn" href="${obNext[2]}">${obNext[3]}</a>`
       : `<span class="pr-k">Recuperação</span><h3>Recupera <span>${kz(by.pending.v + by.expired.v)}</span></h3><p>${lost} ${lost === 1 ? "pedido ficou" : "pedidos ficaram"} a meio ${per}. Uma mensagem no WhatsApp traz muitos de volta.</p>
@@ -645,19 +659,19 @@
           <div class="vbars">${blocks.map((b, k) => `<div class="vb ${k === blocks.length - 1 ? "hi" : ""}"><span class="vl">${short(b.v)}</span><i style="height:calc((100% - 56px) * ${Math.max(.03, b.v / bmax).toFixed(3)})"></i><small>${esc(b.l)}</small></div>`).join("")}</div>
         </section>
         <aside class="card wallet db-wallet">
-          <div class="cardh"><h2>${P.owner ? "Plataforma" : "O teu saldo"}</h2><a class="btn sm" href="${P.owner ? "#/plataforma" : "#/financeiro"}">${ic("plus")} ${P.owner ? "Abrir" : "IBAN"}</a></div>
+          <div class="cardh"><h2>O teu saldo</h2><a class="btn sm" href="#/financeiro">${ic("plus")} IBAN</a></div>
           <div class="wstack">
-            <div class="bcard ghost g2"><span class="emv sm">${EMV}</span><span class="gk">${P.owner ? "Aguardam pagamento" : "Por confirmar"}</span><b>${kz(P.owner ? by.pending.v : by.review.v)}</b></div>
-            <div class="bcard ghost g1"><span class="emv sm">${EMV}</span><span class="gk">${P.owner ? "Por confirmar" : "A libertar"}</span><b>${kz(P.owner ? by.review.v : s.balance.pending)}</b></div>
+            <div class="bcard ghost g2"><span class="emv sm">${EMV}</span><span class="gk">Por confirmar</span><b>${kz(by.review.v)}</b></div>
+            <div class="bcard ghost g1"><span class="emv sm">${EMV}</span><span class="gk">A libertar</span><b>${kz((s.balance && s.balance.pending) || 0)}</b></div>
             <div class="bcard bmain">
               <div class="bc-top"><img src="/midas/logo-dark.svg" alt="MidasPay"><span class="nfc">${NFC}</span></div>
-              <div class="bc-mid"><span class="emv">${EMV}</span><div class="bc-bal"><span class="wc-k">${P.owner ? `Faturação ${per}` : "Saldo disponível"}</span><strong>${kz(P.owner ? by.paid.v : s.balance.available)}</strong></div></div>
+              <div class="bc-mid"><span class="emv">${EMV}</span><div class="bc-bal"><span class="wc-k">Saldo disponível</span><strong>${kz((s.balance && s.balance.available) || 0)}</strong></div></div>
               <div class="bc-num">•••• •••• •••• ${esc(cardTail)}</div>
               <div class="bc-bot"><span class="bc-name">${esc((P.business_name || P.name || "").toUpperCase())}</span>${delta(by.paid.v, s.prev.revenue)}<span class="bc-net">Multicaixa</span></div>
             </div>
           </div>
-          <div class="wbtns"><a class="btn wb" href="#/vendas" data-filter="review">${ic("sales")} ${by.review.n ? `Confirmar (${by.review.n})` : "Vendas"}</a>
-            <a class="btn gold wb" href="${P.owner ? "#/plataforma" : "#/financeiro"}">${ic("bank")} ${P.owner ? "Plataforma" : "Levantar"}</a></div>
+          <div class="wbtns"><a class="btn wb" href="#/vendas" data-filter="review">${ic("sales")} Confirmar (${by.review.n})</a>
+            <a class="btn gold wb" href="#/financeiro">${ic("bank")} Levantar</a></div>
           <div class="cardh tx-h"><h2>Últimas vendas</h2><a class="more" style="margin:0" href="#/vendas">Ver todas</a></div>
           <div class="txs">${s.recent.length ? s.recent.slice(0, 4).map(txRow).join("") : `<div class="empty" style="padding:16px 0"><b>Ainda sem pedidos</b>Partilha o link de um checkout para começar.</div>`}</div>
         </aside>
@@ -808,8 +822,8 @@
       tip.hidden = false;
       tip.innerHTML = `<b>${kz(d.revenue)}</b><span>${d.day.split("-").reverse().join("/")} · ${d.orders} ${d.orders === 1 ? "pedido" : "pedidos"}</span>`;
       const r = svg.getBoundingClientRect(), box = svg.parentNode.getBoundingClientRect();
-      const px = r.left - box.left + (x / 640) * r.width;
-      tip.style.left = Math.max(8, Math.min(box.width - 150, px - 70)) + "px";
+      const z = Z(), px = (r.left - box.left + (x / 640) * r.width) / z;
+      tip.style.left = Math.max(8, Math.min(box.width / z - 150, px - 70)) + "px";
     };
     svg.addEventListener("pointermove", (e) => { const el = e.target.closest(".hit"); if (el) showAt(el); });
     svg.addEventListener("pointerdown", (e) => { const el = e.target.closest(".hit"); if (el) showAt(el); });
@@ -894,7 +908,7 @@
         await api("order_status", { id: o.id, status: to });
         if (to === "paid") {
           const r = b.getBoundingClientRect();
-          coinBurst(r.left + r.width / 2, r.top + r.height / 2, 22);
+          coinBurst((r.left + r.width / 2) / Z(), (r.top + r.height / 2) / Z(), 22);
           toast(`✨ +${kz(o.total)} transformados em ouro`);
         } else toast("Pedido atualizado");
         close(); route(); loadJourney(true);
@@ -1317,7 +1331,7 @@
     const show = (clientX) => {
       const rc = svg.getBoundingClientRect(), i = Math.max(0, Math.min(S.series.length - 1, Math.floor(((clientX - rc.left) / rc.width) * S.series.length)));
       const d = S.series[i], p = d.revenue - d.costs - d.spend;
-      tip.hidden = false; tip.style.left = ((S.cx(i) / S.W) * rc.width + svg.parentNode.offsetLeft) + "px"; tip.style.top = "56px";
+      tip.hidden = false; tip.style.left = ((S.cx(i) / S.W) * rc.width / Z() + svg.parentNode.offsetLeft) + "px"; tip.style.top = "56px";
       tip.innerHTML = `<b>${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" })}</b><span>Faturação ${kz(d.revenue)}<br>Gasto ${kz(d.spend)}<br>Lucro <em class="${p >= 0 ? "g" : "r"}">${kz(p)}</em><br>${d.paid} ${d.paid === 1 ? "venda" : "vendas"} · ${d.vsl} visitas</span>`;
     };
     svg.addEventListener("pointermove", (e) => show(e.clientX));
