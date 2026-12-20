@@ -870,3 +870,15 @@ textarea.in{min-height:96px;resize:vertical;padding-top:12px;line-height:1.5}
 .ps-a{display:flex;gap:6px}
 .ps-a .btn{width:38px;padding:0;justify-content:center}
 @media (max-width:640px){.rep-row.tst{grid-template-columns:minmax(0,1fr)}.tst-ph .drop.sq{max-width:120px}.psort-bar{flex-wrap:wrap}.psort-bar span{flex-basis:100%}}
+/* Faturação por produto */
+.pc-rev{margin-top:10px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(67,217,139,.12),rgba(67,217,139,.03));border:1px solid rgba(67,217,139,.22);display:flex;flex-direction:column;gap:1px}
+.pc-rev span{font-size:11.5px;font-weight:600;color:var(--muted)}
+.pc-rev strong{font-family:var(--orb);font-size:22px;font-weight:650;color:var(--mal);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-rev em{font-style:normal;font-size:12px;color:var(--ink2)}
+.pe-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.pe-stats .card{padding:14px 16px}
+.pe-stats span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.pe-stats b{display:block;font-family:var(--orb);font-size:20px;font-weight:650;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pe-stats .card:first-child b{color:var(--mal)}
+.pe-stats em{display:block;font-style:normal;font-size:12px;color:var(--ink2);margin-top:2px}
+@media (max-width:900px){.pe-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

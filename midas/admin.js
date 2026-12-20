@@ -1035,7 +1035,8 @@
           <span class="ptype">${ic(t[1])}${t[0]}</span>
           <a class="pc-n" href="#/produtos/${p.id}">${esc(p.name)}</a>
           <b class="pc-p">${p.price > 0 ? kz(p.price) : "—"}</b>
-          <div class="pc-s"><span><b>${p.sales}</b>vendas</span><span><b>${kz(p.revenue)}</b>faturação</span><span><b>${conv}</b>conversão</span></div>
+          <div class="pc-rev"><span>Faturação</span><strong>${kz(p.revenue)}</strong><em>${p.revenue30 ? `${kz(p.revenue30)} nos últimos 30 dias` : "Sem vendas nos últimos 30 dias"}</em></div>
+          <div class="pc-s"><span><b>${p.sales}</b>vendas${p.bump_sales ? ` · ${p.bump_sales} bump` : ""}</span><span><b>${conv}</b>conversão</span><span><b>${p.open_n ? kz(p.open_v) : "—"}</b>a aguardar</span></div>
           ${warn ? `<a class="pc-w" href="#/produtos/${p.id}">${ic("clock")} ${warn}</a>` : `<span class="pc-ok">${ic("check")} Pronto a vender</span>`}
         </div>
         <div class="pc-a">
@@ -1081,6 +1082,12 @@
         <div class="pe-h"><h1>${isNew ? "Novo produto" : esc(p.name)}</h1>${isNew ? "" : `<span class="pill ${p.active ? "s-paid" : "s-expired"}">${p.active ? "Ativo" : "Inativo"}</span>`}</div>
         <div class="pe-act">${su ? `<a class="btn" href="${esc(su)}" target="_blank" rel="noopener" title="Ver página de vendas">${ic("eye")}<span class="pe-lbl">Ver página de vendas</span></a>` : ""}<button class="btn gold" type="submit" form="pform">${isNew ? "Criar produto" : "Guardar"}</button></div>
       </div>
+      ${isNew ? "" : `<div class="pe-stats">
+        <div class="card"><span>Faturação total</span><b>${kz(p.revenue)}</b></div>
+        <div class="card"><span>Últimos 30 dias</span><b>${kz(p.revenue30)}</b></div>
+        <div class="card"><span>Vendas</span><b>${p.sales}</b>${p.bump_sales ? `<em>${p.bump_sales} como order bump (${kz(p.bump_revenue)})</em>` : ""}</div>
+        <div class="card"><span>A aguardar pagamento</span><b>${kz(p.open_v)}</b><em>${p.open_n} ${p.open_n === 1 ? "pedido" : "pedidos"}</em></div>
+      </div>`}
       <nav class="pe-nav" aria-label="Secções">${SECS.map(([k, l], i) => `<a href="#pe-${k}" data-pe-nav="${k}" class="${i ? "" : "on"}">${l}</a>`).join("")}</nav>
       <div class="pe-grid">
       <form id="pform" class="pe-form" novalidate>

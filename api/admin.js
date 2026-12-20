@@ -570,13 +570,30 @@ export default wrap(async (req, res) => {
     return p;
   };
   if (a === "products") {
-    const rows = await q(`SELECT p.*, (SELECT COUNT(*)::int FROM orders o WHERE o.product_id=p.id AND o.status='paid') AS sales,
-        COALESCE((SELECT SUM(o.total)::bigint FROM orders o WHERE o.product_id=p.id AND o.status='paid'),0) AS revenue,
+    // Faturação por produto: cada item do pedido conta para o seu produto (o principal fica com o total menos os order bumps)
+    const stats = await q(`WITH it AS (
+        SELECT o.id, o.status, o.paid_at, o.created_at, o.total, (x->>'product_id')::int AS pid, COALESCE((x->>'price')::bigint, 0) AS price,
+               COALESCE((x->>'bump')::boolean, false) AS bump
+          FROM orders o, jsonb_array_elements(CASE WHEN jsonb_array_length(o.items) > 0 THEN o.items
+               ELSE jsonb_build_array(jsonb_build_object('product_id', o.product_id, 'price', o.total)) END) x
+         WHERE o.producer_id = $1 AND o.status IN ('paid','pending','review')),
+      v AS (SELECT *, CASE WHEN bump THEN price ELSE total - SUM(CASE WHEN bump THEN price ELSE 0 END) OVER (PARTITION BY id) END AS val FROM it)
+      SELECT pid, COUNT(*) FILTER (WHERE status='paid')::int AS sales, COALESCE(SUM(val) FILTER (WHERE status='paid'),0)::bigint AS revenue,
+        COALESCE(SUM(val) FILTER (WHERE status='paid' AND COALESCE(paid_at, created_at) > now() - interval '30 days'),0)::bigint AS revenue30,
+        COUNT(*) FILTER (WHERE status='paid' AND bump)::int AS bump_sales, COALESCE(SUM(val) FILTER (WHERE status='paid' AND bump),0)::bigint AS bump_revenue,
+        COUNT(*) FILTER (WHERE status IN ('pending','review'))::int AS open_n, COALESCE(SUM(val) FILTER (WHERE status IN ('pending','review')),0)::bigint AS open_v
+      FROM v GROUP BY pid`, [P]);
+    const st = Object.fromEntries(stats.map((r) => [r.pid, r]));
+    const rows0 = await q(`SELECT p.*,
         (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id=l.module_id JOIN m_courses c ON c.id=m.course_id WHERE (c.config->>'product_id')::int = p.id) AS lessons,
         (SELECT slug FROM checkouts ck WHERE ck.product_id = p.id ORDER BY ck.id LIMIT 1) AS ck_slug,
         COALESCE((SELECT SUM(visits)::int FROM checkouts ck WHERE ck.product_id = p.id), 0) AS visits
       FROM products p WHERE p.producer_id = $1 ORDER BY p.position, p.id`, [P]);
-    return send(res, 200, rows.map((r) => ({ ...r, revenue: Number(r.revenue) })));
+    return send(res, 200, rows0.map((r) => {
+      const x = st[r.id] || {};
+      return { ...r, sales: x.sales || 0, revenue: Number(x.revenue || 0), revenue30: Number(x.revenue30 || 0), bump_sales: x.bump_sales || 0,
+        bump_revenue: Number(x.bump_revenue || 0), open_n: x.open_n || 0, open_v: Number(x.open_v || 0) };
+    }));
   }
   if (a === "product_save" && M === "POST") {
     const b = await readJson(req);
