@@ -7,7 +7,8 @@ import { currentProducer, producerCookie, checkLogin, setPassword, bumpSession, 
 import { hashPassword } from "./_lib/auth.js";
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
 import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail } from "./_lib/email.js";
-import { capi, adAccountInfo, insights, utmParts } from "./_lib/meta.js";
+import { capi, adAccountInfo, insights, entityStatus, setEntityStatus, utmParts } from "./_lib/meta.js";
+const dstr = (d) => d.toISOString().slice(0, 10);
 import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
 import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
 import { courseForProduct, courseTree, ytId } from "./_lib/courses.js";
@@ -313,53 +314,89 @@ export default wrap(async (req, res) => {
   if (a === "capi_log") return send(res, 200, await q(`SELECT at, event, order_id, ok, detail FROM capi_log WHERE producer_id = $1 ORDER BY id DESC LIMIT 40`, [P]));
   if (a === "campaigns") {
     const level = ["campaign", "adset", "ad"].includes(qs.level) ? qs.level : "campaign";
+    const parentLevel = { campaign: "", adset: "campaign", ad: "adset" }[level];
     const today = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
     const until = /^\d{4}-\d{2}-\d{2}$/.test(qs.until || "") ? qs.until : today;
     const since = /^\d{4}-\d{2}-\d{2}$/.test(qs.since || "") ? qs.since : new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
-    const orders = await q(`SELECT id, status, total, utm FROM orders WHERE producer_id = $3 AND (created_at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date`, [since, until, P]);
+    const taxPct = Math.max(0, Number(S0.tax_pct) || 0) / 100, unitCost = Math.max(0, Number(S0.unit_cost) || 0);
+    const orders = await q(`SELECT id, status, total, utm, items, fee, commission,
+        to_char(created_at AT TIME ZONE 'Africa/Luanda', 'YYYY-MM-DD') AS day, EXTRACT(HOUR FROM created_at AT TIME ZONE 'Africa/Luanda')::int AS hour
+      FROM orders WHERE producer_id = $3 AND (created_at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date`, [since, until, P]);
     const vcol = { campaign: "campaign", adset: "adset", ad: "ad" }[level];
-    const vis = await q(`SELECT ${vcol} AS k, page, COUNT(*)::int AS n FROM visits WHERE producer_id = $3 AND (at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date GROUP BY 1,2`, [since, until, P]);
+    const pcol = parentLevel ? parentLevel : "''";
+    const vis = await q(`SELECT ${vcol} AS k, ${pcol} AS pk, page, to_char(at AT TIME ZONE 'Africa/Luanda', 'YYYY-MM-DD') AS day, COUNT(*)::int AS n FROM visits
+      WHERE producer_id = $3 AND (at AT TIME ZONE 'Africa/Luanda')::date BETWEEN $1::date AND $2::date GROUP BY 1,2,3,4`, [since, until, P]);
+    const Z = () => ({ vsl: 0, checkout: 0, orders: 0, paid: 0, revenue: 0, pending: 0, pending_n: 0, refunded: 0, refunded_n: 0, costs: 0, spend: 0, impressions: 0, clicks: 0 });
     const rows = new Map();
-    const row = (k, name, parent) => {
-      if (!rows.has(k)) rows.set(k, { key: k, id: /^\d{8,}$/.test(k) ? k : "", name: name || "", parent: parent || "", vsl: 0, checkout: 0, orders: 0, paid: 0, revenue: 0, pending: 0, spend: 0, impressions: 0, clicks: 0 });
-      const r = rows.get(k); if (name && !r.name) r.name = name; return r;
+    const row = (k, name, parent, parentId) => {
+      if (!rows.has(k)) rows.set(k, { key: k, id: /^\d{8,}$/.test(k) ? k : "", name: name || "", parent: parent || "", parent_id: parentId || "", status: "", ...Z() });
+      const r = rows.get(k); if (name && !r.name) r.name = name; if (parent && !r.parent) r.parent = parent; if (parentId && !r.parent_id) r.parent_id = parentId; return r;
+    };
+    const days = new Map(), hours = Array.from({ length: 24 }, () => ({ orders: 0, paid: 0, revenue: 0 }));
+    const dayRow = (d) => { if (!days.has(d)) days.set(d, { day: d, revenue: 0, spend: 0, paid: 0, orders: 0, costs: 0, vsl: 0 }); return days.get(d); };
+    for (let d = new Date(since + "T12:00:00Z"); dstr(d) <= until; d = new Date(d.getTime() + 864e5)) dayRow(dstr(d));
+    const sources = {}, placements = {}, products = {};
+    const add = (m, k, o, paidCost) => {
+      m[k] = m[k] || { orders: 0, paid: 0, revenue: 0, costs: 0 }; m[k].orders++;
+      if (o.status === "paid") { m[k].paid++; m[k].revenue += o.total; m[k].costs += paidCost; }
     };
     for (const o of orders) {
       const u = utmParts(o.utm || {});
-      const part = u[level];
+      const part = u[level], par = parentLevel ? u[parentLevel] : { id: "", name: "" };
       const k = part.id || part.name || "__none";
-      const r = row(k, part.name, level !== "campaign" ? u.campaign.name : "");
-      r.orders++;
-      if (o.status === "paid") { r.paid++; r.revenue += o.total; }
-      if (o.status === "pending" || o.status === "review") r.pending += o.total;
+      const r = row(k, part.name, level !== "campaign" ? u.campaign.name : "", par.id || par.name);
+      const cost = (Number(o.fee) || 0) + (Number(o.commission) || 0) + Math.round(o.total * taxPct) + unitCost;
+      const D = dayRow(o.day);
+      r.orders++; D.orders++;
+      if (o.status === "paid") { r.paid++; r.revenue += o.total; r.costs += cost; D.paid++; D.revenue += o.total; D.costs += cost; hours[o.hour].paid++; hours[o.hour].revenue += o.total; }
+      if (o.status === "pending" || o.status === "review") { r.pending += o.total; r.pending_n++; }
+      if (o.status === "refunded") { r.refunded += o.total; r.refunded_n++; }
+      hours[o.hour].orders++;
+      const src = (o.utm && (o.utm.utm_source || (o.utm.fbclid ? "facebook" : ""))) || "direto";
+      add(sources, src, o, cost);
+      add(placements, String((o.utm && o.utm.utm_term) || "").slice(0, 60) || "sem posicionamento", o, cost);
+      const items = Array.isArray(o.items) && o.items.length ? o.items : [{ name: "Produto" }];
+      add(products, String(items[0].name || "Produto").slice(0, 80), o, cost);
     }
     for (const v of vis) {
-      const r = row(v.k || "__none", "", "");
-      if (v.page === "vsl") r.vsl += v.n;
+      const r = row(v.k || "__none", "", "", v.pk || "");
+      if (v.page === "vsl") { r.vsl += v.n; dayRow(v.day).vsl += v.n; }
       if (v.page === "checkout") r.checkout += v.n;
     }
-    const spendInfo = { connected: !!(S0.meta_ads_token && S0.meta_ad_account), currency: S0.meta_currency || "", fx: Number(S0.fx_rate) || 0, error: "" };
+    const spendInfo = { connected: !!(S0.meta_ads_token && S0.meta_ad_account), currency: S0.meta_currency || "", fx: Number(S0.fx_rate) || 0, error: "", can_toggle: false };
     if (spendInfo.connected) {
+      const rate = spendInfo.currency && spendInfo.currency !== "AOA" ? spendInfo.fx : 1;
       try {
-        const data = await insights(S0, level, since, until);
-        const rate = spendInfo.currency && spendInfo.currency !== "AOA" ? spendInfo.fx : 1;
+        const [data, daily, status] = await Promise.all([insights(S0, level, since, until), insights(S0, "account", since, until, true), entityStatus(S0, level).catch(() => null)]);
         for (const d of data || []) {
           const id = d[level + "_id"], nm = d[level + "_name"];
-          const r = row(id, nm, level !== "campaign" ? d.campaign_name : "");
+          const r = row(id, nm, level !== "campaign" ? d.campaign_name : "", parentLevel ? d[parentLevel + "_id"] : "");
           r.name = nm || r.name;
           r.spend += rate ? Math.round(Number(d.spend || 0) * rate) : 0;
           r.impressions += Number(d.impressions || 0);
           r.clicks += Number(d.inline_link_clicks || 0);
         }
-        if (spendInfo.currency && spendInfo.currency !== "AOA" && !spendInfo.fx) spendInfo.error = "Define o câmbio para converter o gasto em Kz.";
+        for (const d of daily || []) if (d.date_start) dayRow(d.date_start).spend += rate ? Math.round(Number(d.spend || 0) * rate) : 0;
+        if (status) { spendInfo.can_toggle = true; for (const r of rows.values()) if (status[r.key]) r.status = status[r.key]; }
+        if (spendInfo.currency && spendInfo.currency !== "AOA" && !spendInfo.fx) spendInfo.error = "Define o câmbio em Rastreamento para converter o gasto em Kz.";
       } catch (e) { spendInfo.error = e.message; }
     }
-    const list = [...rows.values()].map((r) => ({ ...r, name: r.key === "__none" ? "Sem UTM (orgânico, direto ou link sem parâmetros)" : (r.name || r.key) }));
+    const list = [...rows.values()].map((r) => ({ ...r, profit: r.revenue - r.costs - r.spend, name: r.key === "__none" ? "Sem UTM (orgânico, direto ou link sem parâmetros)" : (r.name || r.key) }));
     list.sort((x, y) => (y.revenue - x.revenue) || (y.spend - x.spend) || (y.orders - x.orders));
-    const totals = list.reduce((t, r) => { for (const f of ["vsl", "checkout", "orders", "paid", "revenue", "pending", "spend", "impressions", "clicks"]) t[f] += r[f]; return t; }, { vsl: 0, checkout: 0, orders: 0, paid: 0, revenue: 0, pending: 0, spend: 0, impressions: 0, clicks: 0 });
-    const sources = {};
-    for (const o of orders) { const src = (o.utm && (o.utm.utm_source || (o.utm.fbclid ? "facebook" : ""))) || "direto"; sources[src] = sources[src] || { orders: 0, paid: 0, revenue: 0 }; sources[src].orders++; if (o.status === "paid") { sources[src].paid++; sources[src].revenue += o.total; } }
-    return send(res, 200, { level, since, until, rows: list, totals, spend: spendInfo, sources });
+    const totals = list.reduce((t, r) => { for (const f of Object.keys(Z())) t[f] += r[f]; return t; }, Z());
+    totals.profit = totals.revenue - totals.costs - totals.spend;
+    return send(res, 200, { level, since, until, rows: list, totals, spend: spendInfo, sources, placements, products, hours,
+      daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)), costs: { tax_pct: Number(S0.tax_pct) || 0, unit_cost: unitCost } });
+  }
+  if (a === "campaign_status" && M === "POST") {
+    const b = await readJson(req);
+    const id = String(b.id || "").replace(/\D/g, "");
+    const to = b.status === "ACTIVE" ? "ACTIVE" : "PAUSED";
+    if (!id) return fail(res, 400, "Falta o ID da campanha, conjunto ou anúncio.");
+    if (!S0.meta_ads_token) return fail(res, 400, "Liga a conta de anúncios em Rastreamento.");
+    const r = await setEntityStatus(S0, id, to);
+    if (!r.ok) return fail(res, 400, r.error);
+    return send(res, 200, { ok: true, status: to });
   }
 
   // ---------- Jornada de Midas ----------
@@ -844,6 +881,8 @@ export default wrap(async (req, res) => {
     if ("meta_test_code" in b) patch.meta_test_code = clean(b.meta_test_code, 40).replace(/[^A-Za-z0-9]/g, "");
     if ("meta_ad_account" in b) patch.meta_ad_account = clean(b.meta_ad_account, 40).replace(/\D/g, "");
     if ("fx_rate" in b) patch.fx_rate = Math.max(0, Number(b.fx_rate) || 0);
+    if ("tax_pct" in b) patch.tax_pct = Math.max(0, Math.min(60, Number(b.tax_pct) || 0));
+    if ("unit_cost" in b) patch.unit_cost = Math.max(0, Math.round(Number(b.unit_cost) || 0));
     if (typeof b.meta_capi_token === "string" && b.meta_capi_token.trim()) patch.meta_capi_token = b.meta_capi_token.trim() === "-" ? "" : clean(b.meta_capi_token, 600).replace(/\s/g, "");
     if (typeof b.meta_ads_token === "string" && b.meta_ads_token.trim()) patch.meta_ads_token = b.meta_ads_token.trim() === "-" ? "" : clean(b.meta_ads_token, 600).replace(/\s/g, "");
     if ("affiliate_pct" in b) patch.affiliate_pct = Math.max(0, Math.min(90, Math.round(Number(b.affiliate_pct) || 0)));

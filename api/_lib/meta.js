@@ -105,14 +105,15 @@ export async function adAccountInfo(s) {
   return j;
 }
 
-export async function insights(s, level, since, until) {
+export async function insights(s, level, since, until, daily = false) {
   if (!s.meta_ads_token || !s.meta_ad_account) return null;
   const act = "act_" + String(s.meta_ad_account).replace(/^act_/, "").replace(/\D/g, "");
-  const f = { campaign: "campaign_id,campaign_name", adset: "campaign_id,campaign_name,adset_id,adset_name", ad: "campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name" }[level];
+  const f = { account: "account_id", campaign: "campaign_id,campaign_name", adset: "campaign_id,campaign_name,adset_id,adset_name", ad: "campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name" }[level];
   const params = new URLSearchParams({
     level, fields: `${f},spend,impressions,inline_link_clicks`, limit: "500",
     time_range: JSON.stringify({ since, until }), access_token: s.meta_ads_token,
   });
+  if (daily) params.set("time_increment", "1");
   const out = [];
   let url = `${GRAPH}/${act}/insights?${params}`;
   for (let page = 0; url && page < 5; page++) {
@@ -123,4 +124,35 @@ export async function insights(s, level, since, until) {
     url = j.paging && j.paging.next;
   }
   return out;
+}
+
+// Estado atual (ativo, pausado…) de cada campanha, conjunto ou anúncio da conta
+export async function entityStatus(s, level) {
+  if (!s.meta_ads_token || !s.meta_ad_account) return null;
+  const act = "act_" + String(s.meta_ad_account).replace(/^act_/, "").replace(/\D/g, "");
+  const edge = { campaign: "campaigns", adset: "adsets", ad: "ads" }[level];
+  const out = {};
+  let url = `${GRAPH}/${act}/${edge}?${new URLSearchParams({ fields: "id,effective_status", limit: "500", access_token: s.meta_ads_token })}`;
+  for (let page = 0; url && page < 4; page++) {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || String(r.status));
+    for (const d of j.data || []) out[d.id] = d.effective_status;
+    url = j.paging && j.paging.next;
+  }
+  return out;
+}
+
+// Liga ou pausa. Precisa de um token com a permissão ads_management.
+export async function setEntityStatus(s, id, status) {
+  try {
+    const r = await fetch(`${GRAPH}/${encodeURIComponent(id)}`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ status, access_token: s.meta_ads_token }), signal: AbortSignal.timeout(10000),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.success !== false) return { ok: true };
+    const msg = (j.error && (j.error.error_user_msg || j.error.message)) || String(r.status);
+    return { ok: false, error: /permission|ads_management|\(#200\)|\(#10\)/i.test(msg) ? "O token só tem leitura. Para ligar e pausar daqui, gera um token com a permissão ads_management em Rastreamento." : "Meta: " + msg };
+  } catch (e) { return { ok: false, error: "A Meta não respondeu. Tenta outra vez." }; }
 }

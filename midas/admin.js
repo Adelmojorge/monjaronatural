@@ -54,50 +54,63 @@
     return j.url;
   }
 
-  // ---------- ícones ----------
+  // ---------- ícones (traço 1.8, com um toque de cor por trás) ----------
   const P = {
-    dash: "M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z",
-    sales: "M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z",
-    rec: "M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
-    prod: "M20 7l-8-4-8 4v10l8 4 8-4V7zm-8-1.8L16.9 7.6 12 10 7.1 7.6 12 5.2zM6 9.2l5 2.5v6.6l-5-2.5V9.2zm7 9.1v-6.6l5-2.5v6.6l-5 2.5z",
-    cart: "M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.2 14.8 8.1 13h7.4a2 2 0 0 0 1.8-1l3.6-6.5L19.2 4 15.5 11H8.5L4.3 2H1v2h2l3.6 7.6L5.2 14A2 2 0 0 0 7 17h12v-2H7.4l-.2-.2z",
-    track: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.9 3A9 9 0 0 0 13 3.1V1h-2v2.1A9 9 0 0 0 3.1 11H1v2h2.1a9 9 0 0 0 7.9 7.9V23h2v-2.1a9 9 0 0 0 7.9-7.9H23v-2h-2.1zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z",
-    hook: "M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z",
-    gear: "M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.7 7.7 0 0 0-1.7-1L15 3h-4l-.4 2.7c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.2-1.8zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z",
-    more: "M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
-    wa: "M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 2 1.1.9 2 1.2 2.3 1.4.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.2 1.3z",
-    mail: "M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z",
-    search: "M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z",
-    plus: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
-    out: "M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z",
-    open: "M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7zm5 16H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7z",
-    crown: "M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z",
-    chart: "M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z",
-    people: "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z",
-    down: "M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z",
-    shield: "M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z",
-    play: "M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18v12zM10 7.5v7l6-3.5-6-3.5z",
-    tag: "M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .6.2 1.1.6 1.4l9 9c.4.4.9.6 1.4.6s1-.2 1.4-.6l7-7c.4-.4.6-.9.6-1.4s-.2-1-.6-1.4zM5.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z",
-    wallet: "M21 7.3V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2.3A2 2 0 0 0 22 15V9a2 2 0 0 0-1-1.7zM20 9v6h-7V9h7zM5 19V5h14v2h-6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h6v2H5zm11-5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
-    bank: "M4 10h3v7H4v-7zm6.5 0h3v7h-3v-7zM2 19h20v3H2v-3zm15-9h3v7h-3v-7zM12 1 2 6v2h20V6L12 1z",
-    globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.4 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4c-.1.7-.1 1.3-.1 2s0 1.3.1 2H4.3zm.8 2h3c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zm3-8h-3a8 8 0 0 1 4.3-3.6C8.9 5.5 8.4 6.7 8.1 8zM12 20c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.4-1.1 2.8-1.9 4zm2.3-6H9.7c-.1-.7-.2-1.3-.2-2s.1-1.3.2-2h4.6c.1.7.2 1.3.2 2s-.1 1.3-.2 2zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h3a8 8 0 0 1-4.4 3.6zm1.8-5.6c.1-.7.1-1.3.1-2s0-1.3-.1-2h3.4a8.2 8.2 0 0 1 0 4h-3.4z",
-    check: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z",
-    up: "M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z",
-    dn: "M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z",
-    user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z",
-    store: "M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z",
-    bell: "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z",
-    cam: "M12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8-3h-3.2L15 4H9L7.2 6H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z",
-    arrow: "M12 4l-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8-8-8z",
-    trend: "M16 6l2.3 2.3-4.9 4.9-4-4L2 16.6 3.4 18l6-6 4 4 6.3-6.3L22 12V6h-6z",
+    dash: '<rect class="d" x="3" y="3" width="7" height="9" rx="2"/><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>',
+    sales: '<path class="d" d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5M9.5 16h2.5"/>',
+    rec: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20.5V16h-4.5"/>',
+    prod: '<path class="d" d="M12 3l8 4.5L12 12 4 7.5z"/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    cart: '<path d="M3 4h2l2.3 10.6a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 8H6"/><circle class="f" cx="10" cy="20" r="1.4"/><circle class="f" cx="17" cy="20" r="1.4"/>',
+    track: '<circle cx="12" cy="12" r="7.5"/><circle class="d" cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    hook: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    gear: '<path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle class="d" cx="16" cy="6" r="2.4"/><circle cx="16" cy="6" r="2.4"/><circle cx="10" cy="12" r="2.4"/><circle cx="17.5" cy="18" r="2.4"/>',
+    more: '<circle class="f" cx="5.5" cy="12" r="1.6"/><circle class="f" cx="12" cy="12" r="1.6"/><circle class="f" cx="18.5" cy="12" r="1.6"/>',
+    wa: '<path class="d" d="M20 11.5a8.5 8.5 0 0 1-12.4 7.6L3 20.5l1.4-4.3A8.5 8.5 0 1 1 20 11.5z"/><path d="M20 11.5a8.5 8.5 0 0 1-12.4 7.6L3 20.5l1.4-4.3A8.5 8.5 0 1 1 20 11.5z"/><path d="M9 9c.2 2.8 2.7 5.4 5.6 5.7"/>',
+    mail: '<rect class="d" x="3" y="5" width="18" height="14" rx="2.5"/><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.8 7l8.2 6 8.2-6"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+    open: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+    crown: '<path class="d" d="M3.5 8l4.5 4L12 5l4 7 4.5-4L19 17H5z"/><path d="M3.5 8l4.5 4L12 5l4 7 4.5-4L19 17H5z"/><path d="M5 20.5h14"/>',
+    chart: '<rect class="d" x="9.5" y="4" width="5" height="16" rx="1.5"/><rect x="3.5" y="11" width="5" height="9" rx="1.5"/><rect x="9.5" y="4" width="5" height="16" rx="1.5"/><rect x="15.5" y="8" width="5" height="12" rx="1.5"/>',
+    people: '<circle class="d" cx="9" cy="8" r="3.5"/><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a6.2 6.2 0 0 1 3.5 5.7"/>',
+    down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    shield: '<path class="d" d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    play: '<rect class="d" x="2.5" y="4" width="19" height="13.5" rx="3"/><rect x="2.5" y="4" width="19" height="13.5" rx="3"/><path class="f" d="M10 8.2v5.1l4.4-2.55z"/><path d="M8 21h8"/>',
+    tag: '<path class="d" d="M3 11.6V4a1 1 0 0 1 1-1h7.6L21 12.4 12.4 21z"/><path d="M3 11.6V4a1 1 0 0 1 1-1h7.6L21 12.4 12.4 21z"/><circle class="f" cx="7.6" cy="7.6" r="1.5"/>',
+    wallet: '<path class="d" d="M3 8h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M18.5 8V5.5A1.5 1.5 0 0 0 17 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2H3"/><circle class="f" cx="16.5" cy="14" r="1.4"/>',
+    bank: '<path class="d" d="M12 3l9 5H3z"/><path d="M12 3l9 5H3z"/><path d="M5 11v7M9.7 11v7M14.3 11v7M19 11v7M3 21h18"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+    dn: '<path d="M6 9l6 6 6-6"/>',
+    user: '<circle class="d" cx="12" cy="8" r="4"/><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    store: '<path class="d" d="M5 11h14v9H5z"/><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5 11v9h14v-9M10 20v-5h4v5"/>',
+    bell: '<path class="d" d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+    cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle class="d" cx="12" cy="13.5" r="3.5"/><circle cx="12" cy="13.5" r="3.5"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    target: '<circle class="d" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle class="f" cx="12" cy="12" r="1.7"/>',
+    copy: '<rect class="d" x="8" y="8" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    filter: '<path d="M4 5h16l-6 7.5V19l-4 2v-8.5z"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="d" cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="3"/>',
+    clock: '<circle class="d" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    power: '<path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/>',
+    spark: '<path class="d" d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+    mega: '<path class="d" d="M4 9.5h3l6-4.5v14l-6-4.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path d="M4 9.5h3l6-4.5v14l-6-4.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path d="M7 14.5l1.2 5h2.3"/>',
+    coin: '<circle class="d" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2.1 2.8.9 2.8 2.1-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6v1.8M12 16.2V18"/>',
+    pin: '<path class="d" d="M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21z"/><path d="M12 21s7-6.1 7-11.5a7 7 0 0 0-14 0C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    pause: '<rect x="6.5" y="5" width="3.5" height="14" rx="1"/><rect x="14" y="5" width="3.5" height="14" rx="1"/>',
+    edit: '<path class="d" d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
   };
-  const ic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+  const ic = (k) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || ""}</svg>`;
 
   // [rota, nome, ícone, grupo]
   const NAV_ALL = [
     ["painel", "Painel", "dash", "Vender"], ["vendas", "Vendas", "sales", "Vender"], ["recuperacao", "Recuperação", "rec", "Vender"], ["financeiro", "Financeiro", "wallet", "Vender"],
     ["produtos", "Produtos", "prod", "Produtos"], ["conteudo", "Área de membros", "play", "Produtos"], ["checkouts", "Checkouts", "cart", "Produtos"], ["cupoes", "Cupões", "tag", "Produtos"],
-    ["afiliados", "Afiliados", "people", "Crescer"], ["campanhas", "Campanhas", "chart", "Crescer"], ["rastreamento", "Rastreamento", "track", "Crescer"], ["webhooks", "Webhooks", "hook", "Crescer"], ["jornada", "Jornada", "crown", "Crescer"],
+    ["mercado", "Mercado", "store", "Crescer"], ["afiliados", "Afiliados", "people", "Crescer"], ["campanhas", "Campanhas", "target", "Crescer"], ["rastreamento", "Rastreamento", "track", "Crescer"], ["webhooks", "Webhooks", "hook", "Crescer"], ["jornada", "Jornada", "crown", "Crescer"],
     ["definicoes", "Definições", "gear", "Conta"], ["plataforma", "Plataforma", "globe", "Conta"],
   ];
   let NAV = NAV_ALL.filter((n) => n[0] !== "plataforma");
@@ -439,6 +452,7 @@
         case "definicoes": await pageSettings(); break;
         case "jornada": await pageJourney(); break;
         case "afiliados": await pageAffiliates(); break;
+        case "mercado": await pageMarket(); break;
         case "conteudo": await pageContent(arg); break;
         case "cupoes": await pageCoupons(); break;
         case "financeiro": await pageFinance(); break;
@@ -1091,40 +1105,331 @@
     });
   }
 
-  // ---------- Campanhas ----------
-  let camp = { level: "campaign", days: 7 };
+  // ---------- Campanhas (rastreio de anúncios: do clique ao lucro) ----------
+  const CCOLS = [
+    // [chave, rótulo, valor(r), formato, ligado por defeito, dica]
+    ["spend", "Gasto", (r) => r.spend, "kz", 1, "Valor gasto na Meta, já em Kz"],
+    ["impressions", "Impressões", (r) => r.impressions, "n", 0, ""],
+    ["clicks", "Cliques", (r) => r.clicks, "n", 1, "Cliques no link do anúncio"],
+    ["ctr", "CTR", (r) => r.impressions ? r.clicks / r.impressions : null, "pct", 0, "Cliques ÷ impressões"],
+    ["cpc", "CPC", (r) => r.clicks ? r.spend / r.clicks : null, "kz", 0, "Custo por clique"],
+    ["connect", "Connect rate", (r) => r.clicks ? r.vsl / r.clicks : null, "pct", 1, "Quantos cliques chegaram mesmo à página (visitas ÷ cliques)"],
+    ["vsl", "Visitas", (r) => r.vsl, "n", 1, "Pessoas na página de vendas"],
+    ["checkout", "Checkout", (r) => r.checkout, "n", 1, "Pessoas que abriram o checkout"],
+    ["icr", "Vis. → checkout", (r) => r.vsl ? r.checkout / r.vsl : null, "pct", 0, "Checkout ÷ visitas"],
+    ["orders", "Pedidos", (r) => r.orders, "n", 0, "Referências geradas"],
+    ["paid", "Vendas", (r) => r.paid, "n", 1, "Vendas pagas"],
+    ["conv", "Conversão", (r) => r.vsl ? r.paid / r.vsl : null, "pct", 0, "Vendas ÷ visitas"],
+    ["pending", "Pendente", (r) => r.pending, "kz", 0, "Pedidos por pagar ou à espera de confirmação"],
+    ["revenue", "Faturação", (r) => r.revenue, "kz", 1, "Soma das vendas pagas"],
+    ["costs", "Custos", (r) => r.costs, "kz", 0, "Taxa MidasPay, comissões, impostos e custo por venda"],
+    ["profit", "Lucro", (r) => r.profit, "kz", 1, "Faturação − custos − gasto"],
+    ["cpa", "CPA", (r) => r.paid && r.spend ? r.spend / r.paid : null, "kz", 1, "Gasto por venda"],
+    ["roas", "ROAS", (r) => r.spend ? r.revenue / r.spend : null, "x", 1, "Faturação ÷ gasto"],
+    ["roi", "ROI", (r) => r.spend ? r.profit / r.spend : null, "pct", 0, "Lucro ÷ gasto"],
+    ["margin", "Margem", (r) => r.revenue ? r.profit / r.revenue : null, "pct", 1, "Lucro ÷ faturação"],
+  ];
+  const LS = { get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+  let camp = { level: "campaign", days: 7, since: "", until: "", trail: [], sort: ["revenue", -1], q: "", cols: LS.get("mp_ccols", null), data: null };
+  const SPENDCOLS = ["spend", "impressions", "clicks", "ctr", "cpc", "connect", "cpa", "roas", "roi"];
+  const ccols = () => CCOLS.filter((c) => camp.cols ? camp.cols.includes(c[0]) : c[4] && (!camp.data || camp.data.spend.connected || !SPENDCOLS.includes(c[0])));
   const dstr = (d) => new Date(d.getTime() + 3600e3).toISOString().slice(0, 10);
-  async function pageCampaigns() {
-    const until = new Date(), since = new Date(Date.now() - (camp.days - 1) * 864e5);
+  const fmtV = (v, f) => v == null || (typeof v === "number" && !isFinite(v)) ? "—" : f === "kz" ? kz(v) : f === "pct" ? (v * 100).toFixed(Math.abs(v) < .1 ? 1 : 0).replace(".", ",") + "%" : f === "x" ? v.toFixed(2).replace(".", ",") + "x" : String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const tone = (k, v) => v == null ? "" : k === "profit" || k === "roi" || k === "margin" ? (v > 0 ? "good" : v < 0 ? "bad" : "") : k === "roas" ? (v >= 2 ? "good" : v >= 1 ? "mid" : "bad") : "";
+  const LVL = [["campaign", "Campanhas", "Campanha"], ["adset", "Conjuntos", "Conjunto"], ["ad", "Anúncios", "Anúncio"]];
+  const META_ON = ["ACTIVE"], META_LBL = { ACTIVE: "Ativo", PAUSED: "Pausado", CAMPAIGN_PAUSED: "Campanha pausada", ADSET_PAUSED: "Conjunto pausado", ARCHIVED: "Arquivado", DELETED: "Apagado", IN_PROCESS: "Em análise", WITH_ISSUES: "Com problemas", DISAPPROVED: "Reprovado", PENDING_REVIEW: "Em revisão" };
+
+  function campRange() {
+    if (camp.days === -1) return [camp.since, camp.until];
+    const until = new Date(), since = new Date(Date.now() - Math.max(0, camp.days - 1) * 864e5);
     if (camp.days === 0) since.setDate(1);
-    const r = await api("campaigns", undefined, `&level=${camp.level}&since=${dstr(since)}&until=${dstr(until)}`);
-    const t = r.totals, sp = r.spend;
-    const roas = (rev, spd) => spd > 0 ? rev / spd : null;
-    const rcls = (x) => x == null ? "" : x >= 2 ? "good" : x >= 1 ? "mid" : "bad";
-    const fmtR = (x) => x == null ? "—" : x.toFixed(2).replace(".", ",") + "x";
-    const tR = roas(t.revenue, t.spend);
-    const LV = [["campaign", "Campanhas"], ["adset", "Conjuntos"], ["ad", "Anúncios"]];
-    view().innerHTML = top("Campanhas", "De onde vem o teu ouro: cada anúncio, do clique à venda", `<div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [0, "Este mês"]].map(([d, l]) => `<button data-cdays="${d}" class="${camp.days === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
-      ${!sp.connected ? `<section class="card setup" style="margin-bottom:14px"><h2>${ic("chart")} Liga a conta de anúncios para veres o gasto e o ROAS</h2><p class="small" style="margin:0">Já vês as vendas por campanha. Para o custo por venda e o retorno, vai a <a href="#/rastreamento">Rastreamento</a> e liga a conta de anúncios.</p></section>` : sp.error ? `<section class="card setup" style="margin-bottom:14px"><p class="small" style="margin:0"><b>Meta:</b> ${esc(sp.error)}</p></section>` : ""}
-      <div class="grid g3 kpi6" style="margin-bottom:14px">
-        <div class="stat" style="--c:var(--cancel)"><span class="k">Gasto</span><span class="v">${sp.connected ? kz(t.spend) : "—"}</span><span class="m">${t.clicks ? `${t.clicks} cliques no link` : "&nbsp;"}</span></div>
-        <div class="stat" style="--c:var(--paid)"><span class="k">Faturação</span><span class="v">${kz(t.revenue)}</span><span class="m">${t.paid} vendas pagas</span></div>
-        <div class="stat roas ${rcls(tR)}" style="--c:var(--gold)"><span class="k">ROAS</span><span class="v">${fmtR(tR)}</span><span class="m">${tR == null ? "liga os gastos" : tR >= 1 ? "a pagar-se" : "abaixo do gasto"}</span></div>
-        <div class="stat" style="--c:#B7791F"><span class="k">Custo por venda</span><span class="v">${t.spend && t.paid ? kz(t.spend / t.paid) : "—"}</span><span class="m">&nbsp;</span></div>
-        <div class="stat" style="--c:#6B7FA8"><span class="k">Visitas à página de vendas</span><span class="v">${t.vsl}</span><span class="m">${t.checkout} ${t.checkout === 1 ? "abriu" : "abriram"} o checkout</span></div>
-        <div class="stat" style="--c:var(--gold)"><span class="k">Pedidos</span><span class="v">${t.orders}</span><span class="m">${t.orders ? `${Math.round((t.paid / t.orders) * 100)}% pagos · ${kz(t.pending)} pendentes` : "&nbsp;"}</span></div>
-      </div>
-      <div class="filters">${LV.map(([k, l]) => `<button data-clevel="${k}" class="${camp.level === k ? "on" : ""}">${l}</button>`).join("")}</div>
-      <section class="card ctable-wrap" style="padding:0">
-        ${r.rows.length ? `<table class="ctable"><thead><tr><th>${LV.find((x) => x[0] === camp.level)[1].slice(0, -1)}</th><th>Gasto</th><th>Visitas</th><th>Checkout</th><th>Pedidos</th><th>Pagas</th><th>Faturação</th><th>CPA</th><th>ROAS</th></tr></thead><tbody>
-        ${r.rows.map((x) => { const R = roas(x.revenue, x.spend); return `<tr>
-          <td><b>${esc(x.name)}</b>${x.parent ? `<span>${esc(x.parent)}</span>` : ""}${x.id ? `<span class="cid">ID ${esc(x.id)}</span>` : ""}</td>
-          <td data-l="Gasto">${sp.connected ? kz(x.spend) : "—"}</td><td data-l="Visitas">${x.vsl}</td><td data-l="Checkout">${x.checkout}</td><td data-l="Pedidos">${x.orders}</td>
-          <td data-l="Pagas">${x.paid}</td><td data-l="Faturação"><b>${kz(x.revenue)}</b></td><td data-l="CPA">${x.spend && x.paid ? kz(x.spend / x.paid) : "—"}</td>
-          <td data-l="ROAS"><span class="rpill ${rcls(R)}">${fmtR(R)}</span></td></tr>`; }).join("")}
-        </tbody></table>` : `<div class="empty"><b>Ainda sem dados neste período</b>Quando os anúncios com o padrão de UTMs trouxerem visitas e vendas, aparecem aqui.</div>`}
+    if (camp.days === -2) { const y = new Date(Date.now() - 864e5); return [dstr(y), dstr(y)]; }
+    return [dstr(since), dstr(until)];
+  }
+  async function pageCampaigns(reload = true) {
+    if (!pageCampaigns._b) { pageCampaigns._b = true; root.addEventListener("click", campClick); root.addEventListener("input", campInput); root.addEventListener("change", campInput); }
+    const [since, until] = campRange();
+    if (reload || !camp.data) {
+      const el = document.getElementById("cbody"); if (el) el.classList.add("busy");
+      camp.data = await api("campaigns", undefined, `&level=${camp.level}&since=${since}&until=${until}`);
+    }
+    const r = camp.data, t = r.totals, sp = r.spend;
+    const P2 = [[1, "Hoje"], [-2, "Ontem"], [7, "7 dias"], [30, "30 dias"], [0, "Este mês"], [-1, "Datas"]];
+    const roas = t.spend ? t.revenue / t.spend : null, margin = t.revenue ? t.profit / t.revenue : null, roi = t.spend ? t.profit / t.spend : null;
+    const big = (k, label, v, f, sub, cls = "") => `<div class="ck ${cls} ${tone(k, v)}"><span class="ck-k">${label}</span><strong>${fmtV(v, f)}</strong><small>${sub}</small></div>`;
+    view().innerHTML = top("Campanhas", "Do clique ao lucro: o que cada anúncio te trouxe", `<div class="periods">${P2.map(([d, l]) => `<button data-cdays="${d}" class="${camp.days === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
+      ${camp.days === -1 ? `<div class="crange card"><label>De <input class="in" type="date" id="cSince" value="${since}" max="${dstr(new Date())}"></label><label>Até <input class="in" type="date" id="cUntil" value="${until}" max="${dstr(new Date())}"></label><button class="btn dark sm" data-act="cApply">Ver</button></div>` : ""}
+      ${!sp.connected ? `<a class="card cnotice" href="#/rastreamento"><span class="ti">${ic("mega")}</span><span><b>Liga a conta de anúncios</b><span>Já vês vendas por campanha. Com a conta ligada vês o gasto, o lucro, o ROAS e podes pausar anúncios daqui.</span></span>${ic("arrow")}</a>` : sp.error ? `<div class="card cnotice warn"><span class="ti">${ic("shield")}</span><span><b>Meta</b><span>${esc(sp.error)}</span></span></div>` : ""}
+      <div id="cbody">
+      <section class="cprofit">
+        <div class="cp-main ${tone("profit", t.profit)}"><span class="ck-k">Lucro</span><strong>${kz(t.profit)}</strong>
+          <small>${margin == null ? "Sem vendas pagas no período" : `Margem de ${fmtV(margin, "pct")}${roi != null ? ` · ROI ${fmtV(roi, "pct")}` : ""}`}</small>
+          <div class="cp-eq"><span><i class="e-rev"></i>Faturação <b>${kz(t.revenue)}</b></span><span><i class="e-sp"></i>Gasto <b>${sp.connected ? kz(t.spend) : "—"}</b></span><span><i class="e-co"></i>Custos <b>${kz(t.costs)}</b></span></div>
+        </div>
+        <div class="cp-grid">
+          ${big("roas", "ROAS", roas, "x", roas == null ? "liga os gastos" : roas >= 1 ? "o anúncio paga-se" : "abaixo do gasto")}
+          ${big("cpa", "Custo por venda", t.paid && t.spend ? t.spend / t.paid : null, "kz", `${t.paid} ${t.paid === 1 ? "venda paga" : "vendas pagas"}`)}
+          ${big("tk", "Ticket médio", t.paid ? t.revenue / t.paid : null, "kz", `${t.orders} pedidos`)}
+          ${big("pend", "Pendente", t.pending, "kz", `${t.pending_n} por pagar${t.refunded_n ? ` · ${t.refunded_n} reembolso${t.refunded_n > 1 ? "s" : ""}` : ""}`)}
+        </div>
       </section>
-      ${Object.keys(r.sources).length ? `<section class="card" style="margin-top:14px"><h2>Origem dos pedidos</h2><div class="list">${Object.entries(r.sources).sort((a, b) => b[1].revenue - a[1].revenue).map(([k, v]) => `<div class="li" style="cursor:default"><span class="t"><b>${esc(k)}</b><span>${v.orders} pedidos · ${v.paid} pagos</span></span><span class="r"><b>${kz(v.revenue)}</b></span></div>`).join("")}</div></section>` : ""}`;
+      <div class="cgrid2">
+        <section class="card"><div class="cardh"><h2>Faturação, gasto e lucro por dia</h2><div class="legend" style="margin:0"><span><i style="background:#D9A93F"></i>Faturação</span><span><i style="background:#3E3A34"></i>Gasto</span><span><i class="lp"></i>Lucro</span></div></div>${campChart(r.daily)}<div class="ach-tip" id="cTip" hidden></div></section>
+        <section class="card"><h2>Funil</h2>${campFunnel(t, sp.connected)}</section>
+      </div>
+      <section class="card ctable-card">
+        <div class="ct-bar">
+          <div class="filters seg">${LVL.map(([k, l]) => `<button data-clevel="${k}" class="${camp.level === k ? "on" : ""}">${l}</button>`).join("")}</div>
+          ${camp.trail.length ? `<nav class="crumbs">${camp.trail.map((x, i) => `<button data-crumb="${i}">${esc(x.name)}</button>`).join(`<span>/</span>`)}<button data-crumb="-1" class="clr" aria-label="Ver todos">${ic("x")}</button></nav>` : ""}
+          <span class="sp"></span>
+          <label class="csearch">${ic("search")}<input id="cQ" type="search" placeholder="Filtrar por nome ou ID" value="${esc(camp.q)}" autocomplete="off"></label>
+          <button class="btn sm" data-act="cCols">${ic("gear")}Colunas</button>
+          <button class="btn sm" data-act="cCsv">${ic("down")}CSV</button>
+        </div>
+        <div class="ctable-wrap" id="ctbl">${campTable()}</div>
+      </section>
+      <div class="cgrid3">
+        <section class="card"><h2>${ic("clock")}Vendas por hora</h2>${campHours(r.hours)}</section>
+        <section class="card"><h2>${ic("pin")}Posicionamentos</h2>${campBreak(r.placements, "Usa utm_term={{placement}} nos anúncios para veres Feed, Stories, Reels…")}</section>
+        <section class="card"><h2>${ic("globe")}Origem</h2>${campBreak(r.sources, "")}</section>
+        <section class="card"><h2>${ic("prod")}Produtos</h2>${campBreak(r.products, "")}</section>
+      </div>
+      <div class="cgrid2 tools">
+        <section class="card"><h2>${ic("hook")}Criar link com UTMs</h2>${utmBuilder()}</section>
+        <form class="card" id="cCosts"><h2>${ic("coin")}Custos que entram no lucro</h2>
+          <p class="small muted" style="margin:-4px 0 12px">A taxa da MidasPay e as comissões dos afiliados já são descontadas sozinhas.</p>
+          <div class="grid g2 form2"><label class="f"><span>Imposto sobre a faturação</span><div class="pfx sfx"><input class="in" name="tax_pct" type="number" min="0" max="60" step="0.1" value="${r.costs.tax_pct || ""}" placeholder="0"><span>%</span></div></label>
+          <label class="f"><span>Custo por venda</span><div class="pfx sfx"><input class="in" name="unit_cost" type="number" min="0" step="1" value="${r.costs.unit_cost || ""}" placeholder="0"><span>Kz</span></div><small>Ex.: envio, brinde, produto físico.</small></label></div>
+          <button class="btn dark" type="submit">Guardar custos</button></form>
+      </div>
+      </div>`;
+    bindCampChart(r.daily); utmPaint();
+    document.getElementById("cCosts").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { await api("settings_save", { tax_pct: Number(e.target.tax_pct.value) || 0, unit_cost: Number(e.target.unit_cost.value) || 0 }); toast("Custos guardados"); pageCampaigns(); } catch (x) { toast(x.message, true); }
+    });
+  }
+
+  function campRows() {
+    const r = camp.data; if (!r) return [];
+    const par = camp.trail[camp.trail.length - 1];
+    let rows = r.rows;
+    if (par) rows = rows.filter((x) => x.parent_id === par.id || (!x.parent_id && x.parent === par.name));
+    const q = camp.q.trim().toLowerCase();
+    if (q) rows = rows.filter((x) => (x.name + " " + x.key + " " + x.parent).toLowerCase().includes(q));
+    const [sk, dir] = camp.sort, col = CCOLS.find((c) => c[0] === sk);
+    if (col) rows = rows.slice().sort((a, b) => ((col[2](a) ?? -Infinity) - (col[2](b) ?? -Infinity)) * dir);
+    return rows;
+  }
+  function campTable() {
+    const rows = campRows(), cols = ccols(), sp = camp.data.spend, lv = LVL.find((x) => x[0] === camp.level);
+    if (!rows.length) return `<div class="empty"><span class="empty-ic">${ic("target")}</span><b>${camp.q ? "Nada com esse nome" : "Ainda sem dados neste período"}</b>${camp.q ? "Experimenta outra palavra." : "Quando os anúncios com o padrão de UTMs trouxerem visitas e vendas, aparecem aqui."}</div>`;
+    const tot = rows.reduce((t, x) => { for (const k of ["spend", "impressions", "clicks", "vsl", "checkout", "orders", "paid", "pending", "revenue", "costs", "profit"]) t[k] += x[k] || 0; return t; }, { spend: 0, impressions: 0, clicks: 0, vsl: 0, checkout: 0, orders: 0, paid: 0, pending: 0, revenue: 0, costs: 0, profit: 0 });
+    const cell = (c, x) => { const v = c[2](x); const nosp = !sp.connected && ["spend", "cpc", "cpa", "roas", "roi", "clicks", "impressions", "ctr", "connect"].includes(c[0]); const tn = tone(c[0], v);
+      return `<td data-l="${c[1]}">${nosp ? `<span class="na">—</span>` : c[0] === "roas" || c[0] === "margin" || c[0] === "roi" ? `<span class="rpill ${tn}">${fmtV(v, c[3])}</span>` : c[0] === "profit" ? `<b class="pv ${tn}">${fmtV(v, c[3])}</b>` : c[0] === "revenue" ? `<b>${fmtV(v, c[3])}</b>` : fmtV(v, c[3])}</td>`; };
+    const canDrill = camp.level !== "ad";
+    return `<table class="ctable"><thead><tr>${sp.can_toggle ? `<th class="tg"><span class="sr">Estado</span></th>` : ""}<th>${lv[2]}</th>${cols.map((c) => `<th data-csort="${c[0]}" title="${esc(c[5])}" class="${camp.sort[0] === c[0] ? "on" : ""}">${c[1]}${camp.sort[0] === c[0] ? ic(camp.sort[1] < 0 ? "dn" : "up") : ""}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map((x) => { const on = META_ON.includes(x.status); return `<tr>
+        ${sp.can_toggle ? `<td class="tg">${x.id && x.status ? `<button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${on}" data-ctoggle="${esc(x.id)}" data-st="${esc(x.status)}" title="${esc(META_LBL[x.status] || x.status)}" aria-label="${on ? "Pausar" : "Ativar"} ${esc(x.name)}"><i></i></button>` : ""}</td>` : ""}
+        <td class="nm">${canDrill && x.key !== "__none" ? `<button class="drill" data-cdrill="${esc(x.key)}">${esc(x.name)}${ic("arrow")}</button>` : `<b>${esc(x.name)}</b>`}${x.parent && !camp.trail.length ? `<span>${esc(x.parent)}</span>` : ""}${x.id ? `<span class="cid">ID ${esc(x.id)}${x.status && !META_ON.includes(x.status) ? ` · ${esc(META_LBL[x.status] || x.status)}` : ""}</span>` : ""}</td>
+        ${cols.map((c) => cell(c, x)).join("")}</tr>`; }).join("")}
+      </tbody><tfoot><tr>${sp.can_toggle ? "<td></td>" : ""}<td class="nm"><b>Total</b><span>${rows.length} ${rows.length === 1 ? "linha" : "linhas"}</span></td>${cols.map((c) => cell(c, tot)).join("")}</tr></tfoot></table>`;
+  }
+  function campChart(series) {
+    const W = 760, H = 230, pt = 12, pb = 26, n = series.length || 1;
+    const max = Math.max(1, ...series.map((d) => Math.max(d.revenue, d.spend))) * 1.1;
+    const minP = Math.min(0, ...series.map((d) => d.revenue - d.costs - d.spend));
+    const lo = minP * 1.1, span = max - lo;
+    const y = (v) => pt + (H - pt - pb) * (1 - (v - lo) / span);
+    const bw = (W / n), b = Math.min(18, bw * .32);
+    const cx = (i) => bw * i + bw / 2;
+    const prof = series.map((d, i) => [cx(i), y(d.revenue - d.costs - d.spend)]);
+    const step = Math.max(1, Math.ceil(n / 7));
+    campChart._s = { series, cx, y, W, bw };
+    if (!series.some((d) => d.revenue || d.spend)) return `<div class="cempty">${ic("chart")}<span>Sem faturação nem gasto neste período</span></div>`;
+    return `<div class="cchart"><svg id="cch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Faturação, gasto e lucro por dia">
+      ${[.5, 1].map((f) => `<line class="gl" x1="0" x2="${W}" y1="${y(max * f / 1.1).toFixed(1)}" y2="${y(max * f / 1.1).toFixed(1)}"/><text class="ax" x="2" y="${(y(max * f / 1.1) - 5).toFixed(1)}">${kz(Math.round(max * f / 1.1))}</text>`).join("")}
+      <line class="zl" x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
+      ${series.map((d, i) => `<rect class="br" x="${(cx(i) - b - 1).toFixed(1)}" y="${y(d.revenue).toFixed(1)}" width="${b.toFixed(1)}" height="${Math.max(0, y(0) - y(d.revenue)).toFixed(1)}" rx="2"/><rect class="bs" x="${(cx(i) + 1).toFixed(1)}" y="${y(d.spend).toFixed(1)}" width="${b.toFixed(1)}" height="${Math.max(0, y(0) - y(d.spend)).toFixed(1)}" rx="2"/>`).join("")}
+      <path class="pl" d="${smooth(prof)}" vector-effect="non-scaling-stroke"/>
+      ${series.map((d, i) => (i % step === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < step / 2) ? `<text class="ax" x="${cx(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { day: "numeric", month: "short" }).replace(".", "")}</text>` : "").join("")}
+      <rect id="cchHit" x="0" y="0" width="${W}" height="${H}" fill="transparent"/></svg></div>`;
+  }
+  function bindCampChart() {
+    const svg = document.getElementById("cch"), tip = document.getElementById("cTip");
+    if (!svg) return;
+    const S = campChart._s;
+    const show = (clientX) => {
+      const rc = svg.getBoundingClientRect(), i = Math.max(0, Math.min(S.series.length - 1, Math.floor(((clientX - rc.left) / rc.width) * S.series.length)));
+      const d = S.series[i], p = d.revenue - d.costs - d.spend;
+      tip.hidden = false; tip.style.left = ((S.cx(i) / S.W) * rc.width + svg.parentNode.offsetLeft) + "px"; tip.style.top = "56px";
+      tip.innerHTML = `<b>${new Date(d.day + "T12:00").toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" })}</b><span>Faturação ${kz(d.revenue)}<br>Gasto ${kz(d.spend)}<br>Lucro <em class="${p >= 0 ? "g" : "r"}">${kz(p)}</em><br>${d.paid} ${d.paid === 1 ? "venda" : "vendas"} · ${d.vsl} visitas</span>`;
+    };
+    svg.addEventListener("pointermove", (e) => show(e.clientX));
+    svg.addEventListener("pointerleave", () => { tip.hidden = true; });
+  }
+  function campFunnel(t, connected) {
+    const steps = [["Cliques no anúncio", connected ? t.clicks : null], ["Visitas à página", t.vsl], ["Abriram o checkout", t.checkout], ["Geraram referência", t.orders], ["Pagaram", t.paid]].filter((s) => s[1] != null);
+    const max = Math.max(1, ...steps.map((s) => s[1]));
+    return `<div class="cfun">${steps.map(([l, v], i) => { const prev = i ? steps[i - 1][1] : null; return `<div class="cf">
+      <div class="cf-l"><span>${l}</span><b>${fmtV(v, "n")}</b></div>
+      <div class="cf-b"><i style="width:${Math.max(2, (v / max) * 100).toFixed(1)}%"></i></div>
+      ${i ? `<small>${prev ? fmtV(v / prev, "pct") : "—"} ${i === 1 && connected ? "connect rate" : "do passo anterior"}</small>` : `<small>${connected && t.impressions ? `CTR ${fmtV(t.clicks / t.impressions, "pct")} · CPC ${t.clicks ? kz(t.spend / t.clicks) : "—"}` : "&nbsp;"}</small>`}
+    </div>`; }).join("")}</div>`;
+  }
+  function campHours(h) {
+    const max = Math.max(1, ...h.map((x) => x.orders));
+    const best = h.reduce((b, x, i) => (x.paid > h[b].paid ? i : b), 0);
+    if (!h.some((x) => x.orders)) return `<p class="small muted" style="margin:0">Sem pedidos no período.</p>`;
+    return `<div class="hours">${h.map((x, i) => `<span title="${i}h: ${x.orders} pedidos, ${x.paid} pagos" class="${x.paid ? "p" : ""}"><i style="height:${Math.max(4, (x.orders / max) * 100)}%"></i></span>`).join("")}</div><div class="hours-x"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+      ${h[best].paid ? `<p class="small muted" style="margin:10px 0 0">Mais vendas pagas entre as <b>${best}h</b> e as <b>${best + 1}h</b>.</p>` : ""}`;
+  }
+  function campBreak(m, hint) {
+    const e = Object.entries(m || {}).sort((a, b) => b[1].revenue - a[1].revenue || b[1].orders - a[1].orders).slice(0, 6);
+    if (!e.length) return `<p class="small muted" style="margin:0">Sem pedidos no período.</p>`;
+    const max = Math.max(1, ...e.map(([, v]) => v.orders));
+    return `<div class="brk">${e.map(([k, v]) => `<div><div class="bk-l"><span>${esc(k)}</span><b>${kz(v.revenue)}</b></div><div class="bk-b"><i style="width:${(v.orders / max) * 100}%"></i><i class="p" style="width:${(v.paid / max) * 100}%"></i></div><small>${v.orders} pedidos · ${v.paid} pagos</small></div>`).join("")}</div>
+      ${hint && e.length === 1 && e[0][0] === "sem posicionamento" ? `<p class="small muted" style="margin:10px 0 0">${hint}</p>` : ""}`;
+  }
+  const UTM_PRESETS = {
+    meta: ["Meta (Facebook e Instagram)", "utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}", "Cola em Rastreamento → Parâmetros de URL, em cada anúncio."],
+    tiktok: ["TikTok Ads", "utm_source=tiktok&utm_campaign=__CAMPAIGN_NAME__|__CAMPAIGN_ID__&utm_medium=__AID_NAME__|__AID__&utm_content=__CID_NAME__|__CID__&utm_term=__PLACEMENT__", "Cola no URL de destino do anúncio, depois do ?"],
+    google: ["Google Ads", "utm_source=google&utm_campaign={campaignid}&utm_medium={adgroupid}&utm_content={creative}&utm_term={keyword}", "Cola em Sufixo do URL final."],
+    manual: ["Link manual (bio, WhatsApp, influenciador)", "", "Escreve os nomes: cada link aparece como uma campanha própria."],
+  };
+  function utmBuilder() {
+    const pres = LS.get("mp_utmp", "meta"), base = LS.get("mp_utmb", origin + "/");
+    return `<div class="utmb" id="utmb">
+      <label class="f"><span>Plataforma</span><select class="in" id="uP">${Object.entries(UTM_PRESETS).map(([k, v]) => `<option value="${k}" ${pres === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label>
+      <label class="f"><span>Página de destino</span><input class="in" id="uB" value="${esc(base)}" inputmode="url" placeholder="https://"></label>
+      <div class="grid g2 form2" id="uMan" ${pres === "manual" ? "" : "hidden"}><label class="f"><span>Origem</span><input class="in" id="uS" placeholder="instagram"></label><label class="f"><span>Campanha</span><input class="in" id="uC" placeholder="link_in_bio"></label></div>
+      <div class="linkbox"><code id="uOut"></code><button class="btn sm gold" data-act="uCopy">${ic("copy")}Copiar</button></div>
+      <small class="muted" id="uHint"></small></div>`;
+  }
+  function utmPaint() {
+    const p = document.getElementById("uP"); if (!p) return;
+    const k = p.value, base = document.getElementById("uB").value.trim();
+    LS.set("mp_utmp", k); LS.set("mp_utmb", base);
+    document.getElementById("uMan").hidden = k !== "manual";
+    let qs = UTM_PRESETS[k][1];
+    if (k === "manual") { const s = (document.getElementById("uS").value.trim() || "instagram").replace(/\s+/g, "_"), c = (document.getElementById("uC").value.trim() || "link_in_bio").replace(/\s+/g, "_"); qs = `utm_source=${encodeURIComponent(s)}&utm_campaign=${encodeURIComponent(c)}&utm_medium=organico`; }
+    const out = k === "meta" || k === "google" ? qs : base + (base.includes("?") ? "&" : "?") + qs;
+    document.getElementById("uOut").textContent = out;
+    document.getElementById("uHint").textContent = UTM_PRESETS[k][2];
+  }
+  function campCols() {
+    const cur = ccols().map((c) => c[0]);
+    modal("Colunas da tabela", `<p class="small muted" style="margin:0 0 10px">Escolhe o que queres ver. Fica guardado neste aparelho.</p><div class="colpick">${CCOLS.map((c) => `<label class="check"><input type="checkbox" name="c" value="${c[0]}" ${cur.includes(c[0]) ? "checked" : ""}><span><b>${c[1]}</b>${c[5] ? `<small>${esc(c[5])}</small>` : ""}</span></label>`).join("")}</div>`,
+      async (f) => { camp.cols = [...f.querySelectorAll('[name="c"]:checked')].map((i) => i.value); LS.set("mp_ccols", camp.cols); document.getElementById("ctbl").innerHTML = campTable(); },
+      `<button type="button" class="btn" data-act="cColsReset">Repor</button>`);
+  }
+  function campCsv() {
+    const cols = ccols(), rows = campRows(), lv = LVL.find((x) => x[0] === camp.level)[2];
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [[lv, "ID", ...cols.map((c) => c[1])].map(q).join(";")].concat(rows.map((x) => [x.name, x.id, ...cols.map((c) => { const v = c[2](x); return v == null ? "" : c[3] === "pct" ? (v * 100).toFixed(2).replace(".", ",") : c[3] === "x" ? v.toFixed(2).replace(".", ",") : Math.round(v); })].map(q).join(";")));
+    const [s, u] = campRange();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = `midaspay-${camp.level}-${s}_${u}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  async function campClick(e) {
+    if (!location.hash.startsWith("#/campanhas")) return;
+    const t = e.target.closest("[data-cdays],[data-clevel],[data-csort],[data-cdrill],[data-crumb],[data-ctoggle],[data-act]");
+    if (!t) return;
+    const d = t.dataset;
+    try {
+      if (d.cdays !== undefined) { e.stopImmediatePropagation(); camp.days = Number(d.cdays); if (camp.days === -1) { camp.since = camp.since || dstr(new Date(Date.now() - 13 * 864e5)); camp.until = camp.until || dstr(new Date()); } await pageCampaigns(); }
+      else if (d.clevel) { e.stopImmediatePropagation(); camp.level = d.clevel; camp.trail = camp.trail.slice(0, Math.max(0, LVL.findIndex((x) => x[0] === d.clevel))); await pageCampaigns(); }
+      else if (d.csort) { const k = d.csort; camp.sort = [k, camp.sort[0] === k ? -camp.sort[1] : -1]; document.getElementById("ctbl").innerHTML = campTable(); }
+      else if (d.cdrill) {
+        const row = camp.data.rows.find((x) => x.key === d.cdrill);
+        camp.trail.push({ id: row.id || row.key, name: row.name, level: camp.level });
+        camp.level = camp.level === "campaign" ? "adset" : "ad"; camp.q = ""; await pageCampaigns();
+      }
+      else if (d.crumb !== undefined) {
+        const i = Number(d.crumb);
+        if (i < 0) { camp.trail = []; camp.level = "campaign"; }
+        else { camp.level = LVL[i + 1][0]; camp.trail = camp.trail.slice(0, i + 1); }
+        await pageCampaigns();
+      }
+      else if (d.ctoggle) {
+        const on = d.st === "ACTIVE", to = on ? "PAUSED" : "ACTIVE", row = camp.data.rows.find((x) => x.id === d.ctoggle);
+        if (!confirm(`${on ? "Pausar" : "Ativar"} "${row ? row.name : d.ctoggle}" na Meta?${on ? "" : " Volta a gastar orçamento."}`)) return;
+        t.disabled = true;
+        await api("campaign_status", { id: d.ctoggle, status: to });
+        if (row) row.status = to;
+        document.getElementById("ctbl").innerHTML = campTable();
+        toast(to === "ACTIVE" ? "Ativado na Meta" : "Pausado na Meta");
+      }
+      else if (d.act === "cApply") { camp.since = document.getElementById("cSince").value; camp.until = document.getElementById("cUntil").value; if (camp.since > camp.until) [camp.since, camp.until] = [camp.until, camp.since]; await pageCampaigns(); }
+      else if (d.act === "cCols") campCols();
+      else if (d.act === "cColsReset") { camp.cols = null; LS.set("mp_ccols", null); document.querySelector(".modal-bg").remove(); document.getElementById("ctbl").innerHTML = campTable(); }
+      else if (d.act === "cCsv") campCsv();
+      else if (d.act === "uCopy") { copy(document.getElementById("uOut").textContent); }
+    } catch (x) { toast(x.message, true); t.disabled = false; }
+  }
+  function campInput(e) {
+    if (!location.hash.startsWith("#/campanhas")) return;
+    if (e.target.id === "cQ") { camp.q = e.target.value; document.getElementById("ctbl").innerHTML = campTable(); }
+    if (["uP", "uB", "uS", "uC"].includes(e.target.id)) utmPaint();
+  }
+
+  // ---------- Mercado (produtos para te afiliares) ----------
+  let mkt = { q: "", sort: "top", rows: null };
+  async function pageMarket() {
+    if (!pageMarket._b) {
+      pageMarket._b = true;
+      root.addEventListener("input", (e) => { if (e.target.id === "mkQ") { mkt.q = e.target.value; paintMarket(); } });
+      root.addEventListener("click", (e) => {
+        const s = e.target.closest("[data-mksort]"); if (s) { mkt.sort = s.dataset.mksort; paintMarket(); return; }
+        const j = e.target.closest("[data-mkjoin]"); if (j) marketJoin(mkt.rows.find((p) => p.id === Number(j.dataset.mkjoin)));
+      });
+    }
+    mkt.rows = await fetch("/api/p?a=market").then((r) => r.json()).then((j) => (Array.isArray(j) ? j : []));
+    const mine = mkt.rows.filter((p) => ME && p.producer_id === ME.producer.id).length;
+    view().innerHTML = top("Mercado", "Produtos de outros produtores que podes vender e ganhar comissão", `<a class="btn sm" href="/mercado" target="_blank" rel="noopener">${ic("open")}Abrir página pública</a>`) + `
+      <section class="mk-hero card">
+        <div><b>Como funciona</b><ol><li>Escolhe um produto e pede para te afiliares.</li><li>O produtor aprova e recebes o teu link no WhatsApp.</li><li>Cada venda pelo teu link dá-te a comissão, paga no teu IBAN.</li></ol></div>
+        <div class="mk-own">${ic("store")}<span><b>${mine ? `${mine} ${mine === 1 ? "produto teu está" : "produtos teus estão"} no mercado` : "Os teus produtos não estão no mercado"}</b><span>Em Produtos, edita um produto e marca “Mostrar no Mercado MidasPay”. Precisa de preço e de um checkout ativo.</span></span><a class="btn sm" href="#/produtos">Produtos</a></div>
+      </section>
+      <div class="ct-bar" style="margin:4px 0 14px">
+        <div class="filters seg">${[["top", "Mais vendidos"], ["com", "Maior comissão"], ["new", "Novos"]].map(([k, l]) => `<button data-mksort="${k}" class="${mkt.sort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+        <span class="sp"></span><label class="csearch">${ic("search")}<input id="mkQ" type="search" placeholder="Procurar produto ou produtor" value="${esc(mkt.q)}" autocomplete="off"></label>
+      </div>
+      <div class="mk-grid" id="mkList"></div>`;
+    paintMarket();
+  }
+  function paintMarket() {
+    const el = document.getElementById("mkList"); if (!el) return;
+    document.querySelectorAll("[data-mksort]").forEach((b) => b.classList.toggle("on", b.dataset.mksort === mkt.sort));
+    const q = mkt.q.trim().toLowerCase();
+    let rows = mkt.rows.filter((p) => !q || (p.name + " " + p.producer_name + " " + (p.description || "")).toLowerCase().includes(q));
+    if (mkt.sort === "com") rows = rows.slice().sort((a, b) => b.commission - a.commission);
+    if (mkt.sort === "new") rows = rows.slice().sort((a, b) => b.id - a.id);
+    const T = PTYPES;
+    el.innerHTML = rows.length ? rows.map((p) => { const own = ME && p.producer_id === ME.producer.id; const t = T[p.type] || T.outro; return `<article class="mk card">
+      <div class="mk-img" style="${p.image_url ? `background-image:url('${esc(p.image_url)}')` : ""}">${p.image_url ? "" : `<span>${esc(p.name.slice(0, 1))}</span>`}${p.hot ? `<em>Em alta</em>` : ""}</div>
+      <div class="mk-b"><span class="ptype">${ic(t[1])}${t[0]}</span><h3>${esc(p.name)}</h3><span class="muted small">por ${esc(p.producer_name)}</span>
+        <div class="mk-money"><span><small>Preço</small><b>${kz(p.price)}</b></span><span class="c"><small>Ganhas ${p.commission_pct}%</small><b>${kz(p.commission)}</b></span></div>
+        <div class="row"><a class="btn sm" href="/c/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">${ic("eye")}Ver</a>${own ? `<span class="pill s-paid">É teu</span>` : `<button class="btn sm dark sp" data-mkjoin="${p.id}">Quero afiliar-me</button>`}</div></div>
+    </article>`; }).join("") : `<div class="card empty big" style="grid-column:1/-1"><span class="empty-ic">${ic("store")}</span><b>${mkt.rows.length ? "Nada encontrado" : "O mercado ainda está vazio"}</b>${mkt.rows.length ? "Experimenta outra palavra." : "Assim que um produtor abrir um produto a afiliados, aparece aqui."}</div>`;
+  }
+  function marketJoin(p) {
+    const me = (ME && ME.producer) || {};
+    modal(`Afiliar-me a “${esc(p.name)}”`, `<p class="small" style="margin:0 0 12px">Ganhas <b>${kz(p.commission)}</b> (${p.commission_pct}%) por venda. ${esc(p.producer_name)} analisa o pedido e envia-te o link pelo WhatsApp.</p>
+      <label class="f"><span>Nome completo</span><input class="in" name="name" value="${esc(me.name || "")}" required maxlength="120"></label>
+      <label class="f"><span>WhatsApp</span><input class="in" name="phone" type="tel" inputmode="numeric" value="${esc(fmtPhone(me.phone || ""))}" placeholder="923 000 000" required maxlength="11"></label>
+      <label class="f"><span>E-mail</span><input class="in" name="email" type="email" value="${esc(me.email || "")}" maxlength="160"></label>
+      <label class="f"><span>Onde vais divulgar?</span><textarea class="in" name="channel" rows="2" maxlength="300" placeholder="Ex.: Instagram com 5 mil seguidores, grupos de WhatsApp…"></textarea></label>
+      <label class="check"><input type="checkbox" name="agree"> Não vou fazer spam nem prometer resultados que o produto não garante.</label>`,
+      async (f) => {
+        if (!f.agree.checked) throw new Error("Confirma o compromisso para continuar.");
+        const r = await fetch("/api/p?a=affiliate_apply", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: f.name.value, phone: f.phone.value, email: f.email.value, channel: f.channel.value, producer_id: p.producer_id, product_id: p.id }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Não foi possível enviar. Tenta outra vez.");
+        toast("Pedido enviado. Recebes o link no WhatsApp quando for aprovado.");
+      }).querySelector('button[type="submit"]').textContent = "Enviar pedido";
   }
 
   // ---------- Webhooks ----------
@@ -1709,8 +2014,6 @@
       else if (d.editHook) hookModal(cache.hooks.hooks.find((h) => h.id === Number(d.editHook)));
       else if (d.delHook) { if (confirm("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
       else if (d.testHook) { t.disabled = true; const r = await api("webhook_test", { id: Number(d.testHook) }); toast("Resposta: " + r.status); route(); }
-      else if (d.cdays !== undefined) { camp.days = Number(d.cdays); pageCampaigns(); }
-      else if (d.clevel) { camp.level = d.clevel; pageCampaigns(); }
       else if (d.act === "metaTest") { t.disabled = true; const out = document.getElementById("metaTestOut"); out.textContent = "A testar…"; const r = await api("meta_test", {}); out.innerHTML = `${esc(r.capi)}<br>${esc(r.ads)}`; t.disabled = false; }
       else if (d.dl) { await downloadPlaque(d.dl); }
       else if (d.act === "install") { await installApp(); }

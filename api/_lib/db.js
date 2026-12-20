@@ -122,6 +122,8 @@ export const PRODUCER_DEFAULTS = {
   meta_ad_account: "",
   meta_currency: "",
   fx_rate: 0,
+  tax_pct: 0,
+  unit_cost: 0,
   recovery_message: DEFAULT_SETTINGS_RECOVERY(),
 };
 function DEFAULT_SETTINGS_RECOVERY() {
