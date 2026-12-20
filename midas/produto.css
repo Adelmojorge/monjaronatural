@@ -77,3 +77,4 @@
 .pp-offer b{font-size:19px;color:#F2D27A}
 .pp-offer span{color:#CFC3A8;font-size:14px}
 .pp-offer a{margin-top:6px;color:#A89C83;font-size:13.5px}
+.pp-offer .pp-no{margin-top:6px;background:none;border:0;color:#A89C83;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}

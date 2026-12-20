@@ -21,9 +21,9 @@
     const guarantee = p.guarantee_days > 0 ? `<div class="pp-g"><span class="pp-shield" aria-hidden="true">✓</span><span><b>Garantia de ${p.guarantee_days} dias</b>Se não ficares satisfeito dentro deste prazo, pedes o reembolso.</span></div>` : "";
     const sp = new URLSearchParams(location.search), offer = sp.get("oferta");
     let no = sp.get("nao") || "";
-    if (!/^\/(?!\/)/.test(no)) no = "/aluno";
+    if (!/^\/(?!\/)/.test(no)) no = "";
     const offerBar = offer ? `<div class="pp-offer"><b>${offer === "2" ? "Espera, temos uma opção mais leve para ti" : "O teu pedido está feito. Antes de ires, uma oferta só para ti"}</b>
-      <span>Esta oferta aparece só agora, depois da tua compra.</span><a href="${esc(no)}">Não, obrigado</a></div>` : "";
+      <span>Esta oferta aparece só agora, depois da tua compra.</span>${no ? `<a href="${esc(no)}">Não, obrigado</a>` : `<button type="button" class="pp-no" data-no>Não, obrigado</button>`}</div>` : "";
     app.innerHTML = offerBar + `
       <section class="pp-hero">
         <div class="pp-media">
@@ -57,6 +57,10 @@
     const firstBuy = app.querySelector(".pp-buy");
     if ("IntersectionObserver" in window && firstBuy) new IntersectionObserver(([e]) => bar.classList.toggle("show", !e.isIntersecting && e.boundingClientRect.top < 0)).observe(firstBuy);
     app.addEventListener("click", (e) => {
+      if (e.target.closest("[data-no]")) {
+        app.innerHTML = `<div class="pp-empty"><b>Está tudo certo com o teu pedido ✓</b><span>Assim que o pagamento for confirmado, recebes o acesso no teu e-mail. Podes fechar esta página.</span></div>`;
+        bar.hidden = true; window.scrollTo(0, 0); return;
+      }
       const t = e.target.closest("[data-img]");
       if (!t) return;
       document.getElementById("cover").src = t.dataset.img;
