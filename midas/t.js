@@ -101,7 +101,7 @@
     cfgReady.then(() => {
       loadPixel(cfg.pixel_id);
       track("PageView");
-      if (PAGE === "vsl" || PAGE === "upsell" || PAGE === "downsell") track("ViewContent", { content_name: document.title });
+      if (PAGE === "vsl" || PAGE === "upsell" || PAGE === "downsell" || PAGE === "produto") track("ViewContent", { content_name: document.title });
     });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

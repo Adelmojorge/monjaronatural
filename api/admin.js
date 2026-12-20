@@ -569,7 +569,9 @@ export default wrap(async (req, res) => {
   if (a === "products") {
     const rows = await q(`SELECT p.*, (SELECT COUNT(*)::int FROM orders o WHERE o.product_id=p.id AND o.status='paid') AS sales,
         COALESCE((SELECT SUM(o.total)::bigint FROM orders o WHERE o.product_id=p.id AND o.status='paid'),0) AS revenue,
-        (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id=l.module_id JOIN m_courses c ON c.id=m.course_id WHERE (c.config->>'product_id')::int = p.id) AS lessons
+        (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id=l.module_id JOIN m_courses c ON c.id=m.course_id WHERE (c.config->>'product_id')::int = p.id) AS lessons,
+        (SELECT slug FROM checkouts ck WHERE ck.product_id = p.id ORDER BY ck.id LIMIT 1) AS ck_slug,
+        COALESCE((SELECT SUM(visits)::int FROM checkouts ck WHERE ck.product_id = p.id), 0) AS visits
       FROM products p WHERE p.producer_id = $1 ORDER BY p.id`, [P]);
     return send(res, 200, rows.map((r) => ({ ...r, revenue: Number(r.revenue) })));
   }
@@ -580,15 +582,18 @@ export default wrap(async (req, res) => {
     const type = TYPES.includes(b.type) ? b.type : "curso";
     const delivery = DELIVERY.includes(b.delivery) ? b.delivery : "link";
     const vals = [name, clean(b.description, 600), Math.max(0, Math.round(Number(b.price) || 0)), safeUrl(b.image_url), safeUrl(b.delivery_url), clean(b.delivery_note, 1500), b.active !== false,
-      type, delivery, !!b.marketplace, Math.max(0, Math.min(90, Math.round(Number(b.aff_pct) || 0))), Math.max(0, Math.min(365, Math.round(Number(b.guarantee_days ?? 7)))), clean(b.category, 40)];
+      type, delivery, !!b.marketplace, Math.max(0, Math.min(90, Math.round(Number(b.aff_pct) || 0))), Math.max(0, Math.min(365, Math.round(Number(b.guarantee_days ?? 7)))), clean(b.category, 40),
+      safeUrl(b.sales_url), clean(b.headline, 160), String(b.benefits ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, 1500),
+      JSON.stringify((Array.isArray(b.gallery) ? b.gallery : []).map(safeUrl).filter(Boolean).slice(0, 6))];
     let row;
     if (b.id) {
       await ownProduct(b.id);
-      [row] = await q(`UPDATE products SET name=$1, description=$2, price=$3, image_url=$4, delivery_url=$5, delivery_note=$6, active=$7, type=$8, delivery=$9, marketplace=$10, aff_pct=$11, guarantee_days=$12, category=$13
-        WHERE id=$14 AND producer_id=$15 RETURNING *`, [...vals, b.id, P]);
+      [row] = await q(`UPDATE products SET name=$1, description=$2, price=$3, image_url=$4, delivery_url=$5, delivery_note=$6, active=$7, type=$8, delivery=$9, marketplace=$10, aff_pct=$11, guarantee_days=$12, category=$13,
+        sales_url=$14, headline=$15, benefits=$16, gallery=$17::text::jsonb
+        WHERE id=$18 AND producer_id=$19 RETURNING *`, [...vals, b.id, P]);
     } else {
-      [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, producer_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`, [...vals, P]);
+      [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, sales_url, headline, benefits, gallery, producer_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::text::jsonb,$18) RETURNING *`, [...vals, P]);
       // Cria logo um checkout para o produto novo (exceto produtos só para order bump)
       if (!b.no_checkout) {
         let slug = slugify(name) || "produto";
@@ -598,6 +603,17 @@ export default wrap(async (req, res) => {
       }
     }
     if (row.delivery === "area") await courseForProduct(row.id, { create: true, producerId: P, title: row.name });
+    return send(res, 200, row);
+  }
+  if (a === "product_duplicate" && M === "POST") {
+    const b = await readJson(req);
+    const src = await ownProduct(b.id);
+    const [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, sales_url, headline, benefits, gallery, pixels, producer_id)
+      SELECT left(name || ' (cópia)', 120), description, price, image_url, delivery_url, delivery_note, false, type, delivery, false, aff_pct, guarantee_days, category, '', headline, benefits, gallery, pixels, producer_id
+        FROM products WHERE id = $1 AND producer_id = $2 RETURNING *`, [src.id, P]);
+    const ck = await one(`SELECT config FROM checkouts WHERE product_id = $1 ORDER BY id LIMIT 1`, [src.id]);
+    let slug = (slugify(row.name) || "produto") + "-" + row.id;
+    await q(`INSERT INTO checkouts (slug, product_id, config, producer_id) VALUES ($1,$2,$3::text::jsonb,$4)`, [slug, row.id, JSON.stringify(Object.assign({}, ck ? ck.config : {}, { bumps: [] })), P]);
     return send(res, 200, row);
   }
   if (a === "product_delete" && M === "POST") {

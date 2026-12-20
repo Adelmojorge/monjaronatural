@@ -47,7 +47,7 @@
     return j;
   }
   async function uploadImage(file) {
-    if (file.size > 4 * 1024 * 1024) throw new Error("A imagem tem mais de 4 MB.");
+    file = await compressImage(file);
     const r = await fetch("/api/admin?a=upload", { method: "POST", headers: { "Content-Type": file.type }, body: file, credentials: "same-origin" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Não foi possível enviar a imagem.");
@@ -497,7 +497,7 @@
         case "painel": await pageDash(); break;
         case "vendas": await pageOrders(arg); break;
         case "recuperacao": await pageRecovery(); break;
-        case "produtos": await pageProducts(); break;
+        case "produtos": await pageProducts(arg); break;
         case "checkouts": await pageCheckouts(); break;
         case "rastreamento": await pageTracking(); break;
         case "campanhas": await pageCampaigns(); break;
@@ -983,68 +983,227 @@
   // ---------- Produtos ----------
   const PTYPES = { curso: ["Curso online", "play"], ebook: ["E-book", "prod"], mentoria: ["Mentoria", "people"], comunidade: ["Comunidade", "people"], evento: ["Evento / presencial", "crown"], servico: ["Serviço / consulta", "user"], assinatura: ["Assinatura", "rec"], outro: ["Outro", "prod"] };
   const PDELIV = { area: ["Área de membros MidasPay", "O cliente entra em /aluno e vê as aulas que criares. Ideal para cursos."], link: ["Link externo", "Enviamos um link (Drive, Notion, Telegram, outra plataforma) por e-mail."], manual: ["Entrega manual", "Só enviamos as tuas instruções (ex.: vamos ligar-te para marcar)."] };
-  async function pageProducts() {
-    const [prods, cks] = await Promise.all([api("products"), api("checkouts")]);
-    cache.products = prods; cache.checkouts = cks;
-    view().innerHTML = top("Produtos", "O que as tuas mãos transformam em ouro", `<button class="btn gold" data-act="newProduct">${ic("plus")} Novo produto</button>`) + `
-      <div class="grid g2 stack">${prods.length ? prods.map((p) => {
-        const ck = cks.find((c) => c.product_id === p.id);
-        const t = PTYPES[p.type] || PTYPES.outro;
-        const deliv = p.delivery === "area" ? (p.lessons ? `✓ ${p.lessons} ${p.lessons === 1 ? "aula" : "aulas"} na área de membros` : `<span class="no">Área de membros sem aulas</span>`)
-          : p.delivery === "link" ? (p.delivery_url ? "✓ Link de acesso definido" : `<span class="no">Sem link de acesso</span>`) : (p.delivery_note ? "✓ Instruções de entrega" : `<span class="no">Sem instruções de entrega</span>`);
-        return `<section class="card pcard"><div class="prod">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<span class="av" style="width:64px;height:64px;border-radius:12px">${esc(initials(p.name))}</span>`}
-          <div class="t"><span class="ptype">${ic(t[1])}${t[0]}</span><b>${esc(p.name)}</b><span class="price">${p.price > 0 ? kz(p.price) : `<span class="no">Sem preço: o checkout está desligado</span>`}</span>${p.active ? "" : ` <span class="pill s-expired">Inativo</span>`}${p.marketplace ? ` <span class="pill s-paid">No mercado · ${p.aff_pct || "—"}%</span>` : ""}</div>
-          <button class="btn sm" data-edit-product="${p.id}">Editar</button></div>
-          <div class="kpis"><span><b>${p.sales}</b> vendas</span><span><b>${kz(p.revenue)}</b> faturados</span></div>
-          <div class="kpis" style="margin-top:6px"><span>${deliv}</span></div>
-          ${ck ? `<div class="linkbox"><code>${esc(origin)}/c/${esc(ck.slug)}</code><a class="btn sm" href="/c/${esc(ck.slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc(origin)}/c/${esc(ck.slug)}">Copiar link</button></div>` : ""}
-          ${p.delivery === "area" ? `<a class="btn sm dark" href="#/conteudo/${p.id}" style="margin-top:10px">${ic("play")} Gerir aulas</a>` : ""}
-        </section>`;
-      }).join("") : `<div class="card empty big"><span class="empty-ic">${ic("prod")}</span><b>Ainda sem produtos</b>Cria o primeiro produto: o checkout e a área de membros ficam prontos automaticamente.<button class="btn gold" data-act="newProduct" style="margin-top:14px">${ic("plus")} Criar o meu primeiro produto</button></div>`}</div>`;
-  }
-  function productModal(p = {}) {
-    const type = p.type || "curso", delivery = p.delivery || (p.id ? "link" : "area");
-    modal(p.id ? "Editar produto" : "Novo produto", `
-      <div class="sect">O que vais vender?</div>
-      <div class="chips" data-chips="type">${Object.entries(PTYPES).map(([k, [l, i]]) => `<label class="chip"><input type="radio" name="type" value="${k}" ${type === k ? "checked" : ""}>${ic(i)}<span>${l}</span></label>`).join("")}</div>
-      <label class="f"><span>Nome</span><input class="in" name="name" value="${esc(p.name || "")}" required maxlength="120" placeholder="Ex.: Curso de Excel do Zero ao Avançado"></label>
-      <div class="grid g2 form2">
-        <label class="f"><span>Preço</span><div class="pfx"><input class="in" name="price" type="number" min="0" step="100" inputmode="numeric" value="${p.price || ""}" placeholder="Ex.: 9900"><span>Kz</span></div><small id="netHint">&nbsp;</small></label>
-        <label class="f"><span>Garantia</span><div class="pfx"><input class="in" name="guarantee_days" type="number" min="0" max="365" value="${p.guarantee_days ?? 7}"><span>dias</span></div><small>Aparece no checkout. 0 esconde.</small></label>
+  const salesUrl = (p) => p.sales_url || (p.ck_slug ? `/p/${p.ck_slug}` : "");
+  const absUrl = (u) => (/^https?:/.test(u) ? u : origin + u);
+  let pFilter = "all", pSearch = "";
+  async function pageProducts(arg) {
+    if (arg) return pageProductEdit(arg);
+    const prods = await api("products");
+    cache.products = prods;
+    const active = prods.filter((p) => p.active), sales = prods.reduce((s, p) => s + p.sales, 0), rev = prods.reduce((s, p) => s + p.revenue, 0);
+    const visits = prods.reduce((s, p) => s + (p.visits || 0), 0);
+    view().innerHTML = top("Produtos", "O que as tuas mãos transformam em ouro", `<a class="btn gold" href="#/produtos/novo">${ic("plus")} Novo produto</a>`) + (prods.length ? `
+      <div class="pkpis">
+        <div class="card"><span>Produtos à venda</span><b>${active.length}<em>/${prods.length}</em></b></div>
+        <div class="card"><span>Vendas</span><b>${sales}</b></div>
+        <div class="card"><span>Faturação</span><b>${kz(rev)}</b></div>
+        <div class="card"><span>Conversão do checkout</span><b>${visits ? (Math.round((sales / visits) * 1000) / 10).toString().replace(".", ",") + "%" : "—"}</b></div>
       </div>
-      <label class="f"><span>Descrição curta</span><textarea class="in" name="description" maxlength="600" placeholder="Para quem é e o que a pessoa vai conseguir.">${esc(p.description || "")}</textarea></label>
-      <label class="f"><span>Imagem do produto (quadrada)</span>${imgPick("image_url", p.image_url, true)}</label>
-      <div class="sect">Como o cliente recebe</div>
-      <div class="radios">${Object.entries(PDELIV).map(([k, [l, d]]) => `<label class="radio"><input type="radio" name="delivery" value="${k}" ${delivery === k ? "checked" : ""}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div>
-      <div data-show="link"><label class="f"><span>Link de acesso</span><input class="in" name="delivery_url" value="${esc(p.delivery_url || "")}" placeholder="https://…"><small>Enviado por e-mail ao cliente quando o pagamento é confirmado.</small></label></div>
-      <label class="f"><span>Instruções no e-mail de acesso <em class="muted">(opcional)</em></span><textarea class="in" name="delivery_note" maxlength="1500" placeholder="Ex.: Entra no grupo do Telegram com este link… / A secretária vai ligar-te para marcar.">${esc(p.delivery_note || "")}</textarea></label>
-      <div class="sect">Afiliados</div>
-      <label class="check"><input type="checkbox" name="marketplace" ${p.marketplace ? "checked" : ""}> Mostrar no Mercado MidasPay para afiliados venderem</label>
-      <label class="f" data-show="mk"><span>Comissão dos afiliados neste produto</span><div class="pfx"><input class="in" name="aff_pct" type="number" min="0" max="90" value="${p.aff_pct || ""}" placeholder="Ex.: 40"><span>%</span></div><small>Vazio = a comissão padrão das Definições.</small></label>
-      <label class="check"><input type="checkbox" name="active" ${p.active !== false ? "checked" : ""}> Produto ativo (à venda)</label>
-    `, async (f) => {
-      const body = { id: p.id, name: f.name.value, price: Number(f.price.value), description: f.description.value, image_url: f.image_url.value, delivery_url: f.delivery_url.value, delivery_note: f.delivery_note.value,
-        active: f.active.checked, type: f.type.value, delivery: f.delivery.value, marketplace: f.marketplace.checked, aff_pct: Number(f.aff_pct.value) || 0, guarantee_days: Number(f.guarantee_days.value) };
-      const row = await api("product_save", body);
-      toast(p.id ? "Produto guardado" : "Produto criado, com checkout pronto ✨");
-      refreshMe();
-      if (!p.id && row.delivery === "area") location.hash = "#/conteudo/" + row.id; else route();
-    }, p.id ? `<button type="button" class="btn red" data-act="delProduct" data-id="${p.id}">Apagar</button>` : "");
-    const f = document.querySelector(".modal");
+      <div class="ptools">
+        <label class="psearch">${ic("search")}<span class="sr-only">Procurar produtos</span><input type="search" data-psearch placeholder="Procurar produtos…" value="${esc(pSearch)}"></label>
+        <div class="pfilters" role="group" aria-label="Filtrar">${[["all", "Todos"], ["on", "À venda"], ["off", "Inativos"], ["mk", "No mercado"]].map(([k, l]) => `<button type="button" class="${pFilter === k ? "on" : ""}" data-pfilter="${k}">${l}</button>`).join("")}</div>
+      </div>
+      <div class="pgrid" id="pgrid"></div>` : `<div class="card empty big"><span class="empty-ic">${ic("prod")}</span><b>Ainda sem produtos</b>Cria o primeiro produto: o checkout, a página de vendas e a área de membros ficam prontos automaticamente.<a class="btn gold" href="#/produtos/novo" style="margin-top:14px">${ic("plus")} Criar o meu primeiro produto</a></div>`);
+    if (prods.length) paintProducts();
+  }
+  function paintProducts() {
+    const box = document.getElementById("pgrid"); if (!box) return;
+    const qn = pSearch.trim().toLowerCase();
+    const list = (cache.products || []).filter((p) => (pFilter === "all" || (pFilter === "on" && p.active) || (pFilter === "off" && !p.active) || (pFilter === "mk" && p.marketplace)) && (!qn || p.name.toLowerCase().includes(qn)));
+    box.innerHTML = list.length ? list.map((p) => {
+      const t = PTYPES[p.type] || PTYPES.outro;
+      const conv = p.visits ? (Math.round((p.sales / p.visits) * 1000) / 10).toString().replace(".", ",") + "%" : "—";
+      const ok = p.delivery === "area" ? p.lessons > 0 : p.delivery === "link" ? !!p.delivery_url : !!p.delivery_note;
+      const warn = !(p.price > 0) ? "Sem preço: o checkout está desligado" : !ok ? (p.delivery === "area" ? "A área de membros ainda não tem aulas" : p.delivery === "link" ? "Falta o link de acesso" : "Faltam as instruções de entrega") : "";
+      const su = salesUrl(p);
+      return `<article class="pc">
+        <a class="pc-cover" href="#/produtos/${p.id}" aria-label="Editar ${esc(p.name)}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : `<span class="pc-ph">${esc(initials(p.name))}</span>`}
+          <span class="pc-st ${p.active && p.price > 0 ? "on" : "off"}">${p.active ? (p.price > 0 ? "À venda" : "Sem preço") : "Inativo"}</span>
+          ${p.marketplace ? `<span class="pc-mk">${ic("store")} Mercado · ${p.aff_pct || "—"}%</span>` : ""}</a>
+        <div class="pc-b">
+          <span class="ptype">${ic(t[1])}${t[0]}</span>
+          <a class="pc-n" href="#/produtos/${p.id}">${esc(p.name)}</a>
+          <b class="pc-p">${p.price > 0 ? kz(p.price) : "—"}</b>
+          <div class="pc-s"><span><b>${p.sales}</b>vendas</span><span><b>${kz(p.revenue)}</b>faturação</span><span><b>${conv}</b>conversão</span></div>
+          ${warn ? `<a class="pc-w" href="#/produtos/${p.id}">${ic("clock")} ${warn}</a>` : `<span class="pc-ok">${ic("check")} Pronto a vender</span>`}
+        </div>
+        <div class="pc-a">
+          <a class="btn sm gold" href="#/produtos/${p.id}">${ic("edit")} Editar</a>
+          ${su ? `<a class="btn sm" href="${esc(su)}" target="_blank" rel="noopener" title="Ver página de vendas">${ic("eye")}<span class="hide-s">Página</span></a>` : ""}
+          ${p.ck_slug ? `<button class="btn sm" data-copy="${esc(origin)}/c/${esc(p.ck_slug)}" title="Copiar link do checkout">${ic("copy")}<span class="hide-s">Checkout</span></button>` : ""}
+          <details class="pc-more"><summary class="btn sm" aria-label="Mais ações">${ic("more")}</summary><div class="pc-menu">
+            ${p.ck_slug ? `<a href="/c/${esc(p.ck_slug)}" target="_blank" rel="noopener">${ic("open")} Abrir checkout</a>` : ""}
+            ${su ? `<button type="button" data-copy="${esc(absUrl(su))}">${ic("copy")} Copiar link da página de vendas</button>` : ""}
+            ${p.delivery === "area" ? `<a href="#/conteudo/${p.id}">${ic("play")} Gerir aulas</a>` : ""}
+            <button type="button" data-act="dupProduct" data-id="${p.id}">${ic("copy")} Duplicar produto</button>
+          </div></details>
+        </div>
+      </article>`;
+    }).join("") : `<div class="card empty">Nenhum produto corresponde à pesquisa.</div>`;
+  }
+  async function pageProductEdit(arg) {
+    const isNew = arg === "novo";
+    const prods = cache.products && !isNew ? cache.products : await api("products");
+    cache.products = prods;
+    const p = isNew ? {} : prods.find((x) => x.id === Number(arg));
+    if (!p) { location.hash = "#/produtos"; return; }
+    const type = p.type || "curso", delivery = p.delivery || (p.id ? "link" : "area");
     const fee = ME ? ME.platform : { fee_pct: 0, fee_fixed: 0 };
+    const su = salesUrl(p);
+    const SECS = [["info", "Informações"], ["imagens", "Imagens"], ["pagina", "Página de vendas"], ["entrega", "Entrega"], ["afiliados", "Afiliados"], ...(p.id ? [["links", "Links e ações"]] : [])];
+    view().innerHTML = `
+      <div class="pe-top">
+        <a class="pe-back" href="#/produtos">${ic("arrow")} Produtos</a>
+        <div class="pe-h"><h1>${isNew ? "Novo produto" : esc(p.name)}</h1>${isNew ? "" : `<span class="pill ${p.active ? "s-paid" : "s-expired"}">${p.active ? "Ativo" : "Inativo"}</span>`}</div>
+        <div class="pe-act">${su ? `<a class="btn" href="${esc(su)}" target="_blank" rel="noopener" title="Ver página de vendas">${ic("eye")}<span class="pe-lbl">Ver página de vendas</span></a>` : ""}<button class="btn gold" type="submit" form="pform">${isNew ? "Criar produto" : "Guardar"}</button></div>
+      </div>
+      <nav class="pe-nav" aria-label="Secções">${SECS.map(([k, l], i) => `<a href="#pe-${k}" data-pe-nav="${k}" class="${i ? "" : "on"}">${l}</a>`).join("")}</nav>
+      <div class="pe-grid">
+      <form id="pform" class="pe-form" novalidate>
+        <section class="card pe-sec" id="pe-info"><h2>Informações</h2>
+          <div class="sect">O que vais vender?</div>
+          <div class="chips">${Object.entries(PTYPES).map(([k, [l, i]]) => `<label class="chip"><input type="radio" name="type" value="${k}" ${type === k ? "checked" : ""}>${ic(i)}<span>${l}</span></label>`).join("")}</div>
+          <label class="f"><span>Nome do produto</span><input class="in" name="name" value="${esc(p.name || "")}" required maxlength="120" placeholder="Ex.: Curso de Excel do Zero ao Avançado"></label>
+          <div class="grid g2 form2">
+            <label class="f"><span>Preço</span><div class="pfx"><input class="in" name="price" type="number" min="0" step="100" inputmode="numeric" value="${p.price || ""}" placeholder="Ex.: 9900"><span>Kz</span></div><small id="netHint">&nbsp;</small></label>
+            <label class="f"><span>Garantia</span><div class="pfx"><input class="in" name="guarantee_days" type="number" min="0" max="365" value="${p.guarantee_days ?? 7}"><span>dias</span></div><small>Aparece no checkout e na página. 0 esconde.</small></label>
+          </div>
+          <label class="f"><span>Descrição</span><textarea class="in" name="description" maxlength="600" rows="4" placeholder="Para quem é e o que a pessoa vai conseguir.">${esc(p.description || "")}</textarea><small><span data-count="description">0</span>/600</small></label>
+          <label class="check"><input type="checkbox" name="active" ${p.active !== false ? "checked" : ""}> Produto ativo (à venda)</label>
+        </section>
+        <section class="card pe-sec" id="pe-imagens"><h2>Imagens</h2>
+          <div class="pe-img">
+            <div><div class="sect">Capa (quadrada, 1080 × 1080)</div>${imgPick("image_url", p.image_url, true)}</div>
+            <div><div class="sect">Galeria <em class="muted">(até 6, aparecem na página de vendas)</em></div>${galleryPick(p.gallery || [])}</div>
+          </div>
+        </section>
+        <section class="card pe-sec" id="pe-pagina"><h2>Página de vendas</h2>
+          <div class="radios">
+            <label class="radio"><input type="radio" name="sp_mode" value="auto" ${p.sales_url ? "" : "checked"}><span><b>Página automática da MidasPay</b><small>Criada com a capa, a galeria, o título e os benefícios abaixo.${p.ck_slug ? ` Fica em ${esc(origin)}/p/${esc(p.ck_slug)}` : ""}</small></span></label>
+            <label class="radio"><input type="radio" name="sp_mode" value="own" ${p.sales_url ? "checked" : ""}><span><b>A minha própria página</b><small>Uma página tua (site, VSL, landing). Os botões dela devem levar ao checkout.</small></span></label>
+          </div>
+          <div data-sp="own"><label class="f"><span>Endereço da tua página de vendas</span><input class="in" name="sales_url" value="${esc(p.sales_url || "")}" placeholder="https://… ou /"></label></div>
+          <div data-sp="auto">
+            <label class="f"><span>Título de venda <em class="muted">(opcional)</em></span><input class="in" name="headline" value="${esc(p.headline || "")}" maxlength="160" placeholder="Ex.: Aprende Excel em 30 dias, mesmo que nunca tenhas aberto uma folha de cálculo"></label>
+            <label class="f"><span>O que a pessoa recebe <em class="muted">(um benefício por linha)</em></span><textarea class="in" name="benefits" rows="5" maxlength="1500" placeholder="42 aulas em vídeo&#10;Certificado de conclusão&#10;Grupo de alunos no WhatsApp">${esc(p.benefits || "")}</textarea></label>
+          </div>
+        </section>
+        <section class="card pe-sec" id="pe-entrega"><h2>Entrega</h2>
+          <div class="radios">${Object.entries(PDELIV).map(([k, [l, d]]) => `<label class="radio"><input type="radio" name="delivery" value="${k}" ${delivery === k ? "checked" : ""}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div>
+          <div data-show="link"><label class="f"><span>Link de acesso</span><input class="in" name="delivery_url" value="${esc(p.delivery_url || "")}" placeholder="https://…"><small>Enviado por e-mail ao cliente quando o pagamento é confirmado.</small></label></div>
+          <label class="f"><span>Instruções no e-mail de acesso <em class="muted">(opcional)</em></span><textarea class="in" name="delivery_note" maxlength="1500" rows="3" placeholder="Ex.: Entra no grupo do Telegram com este link… / A secretária vai ligar-te para marcar.">${esc(p.delivery_note || "")}</textarea></label>
+          ${p.id && delivery === "area" ? `<a class="btn sm dark" href="#/conteudo/${p.id}">${ic("play")} Gerir aulas (${p.lessons || 0})</a>` : ""}
+        </section>
+        <section class="card pe-sec" id="pe-afiliados"><h2>Afiliados</h2>
+          <label class="check"><input type="checkbox" name="marketplace" ${p.marketplace ? "checked" : ""}> Mostrar no Mercado MidasPay para afiliados venderem</label>
+          <label class="f" data-show="mk"><span>Comissão dos afiliados neste produto</span><div class="pfx"><input class="in" name="aff_pct" type="number" min="0" max="90" value="${p.aff_pct || ""}" placeholder="Ex.: 40"><span>%</span></div><small id="affHint">Vazio = a comissão padrão das Definições.</small></label>
+        </section>
+        ${p.id ? `<section class="card pe-sec" id="pe-links"><h2>Links e ações</h2>
+          ${p.ck_slug ? `<div class="sect">Checkout</div><div class="linkbox"><code>${esc(origin)}/c/${esc(p.ck_slug)}</code><a class="btn sm" href="/c/${esc(p.ck_slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button type="button" class="btn sm" data-copy="${esc(origin)}/c/${esc(p.ck_slug)}">Copiar</button></div>` : ""}
+          ${su ? `<div class="sect">Página de vendas</div><div class="linkbox"><code>${esc(absUrl(su))}</code><a class="btn sm" href="${esc(su)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button type="button" class="btn sm" data-copy="${esc(absUrl(su))}">Copiar</button></div>` : ""}
+          <div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><a class="btn sm" href="#/checkouts">${ic("cart")} Personalizar checkout</a><button type="button" class="btn sm" data-act="dupProduct" data-id="${p.id}">${ic("copy")} Duplicar</button><button type="button" class="btn sm red" data-act="delProduct" data-id="${p.id}">Apagar produto</button></div>
+        </section>` : ""}
+        <div class="pe-save"><span class="pe-dirty" id="peDirty"></span><button class="btn gold" type="submit">${isNew ? "Criar produto" : "Guardar alterações"}</button></div>
+      </form>
+      <aside class="pe-prev" aria-label="Pré-visualização"><div class="card">
+        <div class="pe-prev-img" id="pvImg"></div>
+        <span class="ptype" id="pvType"></span><b class="pe-prev-n" id="pvName"></b><span class="pe-prev-p" id="pvPrice"></span>
+        <small class="muted" id="pvNet"></small>
+      </div><p class="muted small">Assim aparece no Mercado e na página de vendas.</p></aside>
+      </div>`;
+    const f = document.getElementById("pform");
+    let dirty = false;
     const sync = () => {
-      const d = f.querySelector('[name="delivery"]:checked').value;
+      const d = (f.querySelector('[name="delivery"]:checked') || {}).value;
       f.querySelector('[data-show="link"]').hidden = d !== "link";
       f.querySelector('[data-show="mk"]').hidden = !f.marketplace.checked;
+      const own = f.querySelector('[name="sp_mode"]:checked').value === "own";
+      f.querySelector('[data-sp="own"]').hidden = !own; f.querySelector('[data-sp="auto"]').hidden = own;
       const price = Number(f.price.value) || 0;
-      f.querySelector("#netHint").innerHTML = price > 0 && (fee.fee_pct || fee.fee_fixed) ? `Recebes cerca de <b>${kz(price - Math.round(price * fee.fee_pct / 100) - fee.fee_fixed)}</b> por venda (taxa ${String(fee.fee_pct).replace(".", ",")}%${fee.fee_fixed ? ` + ${kz(fee.fee_fixed)}` : ""}).` : price > 0 ? "Sem taxa na tua conta." : "Com o preço a 0, o checkout fica desligado.";
+      const net = price - Math.round(price * (fee.fee_pct || 0) / 100) - (fee.fee_fixed || 0);
+      const hint = price > 0 && (fee.fee_pct || fee.fee_fixed) ? `Recebes cerca de <b>${kz(net)}</b> por venda (taxa ${String(fee.fee_pct).replace(".", ",")}%${fee.fee_fixed ? ` + ${kz(fee.fee_fixed)}` : ""}).` : price > 0 ? "Sem taxa na tua conta." : "Com o preço a 0, o checkout fica desligado.";
+      f.querySelector("#netHint").innerHTML = hint;
+      const pct = Number(f.aff_pct.value) || 0;
+      f.querySelector("#affHint").innerHTML = pct && price ? `O afiliado ganha <b>${kz(Math.round(net * pct / 100))}</b> por venda.` : "Vazio = a comissão padrão das Definições.";
+      f.querySelector('[data-count="description"]').textContent = f.description.value.length;
+      const t = PTYPES[f.type.value] || PTYPES.outro;
+      document.getElementById("pvImg").style.backgroundImage = f.image_url.value ? `url('${f.image_url.value.replace(/'/g, "%27")}')` : "";
+      document.getElementById("pvImg").textContent = f.image_url.value ? "" : initials(f.name.value || "P");
+      document.getElementById("pvType").innerHTML = ic(t[1]) + t[0];
+      document.getElementById("pvName").textContent = f.name.value || "Nome do produto";
+      document.getElementById("pvPrice").textContent = price > 0 ? kz(price) : "Sem preço";
+      document.getElementById("pvNet").innerHTML = price > 0 && (fee.fee_pct || fee.fee_fixed) ? `Recebes ${kz(net)}` : "";
     };
-    f.addEventListener("change", sync); f.addEventListener("input", sync); sync();
+    const mark = () => { dirty = true; document.getElementById("peDirty").textContent = "Alterações por guardar"; };
+    f.addEventListener("input", () => { sync(); mark(); }); f.addEventListener("change", () => { sync(); mark(); }); f.addEventListener("imgchange", () => { sync(); mark(); });
+    sync();
+    const nav = view().querySelector(".pe-nav");
+    nav.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-pe-nav]"); if (!a) return; e.preventDefault();
+      document.getElementById("pe-" + a.dataset.peNav).scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
+    });
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", "pe-" + a.dataset.peNav === e.target.id)); }), { rootMargin: "-30% 0px -60% 0px" });
+      f.querySelectorAll(".pe-sec").forEach((s) => io.observe(s));
+    }
+    const leave = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("hashchange", () => window.removeEventListener("beforeunload", leave), { once: true });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!f.name.value.trim()) { f.name.focus(); return toast("Dá um nome ao produto.", true); }
+      if (view().querySelector(".drop.busy")) return toast("Espera que as imagens acabem de enviar.", true);
+      const own = f.querySelector('[name="sp_mode"]:checked').value === "own";
+      if (own && !f.sales_url.value.trim()) { f.sales_url.focus(); return toast("Escreve o endereço da tua página de vendas.", true); }
+      const btns = [...document.querySelectorAll('[form="pform"],#pform button[type="submit"]')]; btns.forEach((b) => (b.disabled = true));
+      try {
+        const body = { id: p.id, name: f.name.value, price: Number(f.price.value), description: f.description.value, image_url: f.image_url.value, delivery_url: f.delivery_url.value, delivery_note: f.delivery_note.value,
+          active: f.active.checked, type: f.type.value, delivery: f.delivery.value, marketplace: f.marketplace.checked, aff_pct: Number(f.aff_pct.value) || 0, guarantee_days: Number(f.guarantee_days.value),
+          sales_url: own ? f.sales_url.value.trim() : "", headline: f.headline.value, benefits: f.benefits.value,
+          gallery: [...f.querySelectorAll('[name="gallery"]')].map((i) => i.value).filter(Boolean) };
+        const row = await api("product_save", body);
+        dirty = false; cache.products = null;
+        toast(isNew ? "Produto criado, com checkout e página de vendas ✨" : "Produto guardado");
+        refreshMe();
+        if (isNew && row.delivery === "area") location.hash = "#/conteudo/" + row.id;
+        else if (isNew) location.hash = "#/produtos/" + row.id;
+        else route();
+      } catch (x) { toast(x.message, true); btns.forEach((b) => (b.disabled = false)); }
+    });
   }
+  // Imagens: tocar/arrastar para enviar (comprimidas no navegador); o link fica como alternativa
   function imgPick(name, val, square) {
-    return `<div class="imgpick"><span class="pv${square ? " sq" : ""}" style="background-image:url('${esc(val || "")}')"></span>
-      <input class="in" name="${name}" value="${esc(val || "")}" placeholder="https://… ou envia uma imagem">
-      <label class="btn sm" style="position:relative;overflow:hidden">Enviar<input type="file" accept="image/*" data-upload="${name}" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>`;
+    return `<div class="drop${square ? " sq" : ""}${val ? " has" : ""}" data-drop>
+      <div class="drop-pv" style="${val ? `background-image:url('${esc(val)}')` : ""}"></div>
+      <div class="drop-empty">${ic("cam")}<b>Toca para escolher uma imagem</b><small>ou arrasta-a para aqui · JPG, PNG ou WEBP</small></div>
+      <div class="drop-busy"><i></i>A enviar…</div>
+      <input type="file" accept="image/*" class="drop-file" aria-label="Escolher imagem">
+      <div class="drop-acts"><button type="button" class="btn sm" data-drop-pick>Trocar</button><button type="button" class="btn sm" data-drop-rm>Remover</button></div>
+    </div>
+    <details class="drop-link"${val && !/^\/api\/p\?a=file/.test(val) ? " open" : ""}><summary>Usar um link em vez de enviar</summary><input class="in" name="${name}" value="${esc(val || "")}" placeholder="https://…"></details>`;
+  }
+  function galleryPick(list) {
+    const tile = (u) => `<div class="gal-t" style="background-image:url('${esc(u)}')"><input type="hidden" name="gallery" value="${esc(u)}"><button type="button" class="gal-x" data-gal-rm aria-label="Remover imagem">${ic("x")}</button></div>`;
+    return `<div class="gal" data-gal>${list.map(tile).join("")}<label class="gal-add"${list.length >= 6 ? " hidden" : ""}>${ic("plus")}<span>Adicionar</span><input type="file" accept="image/*" multiple data-gal-add aria-label="Adicionar imagens à galeria"></label></div>`;
+  }
+  async function compressImage(file) {
+    if (!/^image\//.test(file.type)) throw new Error("Escolhe um ficheiro de imagem.");
+    if (file.type === "image/gif") { if (file.size > 4 * 1024 * 1024) throw new Error("O GIF tem mais de 4 MB."); return file; }
+    let src;
+    try { src = await createImageBitmap(file); }
+    catch (_) {
+      src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error("Não foi possível ler esta imagem. Experimenta outra.")); im.src = URL.createObjectURL(file); });
+    }
+    const W = src.width || src.naturalWidth, H = src.height || src.naturalHeight, max = 1600, k = Math.min(1, max / Math.max(W, H));
+    const c = document.createElement("canvas"); c.width = Math.round(W * k); c.height = Math.round(H * k);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    const blob = (t, qq) => new Promise((ok) => c.toBlob(ok, t, qq));
+    let out = await blob("image/webp", 0.85);
+    if (!out || out.type !== "image/webp") out = await blob("image/jpeg", 0.86);
+    if (!out) throw new Error("Não foi possível preparar a imagem.");
+    if (file.size < out.size && file.size <= 4 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(file.type) && k === 1) return file;
+    if (out.size > 4 * 1024 * 1024) throw new Error("A imagem continua grande demais. Experimenta outra.");
+    return out;
   }
 
   // ---------- Checkouts ----------
@@ -2048,24 +2207,76 @@
       const b = f.querySelector('button[type="submit"]'); b.disabled = true;
       try { await onSave(f); close(); } catch (x) { toast(x.message, true); b.disabled = false; }
     });
-    f.addEventListener("input", (e) => {
-      if (["image_url", "banner_url", "hero_url", "cover_url"].includes(e.target.name)) e.target.parentNode.querySelector(".pv").style.backgroundImage = `url('${e.target.value}')`;
-    });
-    f.addEventListener("change", async (e) => {
-      const up = e.target.dataset.upload;
-      if (!up || !e.target.files[0]) return;
-      const lab = e.target.parentNode; lab.firstChild.textContent = "A enviar…";
-      try {
-        const url = await uploadImage(e.target.files[0]);
-        const inp = f.querySelector(`[name="${up}"]`); inp.value = url;
-        inp.parentNode.querySelector(".pv").style.backgroundImage = `url('${url}')`;
-        toast("Imagem enviada");
-      } catch (x) { toast(x.message, true); }
-      lab.firstChild.textContent = "Enviar";
-    });
     const first = f.querySelector(".modal-b input:not([type=checkbox]):not([type=file])"); if (first && innerWidth > 700) first.focus();
     return bg;
   }
+
+  // ---------- Envio de imagens (zona tocar/arrastar e galeria) ----------
+  async function dropUpload(drop, file) {
+    const inp = drop.nextElementSibling.querySelector("input");
+    drop.classList.add("busy");
+    try {
+      const url = await uploadImage(file);
+      inp.value = url; dropShow(drop, url);
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      drop.dispatchEvent(new CustomEvent("imgchange", { bubbles: true }));
+      toast("Imagem enviada");
+    } catch (x) { toast(x.message, true); }
+    drop.classList.remove("busy");
+  }
+  function dropShow(drop, url) {
+    drop.classList.toggle("has", !!url);
+    drop.querySelector(".drop-pv").style.backgroundImage = url ? `url('${String(url).replace(/'/g, "%27")}')` : "";
+  }
+  async function galAdd(gal, files) {
+    const add = gal.querySelector(".gal-add");
+    for (const file of [...files]) {
+      if (gal.querySelectorAll('[name="gallery"]').length >= 6) { toast("A galeria tem no máximo 6 imagens.", true); break; }
+      const t = document.createElement("div"); t.className = "gal-t busy"; gal.insertBefore(t, add);
+      try {
+        const url = await uploadImage(file);
+        t.className = "gal-t"; t.style.backgroundImage = `url('${url}')`;
+        t.innerHTML = `<input type="hidden" name="gallery" value="${esc(url)}"><button type="button" class="gal-x" data-gal-rm aria-label="Remover imagem">${ic("x")}</button>`;
+      } catch (x) { t.remove(); toast(x.message, true); }
+    }
+    add.hidden = gal.querySelectorAll('[name="gallery"]').length >= 6;
+    gal.dispatchEvent(new CustomEvent("imgchange", { bubbles: true }));
+  }
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.classList && t.classList.contains("drop-file") && t.files[0]) { dropUpload(t.closest("[data-drop]"), t.files[0]); t.value = ""; }
+    else if (t.hasAttribute && t.hasAttribute("data-gal-add") && t.files.length) { galAdd(t.closest("[data-gal]"), t.files); t.value = ""; }
+  });
+  document.addEventListener("input", (e) => {
+    const det = e.target.closest && e.target.closest(".drop-link");
+    if (det) dropShow(det.previousElementSibling, e.target.value.trim());
+    if (e.target.matches && e.target.matches("[data-psearch]")) { pSearch = e.target.value; paintProducts(); }
+  });
+  document.addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-drop-pick]");
+    if (pick) { pick.closest("[data-drop]").querySelector(".drop-file").click(); return; }
+    const rm = e.target.closest("[data-drop-rm]");
+    if (rm) {
+      const drop = rm.closest("[data-drop]"), inp = drop.nextElementSibling.querySelector("input");
+      inp.value = ""; dropShow(drop, ""); inp.dispatchEvent(new Event("input", { bubbles: true })); return;
+    }
+    const gx = e.target.closest("[data-gal-rm]");
+    if (gx) { const gal = gx.closest("[data-gal]"); gx.closest(".gal-t").remove(); gal.querySelector(".gal-add").hidden = false; gal.dispatchEvent(new CustomEvent("imgchange", { bubbles: true })); return; }
+    const pf = e.target.closest("[data-pfilter]");
+    if (pf) { pFilter = pf.dataset.pfilter; document.querySelectorAll("[data-pfilter]").forEach((b) => b.classList.toggle("on", b === pf)); paintProducts(); return; }
+    document.querySelectorAll("details.pc-more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
+  ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => {
+    const z = e.target.closest && e.target.closest("[data-drop],[data-gal]"); if (!z) return;
+    e.preventDefault(); z.classList.add("over");
+  }));
+  ["dragleave", "drop"].forEach((ev) => document.addEventListener(ev, (e) => {
+    const z = e.target.closest && e.target.closest("[data-drop],[data-gal]"); if (!z) return;
+    e.preventDefault(); z.classList.remove("over");
+    if (ev === "drop" && e.dataTransfer && e.dataTransfer.files.length) {
+      if (z.hasAttribute("data-gal")) galAdd(z, e.dataTransfer.files); else dropUpload(z, e.dataTransfer.files[0]);
+    }
+  }));
 
   // ---------- Ações globais ----------
   document.addEventListener("click", async (e) => {
@@ -2084,10 +2295,11 @@
       else if (d.filter !== undefined && (t.classList.contains("stat") || t.classList.contains("todo"))) { e.preventDefault(); orderFilter = d.filter; location.hash = "#/vendas"; }
       else if (d.ofilter !== undefined) { orderFilter = d.ofilter; pageOrders(); }
       else if (d.copy) copy(d.copy);
-      else if (d.act === "newProduct") productModal();
+      else if (d.act === "newProduct") location.hash = "#/produtos/novo";
+      else if (d.act === "dupProduct") { const r = await api("product_duplicate", { id: Number(d.id) }); cache.products = null; toast("Produto duplicado. Está inativo até o reveres."); location.hash = "#/produtos/" + r.id; }
       else if (d.act === "reload") { cache = {}; route(); }
-      else if (d.editProduct) productModal((cache.products || []).find((p) => p.id === Number(d.editProduct)));
-      else if (d.act === "delProduct") { if (confirm("Apagar este produto? Se já tiver vendas, fica apenas inativo.")) { document.querySelector(".modal-bg").remove(); const r = await api("product_delete", { id: Number(d.id) }); toast(r.archived ? "Produto desativado (tem vendas)" : "Produto apagado"); route(); } }
+      else if (d.editProduct) location.hash = "#/produtos/" + d.editProduct;
+      else if (d.act === "delProduct") { if (confirm("Apagar este produto? Se já tiver vendas, fica apenas inativo.")) { const mb = document.querySelector(".modal-bg"); if (mb) mb.remove(); const r = await api("product_delete", { id: Number(d.id) }); cache.products = null; toast(r.archived ? "Produto desativado (tem vendas)" : "Produto apagado"); location.hash = "#/produtos"; route(); } }
       else if (d.act === "newCheckout") { if (!(cache.products || []).length) return toast("Cria um produto primeiro.", true); checkoutModal(); }
       else if (d.editCheckout) checkoutModal((cache.checkouts || []).find((c) => c.id === Number(d.editCheckout)));
       else if (d.act === "delCheckout") { if (confirm("Apagar este checkout? O link deixa de funcionar.")) { document.querySelector(".modal-bg").remove(); await api("checkout_delete", { id: Number(d.id) }); toast("Checkout apagado"); route(); } }

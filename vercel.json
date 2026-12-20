@@ -31,7 +31,11 @@
       "destination": "/midas/checkout"
     },
     {
-      "source": "/((?!api/|membros/|c/|midas|favicon).*)",
+      "source": "/p/:slug",
+      "destination": "/midas/produto"
+    },
+    {
+      "source": "/((?!api/|membros/|c/|p/|midas|favicon).*)",
       "has": [
         {
           "type": "host",

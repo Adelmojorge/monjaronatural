@@ -16,7 +16,7 @@
       <div class="img" style="${p.image_url ? `background-image:url('${esc(p.image_url)}')` : ""}">${p.image_url ? "" : esc(p.name.slice(0, 1))}${p.hot ? `<span class="hot">🔥 Em alta</span>` : ""}</div>
       <div class="b"><span class="t">${esc(TYPES[p.type] || TYPES.outro)}</span><h3>${esc(p.name)}</h3><span class="by">por ${esc(p.producer_name)}</span>
         <div class="money"><span><small>Preço</small><b>${kz(p.price)}</b></span><span class="com" style="text-align:right"><small>Ganhas ${p.commission_pct}%</small><b>${kz(p.commission)}</b></span></div>
-        <div class="btns"><a class="btn sm" href="/c/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">Ver página</a><button class="btn sm dark" data-join="${p.id}">Quero afiliar-me</button></div></div>
+        <div class="btns"><a class="btn sm" href="${esc(p.sales_url || "/p/" + encodeURIComponent(p.slug))}" target="_blank" rel="noopener">Ver página</a><button class="btn sm dark" data-join="${p.id}">Quero afiliar-me</button></div></div>
     </article>`).join("") : all.length ? `<div class="empty" style="grid-column:1/-1"><b>Nada encontrado</b>Experimenta outra palavra.</div>`
       : `<div class="empty" style="grid-column:1/-1"><b>O mercado está a abrir</b>Ainda não há produtos abertos a afiliados. És produtor? <a href="/midas?criar=1">Põe o teu aqui</a>.</div>`;
   }

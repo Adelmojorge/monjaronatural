@@ -130,7 +130,7 @@ function DEFAULT_SETTINGS_RECOVERY() {
   return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
 }
 
-const SCHEMA_V = 9;
+const SCHEMA_V = 10;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -241,6 +241,10 @@ async function migrate(run) {
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS aff_pct INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS guarantee_days INTEGER NOT NULL DEFAULT 7`,
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS sales_url TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS headline TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS benefits TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery JSONB NOT NULL DEFAULT '[]'::jsonb`,
     `ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
     `ALTER TABLE orders ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
     `ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount INTEGER NOT NULL DEFAULT 0`,
@@ -360,6 +364,10 @@ async function migrate(run) {
   }
   // O pixel antigo (PCL) deixou de ser usado: os produtos passam a usar o pixel principal das Definições → Rastreamento
   await run(`UPDATE products SET pixels = pixels - 'facebook' WHERE pixels->>'facebook' = '1066925756024597'`);
+  // As páginas de vendas que já existiam no site ficam ligadas aos produtos do funil Monjaro
+  for (const [slug, url] of [["protocolo", "/"], ["consulta", "/upsell"], ["acompanhamento", "/downsell"]]) {
+    await run(`UPDATE products SET sales_url = $2 WHERE sales_url = '' AND id = (SELECT product_id FROM checkouts WHERE slug = $1)`, [slug, url]);
+  }
   await run(`INSERT INTO settings(key, value) VALUES ('schema_v', $1::text::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [String(SCHEMA_V)]);
 }
 

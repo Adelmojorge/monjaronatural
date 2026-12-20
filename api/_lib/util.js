@@ -78,6 +78,7 @@ export const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || "
 export function safeUrl(u) {
   const s = String(u || "").trim();
   if (!s) return "";
+  if (s.startsWith("//")) return "";
   if (s.startsWith("/")) return s.slice(0, 500);
   try { const x = new URL(s); return /^https?:$/.test(x.protocol) ? x.toString().slice(0, 500) : ""; } catch { return ""; }
 }

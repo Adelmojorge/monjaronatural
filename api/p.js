@@ -270,7 +270,7 @@ export default wrap(async (req, res) => {
     return send(res, 200, { business_name: s.business_name, affiliate_pct: Number(s.affiliate_pct) || 30, products: prods });
   }
   if (a === "market" && req.method === "GET") {
-    const rows = await q(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.type, p.category, p.producer_id, p.aff_pct,
+    const rows = await q(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.type, p.category, p.producer_id, p.aff_pct, p.sales_url,
         COALESCE(NULLIF(pr.business_name,''), pr.name) AS producer_name, pr.settings->>'affiliate_pct' AS pr_pct,
         (SELECT c.slug FROM checkouts c WHERE c.product_id = p.id AND c.active ORDER BY c.id LIMIT 1) AS slug,
         (SELECT COUNT(*)::int FROM orders o WHERE o.product_id = p.id AND o.status = 'paid') AS sales
@@ -280,7 +280,7 @@ export default wrap(async (req, res) => {
     return send(res, 200, rows.filter((r) => r.slug).map((r) => {
       const pct = r.aff_pct || Number(r.producer_id === 1 ? g.affiliate_pct : r.pr_pct) || 30;
       return { id: r.id, name: r.name, description: r.description, price: r.price, image_url: r.image_url, type: r.type, category: r.category, producer_id: r.producer_id,
-        producer_name: r.producer_name, slug: r.slug, commission_pct: pct, commission: Math.round((r.price * pct) / 100), hot: r.sales >= 10 };
+        producer_name: r.producer_name, slug: r.slug, sales_url: r.sales_url || `/p/${r.slug}`, commission_pct: pct, commission: Math.round((r.price * pct) / 100), hot: r.sales >= 10 };
     }), { "Cache-Control": "public, max-age=60" });
   }
   if (a === "affiliate_apply" && req.method === "POST") {
@@ -350,6 +350,23 @@ export default wrap(async (req, res) => {
     await q(`UPDATE affiliates SET bank = $1::text::jsonb WHERE id = $2`, [JSON.stringify(bank), af.id]);
     await q(`INSERT INTO withdrawals (kind, producer_id, affiliate_id, amount, bank) VALUES ('affiliate',$1,$2,$3,$4::text::jsonb)`, [af.producer_id, af.id, amount, JSON.stringify(bank)]);
     return send(res, 200, { ok: true, amount });
+  }
+
+  // Página de vendas automática de um produto (/p/:slug do checkout)
+  if (a === "product_page" && req.method === "GET") {
+    const p = await one(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.gallery, p.headline, p.benefits, p.guarantee_days, p.type, p.sales_url,
+        c.slug, c.producer_id, COALESCE(NULLIF(pr.business_name,''), pr.name) AS seller, pr.status AS pr_status
+      FROM checkouts c JOIN products p ON p.id = c.product_id LEFT JOIN producers pr ON pr.id = c.producer_id
+      WHERE c.slug = $1 AND c.active AND p.active`, [String(qs.slug || "").toLowerCase().slice(0, 80)]);
+    if (!p || (p.pr_status && p.pr_status !== "active")) return fail(res, 404, "Este produto não existe ou não está à venda.");
+    const s = await producerSettings(p.producer_id);
+    res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+    return send(res, 200, {
+      name: p.name, description: p.description, price: p.price, image_url: p.image_url, gallery: Array.isArray(p.gallery) ? p.gallery : [],
+      headline: p.headline, benefits: String(p.benefits || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12),
+      guarantee_days: p.guarantee_days, type: p.type, checkout: "/c/" + p.slug, seller: p.seller || s.business_name || "",
+      whatsapp: s.support_whatsapp || "",
+    });
   }
 
   if (a === "file" && req.method === "GET") {

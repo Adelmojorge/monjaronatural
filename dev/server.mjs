@@ -11,6 +11,7 @@ http.createServer(async (req, res) => {
   let p = u.pathname;
   if (handlers[p]) return handlers[p](req, res);
   if (/^\/c\/[^/]+$/.test(p)) p = "/midas/checkout.html";
+  if (/^\/p\/[^/]+$/.test(p)) p = "/midas/produto.html";
   let f = path.join(root, p);
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
   else if (!path.extname(f) && fs.existsSync(f + ".html")) f += ".html";
