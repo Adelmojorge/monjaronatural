@@ -110,43 +110,71 @@
         <ellipse cx="0" cy="0" rx="78" ry="78" fill="none" stroke="#7A520C" stroke-width="1.5" stroke-dasharray="6 7" opacity=".6"/>
         <ellipse cx="0" cy="0" rx="66" ry="66" fill="none" stroke="#FFF3CC" stroke-width="1.2" opacity=".6"/>
         <rect x="-38" y="58" width="76" height="34" rx="8" fill="url(#${g})" stroke="#7A520C" stroke-width="1.2"/>
-        <text x="0" y="82" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="20" fill="#3A2708">100K</text></g>`,
+        <text x="0" y="82" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="20" fill="#3A2708">100K</text></g>`,
     m1m: (g) => `<g transform="translate(150 150)">${Array.from({ length: 8 }, (_, i) => { const a = (205 + i * 16) * Math.PI / 180, x = Math.cos(a) * 70, y = Math.sin(a) * 70, r = (a * 180 / Math.PI) + 110; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="8" ry="18" fill="url(#${g})" transform="rotate(${r.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/><ellipse cx="${(-x).toFixed(1)}" cy="${y.toFixed(1)}" rx="8" ry="18" fill="url(#${g})" transform="rotate(${(-r).toFixed(0)} ${(-x).toFixed(1)} ${y.toFixed(1)})"/>`; }).join("")}
-        <text x="0" y="22" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="66" fill="url(#${g})">1M</text></g>`,
+        <text x="0" y="22" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="66" fill="url(#${g})">1M</text></g>`,
     m5m: (g) => `<g transform="translate(150 152)"><path d="M-70 60 C-30 30 20 -10 70 -66" stroke="url(#${g})" stroke-width="7" fill="none" stroke-linecap="round"/>
         ${[[-44, 38, -30], [-14, 14, -40], [16, -12, -45], [44, -40, -50], [-30, 24, 140], [0, 0, 135], [30, -26, 130]].map(([x, y, r]) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M0 0 C8 -6 18 -6 22 2 C30 0 34 8 30 14 C36 18 34 28 26 28 C24 36 12 38 8 30 C2 34 -6 28 -2 20 C-8 16 -6 6 0 0Z" fill="url(#${g})" stroke="#7A520C" stroke-width=".8"/>`).join("")}
         <circle cx="58" cy="-52" r="9" fill="url(#${g})"/><circle cx="-60" cy="52" r="7" fill="url(#${g})"/>
-        <text x="0" y="104" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="30" fill="url(#${g})">5M</text></g>`,
+        <text x="0" y="104" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="30" fill="url(#${g})">5M</text></g>`,
     m10m: (g) => `<g transform="translate(150 160)"><path d="M-80 40 L-90 -40 L-45 0 L0 -70 L45 0 L90 -40 L80 40Z" fill="url(#${g})" stroke="#7A520C" stroke-width="1.5"/>
         <rect x="-82" y="40" width="164" height="26" rx="4" fill="url(#${g})" stroke="#7A520C" stroke-width="1.5"/>
         <circle cx="0" cy="-70" r="9" fill="#C2412D"/><circle cx="-90" cy="-40" r="7" fill="#1F8A4C"/><circle cx="90" cy="-40" r="7" fill="#1F8A4C"/>
         <circle cx="-40" cy="53" r="5" fill="#C2412D"/><circle cx="0" cy="53" r="6" fill="#2D6FB0"/><circle cx="40" cy="53" r="5" fill="#C2412D"/>
-        <text x="0" y="104" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="30" fill="url(#${g})">10M</text></g>`,
+        <text x="0" y="104" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="30" fill="url(#${g})">10M</text></g>`,
     m25m: (g) => `<g transform="translate(150 150)"><circle r="86" fill="#1C1712" stroke="url(#${g})" stroke-width="8"/>
         ${[-30, -8, 14, 36].map((y, i) => `<path d="M-70 ${y} C-40 ${y - 14} -20 ${y + 14} 0 ${y} C20 ${y - 14} 40 ${y + 14} 70 ${y}" stroke="url(#${g})" stroke-width="${6 - i}" fill="none" stroke-linecap="round" opacity="${1 - i * .15}"/>`).join("")}
         ${Array.from({ length: 14 }, (_, i) => `<circle cx="${(-60 + (i * 47) % 120).toFixed(0)}" cy="${(-50 + (i * 29) % 100).toFixed(0)}" r="1.8" fill="#FFF3CC"/>`).join("")}
-        <text x="0" y="74" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="24" fill="url(#${g})">25M</text></g>`,
+        <text x="0" y="74" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="700" font-size="24" fill="url(#${g})">25M</text></g>`,
   };
 
+  // Placas de premiação: moldura metálica biselada, painel escuro escovado,
+  // medalhão central com brilho, parafusos nos cantos e placa de gravação.
+  const TIER = {
+    m100k: ["#FFF0CF", "#E0A86A", "#9B5E2B", "#F6CFA0", "#6A3B14"],   // ouro rosa
+    m1m: ["#FFF6CF", "#F2C24E", "#B57E14", "#FFE39A", "#7A520C"],     // ouro
+    m5m: ["#FFF8D8", "#E9C766", "#9C7A1C", "#F7E3A0", "#5E4A0E"],     // ouro verde (carvalho)
+    m10m: ["#FFFFFF", "#E6E3DA", "#A29C8E", "#F7F4EC", "#5E5A50"],    // platina
+    m25m: ["#E8F3FF", "#9EC3F0", "#3D5F96", "#CFE3FF", "#1B2C4C"],    // diamante azul (lenda)
+  };
   function plaque(m, opts = {}) {
     const g = "pg" + m.id + (opts.uid || "");
     const owner = opts.owner ? String(opts.owner).replace(/[<>&"]/g, "").slice(0, 40) : "";
-    const legend = m.id === "m25m";
+    const t = TIER[m.id] || TIER.m1m;
+    const idx = MILESTONES.indexOf(m);
+    const yr = new Date().getFullYear();
+    const F = "Inter, 'Helvetica Neue', Arial, sans-serif";
+    const screw = (x, y) => `<g transform="translate(${x} ${y})"><circle r="6" fill="url(#${g}fr)" stroke="${t[4]}" stroke-width=".8"/><path d="M-3.2 -1.8 3.2 1.8" stroke="${t[4]}" stroke-width="1.3" stroke-linecap="round"/></g>`;
     return `<svg class="plaque" viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${m.name}">
       <defs>${GOLD(g)}
-        <linearGradient id="${g}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${legend ? "#26324A" : "#2A2118"}"/><stop offset="1" stop-color="${legend ? "#0E1422" : "#120E0A"}"/></linearGradient>
-        <pattern id="${g}mq" width="20" height="10" patternUnits="userSpaceOnUse"><path d="M0 9 H6 V3 H14 V7 H10 V5" fill="none" stroke="url(#${g})" stroke-width="1.3"/></pattern>
+        <linearGradient id="${g}fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".28" stop-color="${t[1]}"/><stop offset=".55" stop-color="${t[2]}"/><stop offset=".78" stop-color="${t[3]}"/><stop offset="1" stop-color="${t[4]}"/></linearGradient>
+        <linearGradient id="${g}bv" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${t[0]}"/><stop offset=".45" stop-color="${t[2]}"/><stop offset="1" stop-color="${t[4]}"/></linearGradient>
+        <radialGradient id="${g}bg" cx="150" cy="160" r="230" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${m.id === "m25m" ? "#1C2A44" : "#2B2116"}"/><stop offset=".6" stop-color="${m.id === "m25m" ? "#0E1524" : "#15100A"}"/><stop offset="1" stop-color="#070504"/></radialGradient>
+        <radialGradient id="${g}gl" cx="150" cy="168" r="110" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${t[1]}" stop-opacity=".45"/><stop offset="1" stop-color="${t[1]}" stop-opacity="0"/></radialGradient>
+        <linearGradient id="${g}gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity=".03"/><stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <pattern id="${g}br" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4 4 0" stroke="#fff" stroke-opacity=".025" stroke-width="1"/></pattern>
       </defs>
-      <rect x="4" y="4" width="292" height="392" rx="22" fill="url(#${g}bg)"/>
-      <rect x="4" y="4" width="292" height="392" rx="22" fill="none" stroke="url(#${g})" stroke-width="6"/>
-      <rect x="18" y="18" width="264" height="364" rx="14" fill="none" stroke="url(#${g})" stroke-width="1.2" opacity=".7"/>
-      <rect x="30" y="26" width="240" height="10" fill="url(#${g}mq)" opacity=".85"/>
-      <rect x="30" y="364" width="240" height="10" fill="url(#${g}mq)" opacity=".85"/>
-      ${emblem[m.id](g)}
-      <text x="150" y="292" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" fill="#F7E3A6" letter-spacing=".5">${m.name}</text>
-      <text x="150" y="316" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#CDBB8E">${m.value.toLocaleString("pt-PT").replace(/\s/g, ".")} Kz faturados</text>
-      ${owner ? `<text x="150" y="338" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="12.5" fill="#E8D7A8">${owner}</text>` : ""}
-      <text x="150" y="356" text-anchor="middle" font-family="Georgia, serif" font-size="10" fill="#A89670" letter-spacing="4">MIDAS</text>
+      <rect x="2" y="2" width="296" height="396" rx="28" fill="url(#${g}fr)"/>
+      <rect x="2.5" y="2.5" width="295" height="395" rx="27.5" fill="none" stroke="#000" stroke-opacity=".35"/>
+      <rect x="13" y="13" width="274" height="374" rx="19" fill="url(#${g}bv)"/>
+      <rect x="18" y="18" width="264" height="364" rx="15" fill="url(#${g}bg)"/>
+      <rect x="18" y="18" width="264" height="364" rx="15" fill="url(#${g}br)"/>
+      <rect x="18" y="18" width="264" height="364" rx="15" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1.5"/>
+      ${screw(34, 34)}${screw(266, 34)}${screw(34, 366)}${screw(266, 366)}
+      <text x="150" y="44" text-anchor="middle" font-family="${F}" font-size="9.5" font-weight="700" letter-spacing="3.2" fill="url(#${g}fr)">MIDASPAY</text>
+      <text x="150" y="60" text-anchor="middle" font-family="${F}" font-size="9" font-weight="500" letter-spacing="1.6" fill="${t[3]}" opacity=".7">${String(m.ch || "").toUpperCase()}</text>
+      <circle cx="150" cy="168" r="108" fill="url(#${g}gl)"/>
+      <circle cx="150" cy="168" r="92" fill="none" stroke="url(#${g}fr)" stroke-width="1.2" opacity=".55"/>
+      <circle cx="150" cy="168" r="86" fill="none" stroke="url(#${g}fr)" stroke-width=".6" stroke-dasharray="1.5 5" opacity=".6"/>
+      <g transform="translate(150 168) scale(.78) translate(-150 -150)">${emblem[m.id](g)}</g>
+      ${Array.from({ length: MILESTONES.length }, (_, k) => `<circle cx="${150 + (k - (MILESTONES.length - 1) / 2) * 11}" cy="270" r="2.6" fill="${k <= idx ? `url(#${g}fr)` : "#3A3024"}"/>`).join("")}
+      <text x="150" y="298" text-anchor="middle" font-family="${F}" font-size="16.5" font-weight="700" letter-spacing="-.2" fill="#FFF6E2">${m.name}</text>
+      <text x="150" y="322" text-anchor="middle" font-family="${F}" font-size="19" font-weight="800" letter-spacing="-.4" fill="url(#${g}fr)">${m.value.toLocaleString("pt-PT").replace(/\s/g, ".")} Kz</text>
+      <rect x="62" y="334" width="176" height="30" rx="7" fill="url(#${g}fr)"/>
+      <rect x="64" y="336" width="172" height="26" rx="5.5" fill="none" stroke="${t[4]}" stroke-opacity=".5"/>
+      <text x="150" y="349" text-anchor="middle" font-family="${F}" font-size="${owner ? 10.5 : 8.5}" font-weight="700" letter-spacing="${owner ? ".3" : "1.6"}" fill="${t[4]}">${owner ? owner.toUpperCase() : "FATURAÇÃO CERTIFICADA"}</text>
+      <text x="150" y="359" text-anchor="middle" font-family="${F}" font-size="6.5" font-weight="600" letter-spacing="1.4" fill="${t[4]}" opacity=".8">${owner ? `FATURAÇÃO CERTIFICADA · ${yr}` : yr}</text>
+      <path d="M20 20H200L60 380H20Z" fill="url(#${g}gs)" style="pointer-events:none"/>
     </svg>`;
   }
 
