@@ -1001,13 +1001,24 @@
       </div>
       <div class="ptools">
         <label class="psearch">${ic("search")}<span class="sr-only">Procurar produtos</span><input type="search" data-psearch placeholder="Procurar produtos…" value="${esc(pSearch)}"></label>
+        <button type="button" class="btn sm" data-act="sortOn" title="Mudar a ordem dos produtos">${ic("filter")} Ordenar</button>
         <div class="pfilters" role="group" aria-label="Filtrar">${[["all", "Todos"], ["on", "À venda"], ["off", "Inativos"], ["mk", "No mercado"]].map(([k, l]) => `<button type="button" class="${pFilter === k ? "on" : ""}" data-pfilter="${k}">${l}</button>`).join("")}</div>
       </div>
+      <div class="psort-bar" id="psortBar" hidden><span>${ic("arrow")} Arrasta os cartões ou usa as setas para mudar a ordem.</span><button class="btn sm" data-act="sortCancel">Cancelar</button><button class="btn sm gold" data-act="sortSave">Guardar ordem</button></div>
       <div class="pgrid" id="pgrid"></div>` : `<div class="card empty big"><span class="empty-ic">${ic("prod")}</span><b>Ainda sem produtos</b>Cria o primeiro produto: o checkout, a página de vendas e a área de membros ficam prontos automaticamente.<a class="btn gold" href="#/produtos/novo" style="margin-top:14px">${ic("plus")} Criar o meu primeiro produto</a></div>`);
     if (prods.length) paintProducts();
   }
+  let pSorting = false;
   function paintProducts() {
     const box = document.getElementById("pgrid"); if (!box) return;
+    box.classList.toggle("sorting", pSorting);
+    const bar = document.getElementById("psortBar"); if (bar) bar.hidden = !pSorting;
+    if (pSorting) {
+      box.innerHTML = (cache.products || []).map((p, i, a) => `<article class="pc ps" draggable="true" data-pid="${p.id}">
+        <span class="ps-h" aria-hidden="true">⋮⋮</span>${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<span class="ps-ph">${esc(initials(p.name))}</span>`}
+        <b>${esc(p.name)}</b><span class="ps-a"><button type="button" class="btn sm" data-mv="-1" aria-label="Subir" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn sm" data-mv="1" aria-label="Descer" ${i < a.length - 1 ? "" : "disabled"}>↓</button></span></article>`).join("");
+      return;
+    }
     const qn = pSearch.trim().toLowerCase();
     const list = (cache.products || []).filter((p) => (pFilter === "all" || (pFilter === "on" && p.active) || (pFilter === "off" && !p.active) || (pFilter === "mk" && p.marketplace)) && (!qn || p.name.toLowerCase().includes(qn)));
     box.innerHTML = list.length ? list.map((p) => {
@@ -1042,15 +1053,28 @@
     }).join("") : `<div class="card empty">Nenhum produto corresponde à pesquisa.</div>`;
   }
   async function pageProductEdit(arg) {
+    const [pid, jump] = String(arg).split("#"); arg = pid;
     const isNew = arg === "novo";
-    const prods = cache.products && !isNew ? cache.products : await api("products");
-    cache.products = prods;
+    const [prods, cks] = await Promise.all([cache.products && !isNew ? cache.products : api("products"), isNew ? [] : api("checkouts")]);
+    cache.products = prods; cache.checkouts = cks;
     const p = isNew ? {} : prods.find((x) => x.id === Number(arg));
+    const ck = isNew ? null : cks.find((c) => c.product_id === p.id) || null;
+    const ccfg = (ck && ck.config) || {};
+    const others = prods.filter((x) => x.id !== p.id);
+    const popt = (sel, none) => (none ? `<option value="">${none}</option>` : "") + others.map((x) => `<option value="${x.id}" ${Number(sel) === x.id ? "selected" : ""}>${esc(x.name)} · ${x.price > 0 ? kz(x.price) : "sem preço"}${x.active ? "" : " (inativo)"}</option>`).join("");
+    const bumpRow = (b = {}) => `<div class="rep-row bump"><div class="rep-f">
+      <div class="row" style="margin-bottom:6px"><b class="sp">Order bump</b><label class="check" style="margin:0"><input type="checkbox" name="b_active" ${b.active !== false ? "checked" : ""}> Ativo</label></div>
+      <label class="f"><span>Produto oferecido</span><select class="in" name="b_product">${popt(b.product_id)}</select></label>
+      <div class="grid g2 form2"><label class="f"><span>Título no checkout</span><input class="in" name="b_title" maxlength="80" value="${esc(b.title || "")}" placeholder="Por defeito, o nome do produto"></label>
+      <label class="f"><span>Preço especial</span><div class="pfx"><input class="in" name="b_price" type="number" min="0" step="100" value="${b.price || ""}" placeholder="Preço normal"><span>Kz</span></div></label></div>
+      <label class="f"><span>Frase de venda</span><input class="in" name="b_desc" maxlength="200" value="${esc(b.description || "")}" placeholder="Ex.: Junta já e poupa 40%. Só aparece nesta página."></label>
+      <input type="hidden" name="b_image" value="${esc(b.image_url || "")}"></div>
+      <button type="button" class="rep-x" data-rep-rm aria-label="Remover">${ic("x")}</button></div>`;
     if (!p) { location.hash = "#/produtos"; return; }
     const type = p.type || "curso", delivery = p.delivery || (p.id ? "link" : "area");
     const fee = ME ? ME.platform : { fee_pct: 0, fee_fixed: 0 };
     const su = salesUrl(p);
-    const SECS = [["info", "Informações"], ["imagens", "Imagens"], ["pagina", "Página de vendas"], ["entrega", "Entrega"], ["afiliados", "Afiliados"], ...(p.id ? [["links", "Links e ações"]] : [])];
+    const SECS = [["info", "Informações"], ["imagens", "Imagens"], ["pagina", "Página de vendas"], ["entrega", "Entrega"], ...(ck ? [["ofertas", "Order bumps e upsell"]] : []), ["afiliados", "Afiliados"], ...(p.id ? [["links", "Links e ações"]] : [])];
     view().innerHTML = `
       <div class="pe-top">
         <a class="pe-back" href="#/produtos">${ic("arrow")} Produtos</a>
@@ -1086,6 +1110,13 @@
           <div data-sp="auto">
             <label class="f"><span>Título de venda <em class="muted">(opcional)</em></span><input class="in" name="headline" value="${esc(p.headline || "")}" maxlength="160" placeholder="Ex.: Aprende Excel em 30 dias, mesmo que nunca tenhas aberto uma folha de cálculo"></label>
             <label class="f"><span>O que a pessoa recebe <em class="muted">(um benefício por linha)</em></span><textarea class="in" name="benefits" rows="5" maxlength="1500" placeholder="42 aulas em vídeo&#10;Certificado de conclusão&#10;Grupo de alunos no WhatsApp">${esc(p.benefits || "")}</textarea></label>
+            <div class="sect">Depoimentos <em class="muted">(até 6)</em></div>
+            <p class="small muted" style="margin:-4px 0 10px">Usa só depoimentos reais, com autorização da pessoa. Resultados inventados podem bloquear os teus anúncios.</p>
+            <div class="rep" data-rep="tst">${(p.testimonials || []).map(tstRow).join("")}</div>
+            <button type="button" class="btn sm" data-rep-add="tst">${ic("plus")} Adicionar depoimento</button>
+            <div class="sect" style="margin-top:18px">Perguntas frequentes <em class="muted">(até 8)</em></div>
+            <div class="rep" data-rep="faq">${(p.faq || []).map(faqRow).join("")}</div>
+            <button type="button" class="btn sm" data-rep-add="faq">${ic("plus")} Adicionar pergunta</button>
           </div>
         </section>
         <section class="card pe-sec" id="pe-entrega"><h2>Entrega</h2>
@@ -1094,6 +1125,15 @@
           <label class="f"><span>Instruções no e-mail de acesso <em class="muted">(opcional)</em></span><textarea class="in" name="delivery_note" maxlength="1500" rows="3" placeholder="Ex.: Entra no grupo do Telegram com este link… / A secretária vai ligar-te para marcar.">${esc(p.delivery_note || "")}</textarea></label>
           ${p.id && delivery === "area" ? `<a class="btn sm dark" href="#/conteudo/${p.id}">${ic("play")} Gerir aulas (${p.lessons || 0})</a>` : ""}
         </section>
+        ${ck ? `<section class="card pe-sec" id="pe-ofertas"><h2>Order bumps e upsell</h2>
+          <div class="sect">Order bumps <em class="muted">(até 3, aparecem no checkout com uma caixa para marcar)</em></div>
+          ${others.length ? `<div class="rep" data-rep="bump">${(ccfg.bumps || []).map(bumpRow).join("")}</div>
+          <button type="button" class="btn sm" data-act="addBumpRow">${ic("plus")} Adicionar order bump</button>` : `<p class="small muted">Cria outro produto (por ex. um e-book ou uma aula extra) para o poderes oferecer aqui.</p>`}
+          <div class="sect" style="margin-top:20px">Upsell <em class="muted">(depois de o cliente enviar o comprovativo)</em></div>
+          <label class="f"><span>Oferecer a seguir</span><select class="in" name="upsell_product_id">${popt(ccfg.upsell_product_id, "Nenhum: o cliente fica na página de confirmação")}</select><small>O cliente vai para a página de vendas desse produto, com a mensagem "uma oferta só para ti".</small></label>
+          <div data-show="down"><label class="f"><span>Se recusar, oferecer (downsell)</span><select class="in" name="downsell_product_id">${popt(ccfg.downsell_product_id, "Nenhum")}</select><small>Uma opção mais barata, para quem disse "Não, obrigado".</small></label></div>
+          <details class="drop-link"${ccfg.redirect_url ? " open" : ""}><summary>Usar uma página minha em vez disso</summary><input class="in" name="redirect_url" value="${esc(ccfg.redirect_url || "")}" placeholder="Ex.: /upsell ou https://…"><small class="muted">Se preencheres, tem prioridade sobre o upsell acima.</small></details>
+        </section>` : ""}
         <section class="card pe-sec" id="pe-afiliados"><h2>Afiliados</h2>
           <label class="check"><input type="checkbox" name="marketplace" ${p.marketplace ? "checked" : ""}> Mostrar no Mercado MidasPay para afiliados venderem</label>
           <label class="f" data-show="mk"><span>Comissão dos afiliados neste produto</span><div class="pfx"><input class="in" name="aff_pct" type="number" min="0" max="90" value="${p.aff_pct || ""}" placeholder="Ex.: 40"><span>%</span></div><small id="affHint">Vazio = a comissão padrão das Definições.</small></label>
@@ -1112,11 +1152,14 @@
       </div><p class="muted small">Assim aparece no Mercado e na página de vendas.</p></aside>
       </div>`;
     const f = document.getElementById("pform");
+    window.__bumpRow = () => bumpRow();
+    if (jump && document.getElementById("pe-" + jump)) setTimeout(() => document.getElementById("pe-" + jump).scrollIntoView({ block: "start" }), 60);
     let dirty = false;
     const sync = () => {
       const d = (f.querySelector('[name="delivery"]:checked') || {}).value;
       f.querySelector('[data-show="link"]').hidden = d !== "link";
       f.querySelector('[data-show="mk"]').hidden = !f.marketplace.checked;
+      if (f.upsell_product_id) f.querySelector('[data-show="down"]').hidden = !f.upsell_product_id.value;
       const own = f.querySelector('[name="sp_mode"]:checked').value === "own";
       f.querySelector('[data-sp="own"]').hidden = !own; f.querySelector('[data-sp="auto"]').hidden = own;
       const price = Number(f.price.value) || 0;
@@ -1160,8 +1203,21 @@
         const body = { id: p.id, name: f.name.value, price: Number(f.price.value), description: f.description.value, image_url: f.image_url.value, delivery_url: f.delivery_url.value, delivery_note: f.delivery_note.value,
           active: f.active.checked, type: f.type.value, delivery: f.delivery.value, marketplace: f.marketplace.checked, aff_pct: Number(f.aff_pct.value) || 0, guarantee_days: Number(f.guarantee_days.value),
           sales_url: own ? f.sales_url.value.trim() : "", headline: f.headline.value, benefits: f.benefits.value,
-          gallery: [...f.querySelectorAll('[name="gallery"]')].map((i) => i.value).filter(Boolean) };
+          gallery: [...f.querySelectorAll('[name="gallery"]')].map((i) => i.value).filter(Boolean),
+          testimonials: [...f.querySelectorAll('[data-rep="tst"] .rep-row')].map((r) => ({ name: r.querySelector('[name="t_name"]').value, result: r.querySelector('[name="t_result"]').value, text: r.querySelector('[name="t_text"]').value, photo: r.querySelector('[name="t_photo"]').value })).filter((t) => t.name.trim() || t.text.trim()),
+          faq: [...f.querySelectorAll('[data-rep="faq"] .rep-row')].map((r) => ({ q: r.querySelector('[name="f_q"]').value, a: r.querySelector('[name="f_a"]').value })).filter((x) => x.q.trim() || x.a.trim()) };
+        if (body.testimonials.some((t) => !t.name.trim() || !t.text.trim())) throw new Error("Cada depoimento precisa do nome e do texto.");
+        if (body.faq.some((x) => !x.q.trim() || !x.a.trim())) throw new Error("Cada pergunta precisa da resposta.");
+        let ckBody = null;
+        if (ck) {
+          const bumps = [...f.querySelectorAll('[data-rep="bump"] .rep-row')].map((r) => ({ product_id: Number(r.querySelector('[name="b_product"]').value), title: r.querySelector('[name="b_title"]').value,
+            description: r.querySelector('[name="b_desc"]').value, price: Number(r.querySelector('[name="b_price"]').value) || 0, image_url: r.querySelector('[name="b_image"]').value, active: r.querySelector('[name="b_active"]').checked }));
+          if (new Set(bumps.map((b) => b.product_id)).size < bumps.length) throw new Error("Há um order bump repetido.");
+          ckBody = { id: ck.id, slug: ck.slug, product_id: ck.product_id, active: ck.active, config: Object.assign({}, ccfg, { bumps,
+            upsell_product_id: Number(f.upsell_product_id.value) || 0, downsell_product_id: Number(f.downsell_product_id.value) || 0, redirect_url: f.redirect_url.value.trim() }) };
+        }
         const row = await api("product_save", body);
+        if (ckBody) await api("checkout_save", ckBody);
         dirty = false; cache.products = null;
         toast(isNew ? "Produto criado, com checkout e página de vendas ✨" : "Produto guardado");
         refreshMe();
@@ -1170,6 +1226,18 @@
         else route();
       } catch (x) { toast(x.message, true); btns.forEach((b) => (b.disabled = false)); }
     });
+  }
+  function tstRow(t = {}) {
+    return `<div class="rep-row tst"><div class="tst-ph">${imgPick("t_photo", t.photo || "", true)}</div><div class="tst-f">
+      <div class="grid g2 form2"><label class="f"><span>Nome</span><input class="in" name="t_name" maxlength="60" value="${esc(t.name || "")}" placeholder="Ex.: Ana, Luanda"></label>
+      <label class="f"><span>Destaque <em class="muted">(opcional)</em></span><input class="in" name="t_result" maxlength="50" value="${esc(t.result || "")}" placeholder="Ex.: Cliente desde 2025"></label></div>
+      <label class="f"><span>Depoimento</span><textarea class="in" name="t_text" maxlength="400" rows="3" placeholder="O que a pessoa disse, com as palavras dela.">${esc(t.text || "")}</textarea></label></div>
+      <button type="button" class="rep-x" data-rep-rm aria-label="Remover">${ic("x")}</button></div>`;
+  }
+  function faqRow(x = {}) {
+    return `<div class="rep-row"><div class="rep-f"><label class="f"><span>Pergunta</span><input class="in" name="f_q" maxlength="160" value="${esc(x.q || "")}" placeholder="Ex.: Como recebo o acesso?"></label>
+      <label class="f"><span>Resposta</span><textarea class="in" name="f_a" maxlength="800" rows="2" placeholder="Ex.: Logo que o pagamento é confirmado, recebes o acesso no teu e-mail.">${esc(x.a || "")}</textarea></label></div>
+      <button type="button" class="rep-x" data-rep-rm aria-label="Remover">${ic("x")}</button></div>`;
   }
   // Imagens: tocar/arrastar para enviar (comprimidas no navegador); o link fica como alternativa
   function imgPick(name, val, square) {
@@ -1226,7 +1294,7 @@
               <button type="button" class="switch${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="Ligar ou desligar este order bump" data-bump-toggle="${c.id}:${i}:${on ? 0 : 1}"><i></i></button></div>`;
           }).join("")}</div>` : ""}
           <div class="linkbox"><code>${esc(origin)}/c/${esc(c.slug)}</code><a class="btn sm" href="/c/${esc(c.slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc(origin)}/c/${esc(c.slug)}">Copiar</button></div>
-          <div class="row" style="margin-top:12px"><button class="btn sm dark" data-edit-checkout="${c.id}">Personalizar</button></div>
+          <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn sm dark" data-edit-checkout="${c.id}">Personalizar</button><a class="btn sm" href="#/produtos/${c.product_id}#ofertas">${ic("plus")} Order bumps e upsell</a></div>
         </section>`;
       }).join("") || `<div class="card empty"><b>Ainda sem checkouts</b>Cria um produto primeiro.</div>`}</div>`;
   }
@@ -1270,7 +1338,8 @@
       }));
       await api("checkout_save", { id: c.id, slug: f.slug.value, product_id: Number(f.product_id.value), active: f.active.checked, config: {
         banner_url: f.banner_url.value, title: f.title.value, subtitle: f.subtitle.value, cta_text: f.cta_text.value, guarantee_days: Number(f.guarantee_days.value),
-        footer_note: f.footer_note.value, ask_email: f.ask_email.checked, redirect_url: f.redirect_url.value, bumps, badges: cfg.badges || [] } });
+        footer_note: f.footer_note.value, ask_email: f.ask_email.checked, redirect_url: f.redirect_url.value, bumps, badges: cfg.badges || [],
+        upsell_product_id: cfg.upsell_product_id || 0, downsell_product_id: cfg.downsell_product_id || 0, coupons: cfg.coupons, accent: cfg.accent } });
       toast("Checkout guardado");
       route();
     }, c.id ? `<button type="button" class="btn red" data-act="delCheckout" data-id="${c.id}">Apagar</button>` : "");
@@ -2035,6 +2104,14 @@
 
   // ---------- Plataforma (administração MidasPay) ----------
   const PTABS = [["resumo", "Resumo"], ["confirmar", "Confirmar pagamentos"], ["produtores", "Produtores"], ["saques", "Levantamentos"], ["config", "Taxas e pagamentos"]];
+  async function paintFiles() {
+    const box = document.getElementById("filesCard"); if (!box) return;
+    const r = await api("plat_files");
+    box.innerHTML = `<h2>Armazenamento de imagens</h2>` + (!r.blob
+      ? `<p class="muted">As imagens ainda ficam na base de dados, o que a torna mais lenta. Liga o <b>Vercel Blob</b> ao projeto (Vercel → Storage → Blob) e volta a publicar.</p>`
+      : r.left ? `<p class="muted">As imagens novas já vão para o Vercel Blob. Ainda há <b>${r.left}</b> imagens antigas (${String(r.mb).replace(".", ",")} MB) na base de dados.</p><button class="btn gold" data-act="moveFiles">Passar as imagens antigas para o Blob</button>`
+      : `<p class="muted">${ic("check")} Todas as imagens estão no Vercel Blob, servidas por uma rede de entrega rápida.</p>`);
+  }
   async function pagePlatform(tab) {
     tab = PTABS.some((t) => t[0] === tab) ? tab : "resumo";
     const head = top("Plataforma MidasPay", "A administração do reino: pagamentos, produtores, levantamentos e taxas") +
@@ -2056,7 +2133,9 @@
           <div class="linkbox"><code>${esc(origin)}/pay</code><span class="small muted">Página da MidasPay + criar conta</span><button class="btn sm" data-copy="${esc(origin)}/pay">Copiar</button></div>
           <div class="linkbox"><code>${esc(origin)}/mercado</code><span class="small muted">Mercado de afiliados</span><button class="btn sm" data-copy="${esc(origin)}/mercado">Copiar</button></div>
           <div class="linkbox"><code>${esc(origin)}/aluno</code><span class="small muted">Área do aluno</span><button class="btn sm" data-copy="${esc(origin)}/aluno">Copiar</button></div>
-        </section>`;
+        </section>
+        <section class="card" style="margin-top:14px" id="filesCard"><h2>Armazenamento de imagens</h2><p class="muted small">A verificar…</p></section>`;
+      paintFiles();
     } else if (tab === "confirmar") {
       const r = await api("orders", undefined, "&scope=all&status=review");
       const p = await api("orders", undefined, "&scope=all&status=pending");
@@ -2249,7 +2328,7 @@
   });
   document.addEventListener("input", (e) => {
     const det = e.target.closest && e.target.closest(".drop-link");
-    if (det) dropShow(det.previousElementSibling, e.target.value.trim());
+    if (det && det.previousElementSibling && det.previousElementSibling.hasAttribute("data-drop")) dropShow(det.previousElementSibling, e.target.value.trim());
     if (e.target.matches && e.target.matches("[data-psearch]")) { pSearch = e.target.value; paintProducts(); }
   });
   document.addEventListener("click", (e) => {
@@ -2262,9 +2341,43 @@
     }
     const gx = e.target.closest("[data-gal-rm]");
     if (gx) { const gal = gx.closest("[data-gal]"); gx.closest(".gal-t").remove(); gal.querySelector(".gal-add").hidden = false; gal.dispatchEvent(new CustomEvent("imgchange", { bubbles: true })); return; }
+    const ra = e.target.closest("[data-rep-add]");
+    if (ra) {
+      const k = ra.dataset.repAdd, box = document.querySelector(`[data-rep="${k}"]`), max = k === "tst" ? 6 : 8;
+      if (box.children.length >= max) return toast(`Máximo de ${max}.`, true);
+      box.insertAdjacentHTML("beforeend", k === "tst" ? tstRow() : faqRow());
+      const first = box.lastElementChild.querySelector("input:not([type=file]),textarea"); if (first) first.focus();
+      box.dispatchEvent(new Event("input", { bubbles: true })); return;
+    }
+    const rr = e.target.closest("[data-rep-rm]");
+    if (rr) { const f = rr.closest("form"); rr.closest(".rep-row").remove(); if (f) f.dispatchEvent(new Event("input")); return; }
     const pf = e.target.closest("[data-pfilter]");
     if (pf) { pFilter = pf.dataset.pfilter; document.querySelectorAll("[data-pfilter]").forEach((b) => b.classList.toggle("on", b === pf)); paintProducts(); return; }
     document.querySelectorAll("details.pc-more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
+  // Ordenar produtos: setas (telemóvel) e arrastar (computador)
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mv]"); if (!b) return;
+    const list = cache.products || [], id = Number(b.closest("[data-pid]").dataset.pid), i = list.findIndex((p) => p.id === id), j = i + Number(b.dataset.mv);
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]]; paintProducts();
+    const again = document.querySelector(`[data-pid="${id}"] [data-mv="${b.dataset.mv}"]`); if (again && !again.disabled) again.focus();
+  });
+  let dragId = null;
+  document.addEventListener("dragstart", (e) => { const c = e.target.closest && e.target.closest(".ps"); if (c) { dragId = Number(c.dataset.pid); c.classList.add("dragging"); } });
+  document.addEventListener("dragend", (e) => {
+    const c = e.target.closest && e.target.closest(".ps"); if (!c) return;
+    c.classList.remove("dragging"); dragId = null;
+    const order = [...document.querySelectorAll("#pgrid .ps")].map((x) => Number(x.dataset.pid));
+    cache.products = order.map((id) => cache.products.find((p) => p.id === id));
+    paintProducts();
+  });
+  document.addEventListener("dragover", (e) => {
+    const c = e.target.closest && e.target.closest(".ps"); if (!c || dragId === null) return;
+    e.preventDefault();
+    const src = document.querySelector(`#pgrid [data-pid="${dragId}"]`); if (!src || src === c) return;
+    const r = c.getBoundingClientRect(), after = (e.clientY - r.top) / r.height > 0.5;
+    c.parentNode.insertBefore(src, after ? c.nextSibling : c);
   });
   ["dragenter", "dragover"].forEach((ev) => document.addEventListener(ev, (e) => {
     const z = e.target.closest && e.target.closest("[data-drop],[data-gal]"); if (!z) return;
@@ -2296,6 +2409,21 @@
       else if (d.ofilter !== undefined) { orderFilter = d.ofilter; pageOrders(); }
       else if (d.copy) copy(d.copy);
       else if (d.act === "newProduct") location.hash = "#/produtos/novo";
+      else if (d.act === "addBumpRow") {
+        const box = document.querySelector('[data-rep="bump"]');
+        if (box.children.length >= 3) return toast("Máximo de 3 order bumps por checkout.", true);
+        const tpl = document.createElement("div"); tpl.innerHTML = window.__bumpRow();
+        box.appendChild(tpl.firstElementChild); box.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      else if (d.act === "sortOn") { pSorting = true; pFilter = "all"; pSearch = ""; document.querySelectorAll("[data-pfilter]").forEach((b) => b.classList.toggle("on", b.dataset.pfilter === "all")); const ps = document.querySelector("[data-psearch]"); if (ps) ps.value = ""; paintProducts(); }
+      else if (d.act === "sortCancel") { pSorting = false; cache.products = null; route(); }
+      else if (d.act === "sortSave") { await api("product_order", { ids: (cache.products || []).map((p) => p.id) }); pSorting = false; toast("Ordem guardada"); paintProducts(); }
+      else if (d.act === "moveFiles") {
+        t.disabled = true;
+        let left = 1, total = 0;
+        while (left) { t.textContent = `A passar… ${total} feitas`; const r = await api("plat_files", {}); total += r.moved; left = r.moved ? r.left : 0; }
+        toast(`${total} imagens passadas para o Blob`); paintFiles();
+      }
       else if (d.act === "dupProduct") { const r = await api("product_duplicate", { id: Number(d.id) }); cache.products = null; toast("Produto duplicado. Está inativo até o reveres."); location.hash = "#/produtos/" + r.id; }
       else if (d.act === "reload") { cache = {}; route(); }
       else if (d.editProduct) location.hash = "#/produtos/" + d.editProduct;

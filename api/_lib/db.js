@@ -130,7 +130,7 @@ function DEFAULT_SETTINGS_RECOVERY() {
   return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
 }
 
-const SCHEMA_V = 10;
+const SCHEMA_V = 11;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -245,6 +245,9 @@ async function migrate(run) {
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS headline TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS benefits TEXT NOT NULL DEFAULT ''`,
     `ALTER TABLE products ADD COLUMN IF NOT EXISTS gallery JSONB NOT NULL DEFAULT '[]'::jsonb`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS testimonials JSONB NOT NULL DEFAULT '[]'::jsonb`,
+    `ALTER TABLE products ADD COLUMN IF NOT EXISTS faq JSONB NOT NULL DEFAULT '[]'::jsonb`,
     `ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
     `ALTER TABLE orders ADD COLUMN IF NOT EXISTS producer_id INTEGER NOT NULL DEFAULT 1`,
     `ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount INTEGER NOT NULL DEFAULT 0`,

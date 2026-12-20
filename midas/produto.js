@@ -19,7 +19,12 @@
     const imgs = [p.image_url, ...(p.gallery || [])].filter(Boolean);
     const buy = go(p.checkout);
     const guarantee = p.guarantee_days > 0 ? `<div class="pp-g"><span class="pp-shield" aria-hidden="true">✓</span><span><b>Garantia de ${p.guarantee_days} dias</b>Se não ficares satisfeito dentro deste prazo, pedes o reembolso.</span></div>` : "";
-    app.innerHTML = `
+    const sp = new URLSearchParams(location.search), offer = sp.get("oferta");
+    let no = sp.get("nao") || "";
+    if (!/^\/(?!\/)/.test(no)) no = "/aluno";
+    const offerBar = offer ? `<div class="pp-offer"><b>${offer === "2" ? "Espera, temos uma opção mais leve para ti" : "O teu pedido está feito. Antes de ires, uma oferta só para ti"}</b>
+      <span>Esta oferta aparece só agora, depois da tua compra.</span><a href="${esc(no)}">Não, obrigado</a></div>` : "";
+    app.innerHTML = offerBar + `
       <section class="pp-hero">
         <div class="pp-media">
           ${imgs.length ? `<div class="pp-cover"><img id="cover" src="${esc(imgs[0])}" alt="${esc(p.name)}" width="800" height="800"></div>` : `<div class="pp-cover pp-ph" aria-hidden="true">${esc(p.name.slice(0, 1))}</div>`}
@@ -37,7 +42,10 @@
       </section>
       ${p.description ? `<section class="pp-sec"><h2>Sobre o produto</h2><p class="pp-desc">${esc(p.description).replace(/\n/g, "<br>")}</p></section>` : ""}
       ${(p.benefits || []).length ? `<section class="pp-sec"><h2>O que vais receber</h2><ul class="pp-ben">${p.benefits.map((b) => `<li>${esc(b)}</li>`).join("")}</ul></section>` : ""}
+      ${(p.testimonials || []).length ? `<section class="pp-sec pp-wide"><h2>O que dizem os clientes</h2><div class="pp-tst">${p.testimonials.map((t) => `<figure>
+        <blockquote>“${esc(t.text)}”</blockquote><figcaption>${t.photo ? `<img src="${esc(t.photo)}" alt="" loading="lazy" width="44" height="44">` : `<span class="pp-av">${esc(t.name.slice(0, 1))}</span>`}<span><b>${esc(t.name)}</b>${t.result ? `<small>${esc(t.result)}</small>` : ""}</span></figcaption></figure>`).join("")}</div></section>` : ""}
       ${guarantee ? `<section class="pp-sec">${guarantee}</section>` : ""}
+      ${(p.faq || []).length ? `<section class="pp-sec"><h2>Perguntas frequentes</h2><div class="pp-faq">${p.faq.map((x, i) => `<details${i ? "" : " open"}><summary>${esc(x.q)}</summary><p>${esc(x.a).replace(/\n/g, "<br>")}</p></details>`).join("")}</div></section>` : ""}
       <section class="pp-sec pp-final">
         <h2>${esc(p.name)}</h2>
         <div class="pp-price center"><strong>${kz(p.price)}</strong></div>

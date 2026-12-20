@@ -68,6 +68,20 @@ export default wrap(async (req, res) => {
     const { c, cfg, bumps } = r;
     q(`UPDATE checkouts SET visits = visits + 1 WHERE id = $1`, [c.id]).catch(() => {});
     const s = await producerSettings(c.producer_id);
+    const offerPage = async (id) => {
+      if (!id) return "";
+      const r = await one(`SELECT p.sales_url, (SELECT k.slug FROM checkouts k WHERE k.product_id = p.id AND k.active ORDER BY k.id LIMIT 1) AS slug
+        FROM products p WHERE p.id = $1 AND p.producer_id = $2 AND p.active AND p.price > 0`, [id, c.producer_id]);
+      return r ? (r.sales_url || (r.slug ? `/p/${r.slug}` : "")) : "";
+    };
+    let redirect = cfg.redirect_url || "";
+    if (!redirect && cfg.upsell_product_id) {
+      const up = await offerPage(cfg.upsell_product_id);
+      if (up) {
+        const down = await offerPage(cfg.downsell_product_id);
+        redirect = up + (up.includes("?") ? "&" : "?") + "oferta=1" + (down ? "&nao=" + encodeURIComponent(down.includes("?") ? down + "&oferta=2" : down + "?oferta=2") : "");
+      }
+    }
     const hasCoupons = cfg.coupons !== false && !!(await one(`SELECT 1 FROM coupons WHERE producer_id = $1 AND active LIMIT 1`, [c.producer_id]));
     return send(res, 200, {
       slug: c.slug,
@@ -79,7 +93,7 @@ export default wrap(async (req, res) => {
         badges: Array.isArray(cfg.badges) ? cfg.badges.slice(0, 4) : [],
         guarantee_days: Number(cfg.guarantee_days) || 0,
         cta_text: cfg.cta_text || "Gerar a minha referência",
-        redirect_url: cfg.redirect_url || "",
+        redirect_url: redirect,
         footer_note: cfg.footer_note || "",
         ask_email: cfg.ask_email !== false,
         accent: cfg.accent || "",
@@ -354,7 +368,7 @@ export default wrap(async (req, res) => {
 
   // Página de vendas automática de um produto (/p/:slug do checkout)
   if (a === "product_page" && req.method === "GET") {
-    const p = await one(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.gallery, p.headline, p.benefits, p.guarantee_days, p.type, p.sales_url,
+    const p = await one(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.gallery, p.headline, p.benefits, p.guarantee_days, p.type, p.sales_url, p.testimonials, p.faq,
         c.slug, c.producer_id, COALESCE(NULLIF(pr.business_name,''), pr.name) AS seller, pr.status AS pr_status
       FROM checkouts c JOIN products p ON p.id = c.product_id LEFT JOIN producers pr ON pr.id = c.producer_id
       WHERE c.slug = $1 AND c.active AND p.active`, [String(qs.slug || "").toLowerCase().slice(0, 80)]);
@@ -366,6 +380,7 @@ export default wrap(async (req, res) => {
       headline: p.headline, benefits: String(p.benefits || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12),
       guarantee_days: p.guarantee_days, type: p.type, checkout: "/c/" + p.slug, seller: p.seller || s.business_name || "",
       whatsapp: s.support_whatsapp || "",
+      testimonials: Array.isArray(p.testimonials) ? p.testimonials : [], faq: Array.isArray(p.faq) ? p.faq : [],
     });
   }
 
@@ -374,6 +389,10 @@ export default wrap(async (req, res) => {
     if (!id.startsWith("pub_")) return fail(res, 404, "Ficheiro não encontrado.");
     const f = await one(`SELECT mime, data FROM files WHERE id = $1`, [id]);
     if (!f) return fail(res, 404, "Ficheiro não encontrado.");
+    if (f.mime.startsWith("moved:")) {
+      res.statusCode = 301; res.setHeader("Location", f.mime.slice(6)); res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      return res.end();
+    }
     res.statusCode = 200;
     res.setHeader("Content-Type", f.mime);
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");

@@ -10,6 +10,7 @@ import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail } from ".
 import { capi, adAccountInfo, insights, entityStatus, setEntityStatus, utmParts } from "./_lib/meta.js";
 const dstr = (d) => d.toISOString().slice(0, 10);
 import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
+import { saveImage, moveOldImages, blobOn } from "./_lib/files.js";
 import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
 import { courseForProduct, courseTree, ytId } from "./_lib/courses.js";
 
@@ -55,6 +56,8 @@ function cleanCheckoutConfig(cfg = {}) {
     ask_email: cfg.ask_email !== false,
     coupons: cfg.coupons !== false,
     accent: /^#[0-9a-f]{6}$/i.test(cfg.accent || "") ? cfg.accent : "",
+    upsell_product_id: Number(cfg.upsell_product_id) || 0,
+    downsell_product_id: Number(cfg.upsell_product_id) ? Number(cfg.downsell_product_id) || 0 : 0,
     bumps: (Array.isArray(cfg.bumps) ? cfg.bumps : []).slice(0, 3).map((b) => ({
       product_id: Number(b.product_id) || 0,
       title: clean(b.title, 80),
@@ -572,7 +575,7 @@ export default wrap(async (req, res) => {
         (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id=l.module_id JOIN m_courses c ON c.id=m.course_id WHERE (c.config->>'product_id')::int = p.id) AS lessons,
         (SELECT slug FROM checkouts ck WHERE ck.product_id = p.id ORDER BY ck.id LIMIT 1) AS ck_slug,
         COALESCE((SELECT SUM(visits)::int FROM checkouts ck WHERE ck.product_id = p.id), 0) AS visits
-      FROM products p WHERE p.producer_id = $1 ORDER BY p.id`, [P]);
+      FROM products p WHERE p.producer_id = $1 ORDER BY p.position, p.id`, [P]);
     return send(res, 200, rows.map((r) => ({ ...r, revenue: Number(r.revenue) })));
   }
   if (a === "product_save" && M === "POST") {
@@ -584,16 +587,19 @@ export default wrap(async (req, res) => {
     const vals = [name, clean(b.description, 600), Math.max(0, Math.round(Number(b.price) || 0)), safeUrl(b.image_url), safeUrl(b.delivery_url), clean(b.delivery_note, 1500), b.active !== false,
       type, delivery, !!b.marketplace, Math.max(0, Math.min(90, Math.round(Number(b.aff_pct) || 0))), Math.max(0, Math.min(365, Math.round(Number(b.guarantee_days ?? 7)))), clean(b.category, 40),
       safeUrl(b.sales_url), clean(b.headline, 160), String(b.benefits ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, 1500),
-      JSON.stringify((Array.isArray(b.gallery) ? b.gallery : []).map(safeUrl).filter(Boolean).slice(0, 6))];
+      JSON.stringify((Array.isArray(b.gallery) ? b.gallery : []).map(safeUrl).filter(Boolean).slice(0, 6)),
+      JSON.stringify((Array.isArray(b.testimonials) ? b.testimonials : []).map((t) => ({ name: clean(t && t.name, 60), text: clean(t && t.text, 400), result: clean(t && t.result, 50), photo: safeUrl(t && t.photo) })).filter((t) => t.name && t.text).slice(0, 6)),
+      JSON.stringify((Array.isArray(b.faq) ? b.faq : []).map((x) => ({ q: clean(x && x.q, 160), a: String((x && x.a) ?? "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, 800) })).filter((x) => x.q && x.a).slice(0, 8))];
     let row;
     if (b.id) {
       await ownProduct(b.id);
       [row] = await q(`UPDATE products SET name=$1, description=$2, price=$3, image_url=$4, delivery_url=$5, delivery_note=$6, active=$7, type=$8, delivery=$9, marketplace=$10, aff_pct=$11, guarantee_days=$12, category=$13,
-        sales_url=$14, headline=$15, benefits=$16, gallery=$17::text::jsonb
-        WHERE id=$18 AND producer_id=$19 RETURNING *`, [...vals, b.id, P]);
+        sales_url=$14, headline=$15, benefits=$16, gallery=$17::text::jsonb, testimonials=$18::text::jsonb, faq=$19::text::jsonb
+        WHERE id=$20 AND producer_id=$21 RETURNING *`, [...vals, b.id, P]);
     } else {
-      [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, sales_url, headline, benefits, gallery, producer_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::text::jsonb,$18) RETURNING *`, [...vals, P]);
+      [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, sales_url, headline, benefits, gallery, testimonials, faq, position, producer_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::text::jsonb,$18::text::jsonb,$19::text::jsonb,
+          (SELECT COALESCE(MAX(position), 0) + 1 FROM products WHERE producer_id = $20),$20) RETURNING *`, [...vals, P]);
       // Cria logo um checkout para o produto novo (exceto produtos só para order bump)
       if (!b.no_checkout) {
         let slug = slugify(name) || "produto";
@@ -605,11 +611,18 @@ export default wrap(async (req, res) => {
     if (row.delivery === "area") await courseForProduct(row.id, { create: true, producerId: P, title: row.name });
     return send(res, 200, row);
   }
+  if (a === "product_order" && M === "POST") {
+    const b = await readJson(req);
+    const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Number.isInteger).slice(0, 500);
+    if (!ids.length) return fail(res, 400, "Ordem vazia.");
+    await q(`UPDATE products p SET position = o.ord FROM unnest($1::int[]) WITH ORDINALITY AS o(id, ord) WHERE p.id = o.id AND p.producer_id = $2`, ["{" + ids.join(",") + "}", P]);
+    return send(res, 200, { ok: true });
+  }
   if (a === "product_duplicate" && M === "POST") {
     const b = await readJson(req);
     const src = await ownProduct(b.id);
-    const [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, sales_url, headline, benefits, gallery, pixels, producer_id)
-      SELECT left(name || ' (cópia)', 120), description, price, image_url, delivery_url, delivery_note, false, type, delivery, false, aff_pct, guarantee_days, category, '', headline, benefits, gallery, pixels, producer_id
+    const [row] = await q(`INSERT INTO products (name, description, price, image_url, delivery_url, delivery_note, active, type, delivery, marketplace, aff_pct, guarantee_days, category, sales_url, headline, benefits, gallery, testimonials, faq, position, pixels, producer_id)
+      SELECT left(name || ' (cópia)', 120), description, price, image_url, delivery_url, delivery_note, false, type, delivery, false, aff_pct, guarantee_days, category, '', headline, benefits, gallery, testimonials, faq, position, pixels, producer_id
         FROM products WHERE id = $1 AND producer_id = $2 RETURNING *`, [src.id, P]);
     const ck = await one(`SELECT config FROM checkouts WHERE product_id = $1 ORDER BY id LIMIT 1`, [src.id]);
     let slug = (slugify(row.name) || "produto") + "-" + row.id;
@@ -764,6 +777,9 @@ export default wrap(async (req, res) => {
     if (cfg0.bumps.length) {
       const mine = new Set((await q(`SELECT id FROM products WHERE producer_id = $1`, [P])).map((r) => r.id));
       cfg0.bumps = cfg0.bumps.filter((x) => mine.has(x.product_id));
+    }
+    for (const k of ["upsell_product_id", "downsell_product_id"]) {
+      if (cfg0[k] && !(await one(`SELECT 1 FROM products WHERE id = $1 AND producer_id = $2`, [cfg0[k], P]))) cfg0[k] = 0;
     }
     const cfg = JSON.stringify(cfg0);
     let row;
@@ -927,14 +943,17 @@ export default wrap(async (req, res) => {
     const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
     if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) return fail(res, 415, "Envia uma imagem JPG, PNG, WEBP ou GIF.");
     const data = await readRaw(req);
-    const id = "pub_" + rid(12);
-    await q(`INSERT INTO files (id, mime, data, size) VALUES ($1,$2,$3,$4)`, [id, mime, data.toString("base64"), data.length]);
-    return send(res, 200, { url: `/api/p?a=file&id=${id}` });
+    return send(res, 200, { url: await saveImage(data, mime, "p" + P) });
   }
 
   // ======================================================================
   // ---------- Plataforma (só a conta-dona) ----------
   if (a && a.startsWith("plat_")) ownerOnly();
+  if (a === "plat_files" && M === "POST") return send(res, 200, await moveOldImages(15));
+  if (a === "plat_files") {
+    const [{ n, mb }] = await q(`SELECT COUNT(*)::int AS n, COALESCE(ROUND(SUM(size)/1048576.0, 1), 0)::float AS mb FROM files WHERE id LIKE 'pub\\_%' AND mime NOT LIKE 'moved:%'`);
+    return send(res, 200, { blob: blobOn(), left: n, mb });
+  }
   if (a === "plat_overview") {
     await expireOld();
     syncProxyPay(req).catch(() => {});

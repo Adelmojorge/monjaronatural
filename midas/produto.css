@@ -57,3 +57,23 @@
   .pp-sec{margin-top:40px}
 }
 @media (prefers-reduced-motion:reduce){.pp-load i{animation:none}.pp-bar{transition:none}}
+.pp-wide{max-width:1000px}
+.pp-tst{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.pp-tst figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.pp-tst blockquote{margin:0;font-size:16px;line-height:1.6;color:var(--ink2)}
+.pp-tst figcaption{display:flex;align-items:center;gap:12px}
+.pp-tst img,.pp-av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
+.pp-av{display:grid;place-items:center;background:#FBF0D2;color:var(--gold-d);font-weight:800}
+.pp-tst figcaption span{display:flex;flex-direction:column}
+.pp-tst small{color:var(--muted)}
+.pp-faq{display:grid;gap:10px}
+.pp-faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 18px}
+.pp-faq summary{cursor:pointer;list-style:none;font-weight:800;font-size:16px;padding:16px 28px 16px 0;position:relative}
+.pp-faq summary::-webkit-details-marker{display:none}
+.pp-faq summary::after{content:"+";position:absolute;right:0;top:12px;font-size:22px;color:var(--gold-d)}
+.pp-faq details[open] summary::after{content:"–"}
+.pp-faq p{margin:0 0 16px;color:var(--ink2);line-height:1.6}
+.pp-offer{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;background:#16110B;color:#F7EFDD;border-radius:18px;padding:18px 18px 14px;margin-bottom:26px}
+.pp-offer b{font-size:19px;color:#F2D27A}
+.pp-offer span{color:#CFC3A8;font-size:14px}
+.pp-offer a{margin-top:6px;color:#A89C83;font-size:13.5px}
