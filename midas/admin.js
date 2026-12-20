@@ -120,6 +120,17 @@
   }
   fit(); addEventListener("resize", fit);
 
+  // Cartões do saldo: tocar num cartão de trás trá-lo para a frente
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest(".wstack .bcard");
+    if (!c) return;
+    const cur = Number(c.dataset.pos);
+    if (cur === 0) return;
+    const stack = c.parentNode;
+    stack.querySelectorAll(".bcard").forEach((x) => { const p = Number(x.dataset.pos); if (p < cur) x.dataset.pos = p + 1; });
+    c.dataset.pos = 0;
+  });
+
   // Chip EMV e símbolo sem contacto dos cartões do saldo
   const EMV = `<svg viewBox="0 0 50 38" aria-hidden="true"><defs><linearGradient id="emvG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".45" stop-color="#E2B04A"/><stop offset=".75" stop-color="#B98522"/><stop offset="1" stop-color="#F3D27D"/></linearGradient></defs><rect x=".6" y=".6" width="48.8" height="36.8" rx="7" fill="url(#emvG)" stroke="#6E4A10" stroke-opacity=".55" stroke-width="1.2"/><g fill="none" stroke="#6B4510" stroke-opacity=".55" stroke-width="1.1"><path d="M0 12.5h15M0 25.5h15M35 12.5h15M35 25.5h15M15 0v38M35 0v38M25 0v7M25 31v7"/><rect x="15" y="7" width="20" height="24" rx="4.5"/></g></svg>`;
   const NFC = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 8.5a5 5 0 0 1 0 7"/><path d="M10 6a9 9 0 0 1 0 12"/><path d="M13.5 3.5a13 13 0 0 1 0 17"/></svg>`;
@@ -660,16 +671,16 @@
         </section>
         <aside class="card wallet db-wallet">
           <div class="cardh"><h2>O teu saldo</h2><a class="btn sm" href="#/financeiro">${ic("plus")} IBAN</a></div>
-          <div class="wstack">
-            <div class="bcard ghost g2"><span class="emv sm">${EMV}</span><span class="gk">Por confirmar</span><b>${kz(by.review.v)}</b></div>
-            <div class="bcard ghost g1"><span class="emv sm">${EMV}</span><span class="gk">A libertar</span><b>${kz((s.balance && s.balance.pending) || 0)}</b></div>
-            <div class="bcard bmain">
-              <div class="bc-top"><img src="/midas/logo-dark.svg" alt="MidasPay"><span class="nfc">${NFC}</span></div>
-              <div class="bc-mid"><span class="emv">${EMV}</span><div class="bc-bal"><span class="wc-k">Saldo disponível</span><strong>${kz((s.balance && s.balance.available) || 0)}</strong></div></div>
-              <div class="bc-num">•••• •••• •••• ${esc(cardTail)}</div>
-              <div class="bc-bot"><span class="bc-name">${esc((P.business_name || P.name || "").toUpperCase())}</span>${delta(by.paid.v, s.prev.revenue)}<span class="bc-net">Multicaixa</span></div>
-            </div>
-          </div>
+          <div class="wstack" role="list" aria-label="Os teus cartões">${[
+            ["dark", "Saldo disponível", (s.balance && s.balance.available) || 0, delta(by.paid.v, s.prev.revenue)],
+            ["gold", "Por confirmar", by.review.v, `<span class="delta flat">${by.review.n} ${by.review.n === 1 ? "comprovativo" : "comprovativos"}</span>`],
+            ["bronze", "A libertar", (s.balance && s.balance.pending) || 0, `<span class="delta flat">em garantia</span>`],
+          ].map(([cls, label, v, badge], k) => `<button type="button" class="bcard ${cls}" data-pos="${k}" role="listitem" aria-label="${label}: ${kz(v)}">
+              <span class="bc-top"><img src="/midas/logo-dark.svg" alt=""><span class="peek">${label}<b>${kz(v)}</b></span><span class="nfc">${NFC}</span></span>
+              <span class="bc-mid"><span class="emv">${EMV}</span><span class="bc-bal"><span class="wc-k">${label}</span><strong>${kz(v)}</strong></span></span>
+              <span class="bc-num">•••• •••• •••• ${esc(cardTail)}</span>
+              <span class="bc-bot"><span class="bc-name">${esc((P.business_name || P.name || "").toUpperCase())}</span>${badge}<span class="bc-net">Multicaixa</span></span>
+            </button>`).join("")}<span class="wsizer"></span></div>
           <div class="wbtns"><a class="btn wb" href="#/vendas" data-filter="review">${ic("sales")} Confirmar (${by.review.n})</a>
             <a class="btn gold wb" href="#/financeiro">${ic("bank")} Levantar</a></div>
           <div class="cardh tx-h"><h2>Últimas vendas</h2><a class="more" style="margin:0" href="#/vendas">Ver todas</a></div>
