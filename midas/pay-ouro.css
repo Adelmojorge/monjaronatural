@@ -1,10 +1,9 @@
 /* MidasPay · página pública no estilo "Ouro"
    Fundo preto com grelha e pó dourado, fumo dourado, títulos futuristas,
    cartões de vidro e botões amarelos em comprimido. Carrega depois de pub.css. */
-@font-face{font-family:"Orbitron";src:url(/midas/fonts/orbitron.woff2) format("woff2");font-weight:400 900;font-display:swap}
 @font-face{font-family:"Inter";src:url(/midas/fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--ink:#FFF8EC;--ink2:#E6DACB;--muted:#B4A38E;--line:rgba(255,220,160,.1);--bg:#0A0705;--soft:rgba(255,230,190,.05);--gold:#F5B81C;--gold-d:#FFC83A;--gold-l:#FFD45C;--paid:#43D98B;
-  --orb:"Orbitron",system-ui,sans-serif;--glass:linear-gradient(180deg,rgba(62,43,25,.45),rgba(24,17,10,.55))}
+  --orb:"Inter",system-ui,sans-serif;--glass:linear-gradient(180deg,rgba(62,43,25,.45),rgba(24,17,10,.55))}
 html{background:var(--bg)}
 body{font-family:"Inter",system-ui,sans-serif;color:var(--ink);background-color:var(--bg);
   background-image:radial-gradient(rgba(255,210,110,.28) 1px,transparent 1.6px),linear-gradient(rgba(255,220,160,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,220,160,.04) 1px,transparent 1px);
@@ -97,3 +96,20 @@ section.block{position:relative}
 .foot a:hover{color:#FFD45C}
 .sub.center{margin-left:auto;margin-right:auto;text-align:center}
 .hero2{padding-bottom:90px}
+
+/* tipografia limpa */
+.h2{font-weight:600;letter-spacing:-.04em}
+.hero2 .t{font-weight:600;letter-spacing:-.045em;line-height:1.04}
+.btn.gold{text-transform:none;letter-spacing:-.01em;font-size:15px;font-weight:600}
+.btn.gold.sm{font-size:13.5px}
+.topbar nav a.l{font-size:14px;font-weight:500;letter-spacing:-.01em}
+.cap{font-size:14.5px;letter-spacing:-.01em;color:#D9CBB4}
+.step::before{font-weight:600}
+.step b,.feat b{font-size:17px;letter-spacing:-.02em}
+.faq summary{font-size:16px;letter-spacing:-.015em}
+.foot .fbrand b{font-size:20px;letter-spacing:-.03em}
+.kicker{letter-spacing:.02em}
+.price-card .big{letter-spacing:-.05em}
+.orb img{max-width:340px}
+.foot .fbrand img{height:48px}
+.orb img{-webkit-mask-image:linear-gradient(to bottom,#000 78%,transparent 100%);mask-image:linear-gradient(to bottom,#000 78%,transparent 100%)}

@@ -256,7 +256,7 @@
   function shell() {
     root.innerHTML = `
       <aside class="side">
-        <div class="brand"><img class="b-full" src="/midas/logo-dark.svg" alt="MidasPay"><img class="b-emb" src="/midas/emblem.svg" alt="MidasPay"></div>
+        <div class="brand"><img class="b-full" src="/midas/logo-dark.svg" alt="MidasPay"><img class="b-emb" src="/midas/emblem.webp" alt="MidasPay"></div>
         <a class="who" href="#/definicoes" id="who"></a>
         <nav class="nav" id="nav"></nav>
         <a class="jmini" href="#/jornada" id="jminiSide"></a>
@@ -602,6 +602,8 @@
     const topMax = Math.max(1, ...s.top.map((t) => t.v));
     view().innerHTML = `<div class="top"><div class="hello">${avatar(P)}<div><h1>${greeting()}</h1><p>${esc(oracle)}</p></div></div>
         <div class="periods">${[[1, "Hoje"], [7, "7 dias"], [30, "30 dias"], [90, "90 dias"]].map(([d, l]) => `<button data-period="${d}" class="${period === d ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="qh"><b>Atalhos</b></div>
+      <nav class="qgrid" aria-label="Atalhos">${[["vendas", "Vendas", "sales"], ["produtos", "Produtos", "prod"], ["checkouts", "Checkouts", "cart"], ["cupoes", "Cupões", "tag"], ["afiliados", "Afiliados", "people"], ["campanhas", "Campanhas", "target"], ["financeiro", "Financeiro", "wallet"], ["mercado", "Mercado", "store"]].map(([k, l, i]) => `<a href="#/${k}">${ic(i)}<span>${l}</span></a>`).join("")}</nav>
       ${onboardingCard()}
       ${P.status === "pending" ? `<section class="card setup" style="margin-bottom:16px"><h2>${ic("shield")} Conta em análise</h2><p class="small" style="margin:0">Já podes criar produtos e conteúdo. Os teus checkouts ficam ativos assim que a MidasPay aprovar a conta (normalmente no mesmo dia).</p></section>` : ""}
       ${needsSetup ? setupCard(h) : ""}
