@@ -4,7 +4,7 @@ import { q } from "./db.js";
 import { rid } from "./util.js";
 
 const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
-export const blobOn = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+export const blobOn = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 
 export async function saveImage(data, mime, folder = "img") {
   if (blobOn()) {
