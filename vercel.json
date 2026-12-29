@@ -7,6 +7,50 @@
       "has": [
         {
           "type": "host",
+          "value": "readpals.vercel.app"
+        }
+      ],
+      "destination": "/readpals",
+      "permanent": false
+    },
+    {
+      "source": "/upsell",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals.vercel.app"
+        }
+      ],
+      "destination": "/readpals/upsell",
+      "permanent": false
+    },
+    {
+      "source": "/downsell",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals.vercel.app"
+        }
+      ],
+      "destination": "/readpals/downsell",
+      "permanent": false
+    },
+    {
+      "source": "/obrigado",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals.vercel.app"
+        }
+      ],
+      "destination": "/readpals/obrigado",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
           "value": "membros.codedropstudio.online"
         }
       ],
@@ -26,46 +70,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
-        }
-      ],
-      "destination": "/readpals"
-    },
-    {
-      "source": "/upsell",
-      "has": [
-        {
-          "type": "host",
-          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
-        }
-      ],
-      "destination": "/readpals/upsell"
-    },
-    {
-      "source": "/downsell",
-      "has": [
-        {
-          "type": "host",
-          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
-        }
-      ],
-      "destination": "/readpals/downsell"
-    },
-    {
-      "source": "/obrigado",
-      "has": [
-        {
-          "type": "host",
-          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
-        }
-      ],
-      "destination": "/readpals/obrigado"
-    },
     {
       "source": "/c/:slug",
       "destination": "/midas/checkout"
