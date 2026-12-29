@@ -12,6 +12,7 @@ const dstr = (d) => d.toISOString().slice(0, 10);
 import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
 import { saveImage, moveOldImages, blobOn } from "./_lib/files.js";
 import { KINDS, utmifyPayload, sendUtmify } from "./_lib/integrations.js";
+import { sendTemplate, waPhone } from "./_lib/whatsapp.js";
 import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
 import { courseForProduct, courseTree, ytId } from "./_lib/courses.js";
 
@@ -972,7 +973,7 @@ export default wrap(async (req, res) => {
   const publicSettings = (x) => {
     const o = { ...x };
     o.meta_capi_token_set = !!x.meta_capi_token; o.meta_ads_token_set = !!x.meta_ads_token;
-    for (const k of ["meta_capi_token", "meta_ads_token", "session_v", "admin_pw_hash", "reset_hash", "reset_exp", "_producer", "admin_pw_score"]) delete o[k];
+    for (const k of ["meta_capi_token", "meta_ads_token", "session_v", "admin_pw_hash", "reset_hash", "reset_exp", "_producer", "admin_pw_score", "wa_token", "sso_hash", "sso_exp"]) delete o[k];
     return o;
   };
   if (a === "settings") return send(res, 200, { ...publicSettings(S0), producer: publicProducer(me) });
@@ -1092,8 +1093,9 @@ export default wrap(async (req, res) => {
     return send(res, 200, w);
   }
   if (a === "plat_settings") {
-    const keys = ["platform_fee_pct", "platform_fee_fixed", "release_days", "withdraw_min", "withdraw_fee", "signup_open", "signup_review", "platform_whatsapp", "entity", "reference", "reference_hours", "notify_email"];
-    return send(res, 200, { ...Object.fromEntries(keys.map((k) => [k, G[k]])), proxypay: ppEnabled(), proxypay_entity: ppEntity(), proxypay_sandbox: !!process.env.PROXYPAY_SANDBOX, site: siteUrl(req) });
+    const keys = ["platform_fee_pct", "platform_fee_fixed", "release_days", "withdraw_min", "withdraw_fee", "signup_open", "signup_review", "platform_whatsapp", "entity", "reference", "reference_hours", "notify_email",
+      "wa_on", "wa_phone_id", "wa_template", "wa_lang", "wa_last"];
+    return send(res, 200, { ...Object.fromEntries(keys.map((k) => [k, G[k]])), wa_token_set: !!G.wa_token, proxypay: ppEnabled(), proxypay_entity: ppEntity(), proxypay_sandbox: !!process.env.PROXYPAY_SANDBOX, site: siteUrl(req) });
   }
   if (a === "plat_settings_save" && M === "POST") {
     const b = await readJson(req);
@@ -1109,8 +1111,24 @@ export default wrap(async (req, res) => {
     if ("entity" in b) patch.entity = clean(b.entity, 10).replace(/\D/g, "");
     if ("reference" in b) patch.reference = clean(b.reference, 20).replace(/\D/g, "");
     if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
+    if ("wa_on" in b) patch.wa_on = !!b.wa_on;
+    if ("wa_phone_id" in b) patch.wa_phone_id = String(b.wa_phone_id || "").replace(/\D/g, "").slice(0, 25);
+    if ("wa_template" in b) patch.wa_template = String(b.wa_template || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 60) || "acesso_liberado";
+    if ("wa_lang" in b) patch.wa_lang = String(b.wa_lang || "").replace(/[^A-Za-z_]/g, "").slice(0, 10) || "pt_PT";
+    if (typeof b.wa_token === "string" && b.wa_token.trim()) patch.wa_token = b.wa_token.trim() === "-" ? "" : b.wa_token.trim().slice(0, 600);
+    if (patch.wa_on && !((patch.wa_phone_id ?? G.wa_phone_id) && (patch.wa_token ?? G.wa_token))) return fail(res, 400, "Para ligar o WhatsApp, indica o ID do número e o token.");
     await setSettings(patch);
     return send(res, 200, { ok: true });
+  }
+  if (a === "plat_wa_test" && M === "POST") {
+    const b = await readJson(req);
+    const to = waPhone(b.to);
+    if (!to) return fail(res, 400, "Escreve um número de WhatsApp válido (ex.: 923 000 000).");
+    const g = await getSettings();
+    if (!g.wa_phone_id || !g.wa_token) return fail(res, 400, "Guarda primeiro o ID do número e o token.");
+    const r = await sendTemplate(g, to, ["Adelmo", "MD-TESTE", "Produto de teste", siteUrl(req) + "/acesso?o=MD-TESTE&t=teste"]);
+    await setSettings({ wa_last: `teste ${r.status} · ${new Date().toISOString()}` });
+    return send(res, 200, r);
   }
   if (a === "plat_sync" && M === "POST") {
     if (!ppEnabled()) return fail(res, 400, "A ProxyPay não está ligada.");

@@ -106,6 +106,13 @@ const DEFAULT_SETTINGS = {
   signup_open: true,
   signup_review: false,
   platform_whatsapp: "",
+  // WhatsApp oficial da plataforma (Cloud API): envio automático dos acessos
+  wa_on: false,
+  wa_phone_id: "",
+  wa_token: "",
+  wa_template: "acesso_liberado",
+  wa_lang: "pt_PT",
+  wa_last: "",
 };
 
 // Definições próprias de cada produtor (o dono, id 1, usa a tabela settings como antes)

@@ -375,6 +375,27 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true, amount });
   }
 
+  // Página de acesso de um pedido pago (link enviado pelo WhatsApp)
+  if (a === "access" && req.method === "GET") {
+    if (await limited("acc:" + clientIp(req), 60, 600)) return fail(res, 429, "Muitos pedidos. Espera um pouco.");
+    await hit("acc:" + clientIp(req));
+    const o = await one(`SELECT id, token, status, items, customer_name, customer_email FROM orders WHERE id = $1`, [String(qs.o || "").slice(0, 40)]);
+    if (!o || !qs.t || o.token !== String(qs.t)) return fail(res, 404, "Não encontrámos este pedido. Confirma o link que recebeste.");
+    if (o.status !== "paid") return fail(res, 409, "O pagamento deste pedido ainda não foi confirmado.");
+    const ids = (o.items || []).map((i) => Number(i.product_id)).filter(Boolean);
+    const prods = ids.length ? await q(`SELECT id, name, image_url, delivery, delivery_url, delivery_note FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]) : [];
+    const site = siteUrl(req);
+    res.setHeader("Cache-Control", "no-store");
+    return send(res, 200, {
+      order: o.id, name: String(o.customer_name || "").split(" ")[0], email: o.customer_email || "",
+      products: prods.map((p) => ({
+        name: p.name, image_url: p.image_url || "", note: p.delivery_note || "",
+        url: p.delivery === "area" ? `${site}/aluno?e=${encodeURIComponent(o.customer_email || "")}&o=${encodeURIComponent(o.id)}` : p.delivery_url || "",
+        area: p.delivery === "area",
+      })),
+    });
+  }
+
   // Página de vendas automática de um produto (/p/:slug do checkout)
   if (a === "product_page" && req.method === "GET") {
     const p = await one(`SELECT p.id, p.name, p.description, p.price, p.image_url, p.gallery, p.headline, p.benefits, p.guarantee_days, p.type, p.sales_url, p.testimonials, p.faq,

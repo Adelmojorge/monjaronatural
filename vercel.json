@@ -35,6 +35,10 @@
       "destination": "/midas/produto"
     },
     {
+      "source": "/acesso",
+      "destination": "/midas/acesso"
+    },
+    {
       "source": "/((?!api/|membros/|c/|p/|midas|favicon).*)",
       "has": [
         {

@@ -2309,15 +2309,43 @@
           : `<p class="small" style="margin:0 0 8px">Com a ProxyPay (EMIS), cada cliente recebe uma <b>referência Multicaixa única</b> e a venda é <b>confirmada automaticamente</b>, sem comprovativos.</p>
             <ol class="small" style="margin:0 0 10px;padding-left:18px"><li>Cria conta em proxypay.co.ao e pede a chave da API.</li><li>Na Vercel → Settings → Environment Variables, adiciona <code>PROXYPAY_API_KEY</code> e <code>PROXYPAY_ENTITY</code> (para testar: <code>PROXYPAY_SANDBOX=1</code>).</li><li>Na ProxyPay, define o callback: <code>${esc(g.site)}/api/p?a=proxypay</code></li><li>Faz Redeploy. Pronto.</li></ol>`}
         </section>
+        <section class="card ${g.wa_on ? "" : "setup"}" style="grid-column:1/-1"><h2>${ic("wa")} Acessos pelo WhatsApp oficial</h2>
+          <p class="small" style="margin:0 0 10px">Quando uma venda é paga, o cliente recebe os acessos no WhatsApp, a partir do número oficial da MidasPay, além do e-mail. Funciona pela API oficial da Meta (WhatsApp Business Platform), com um modelo de mensagem aprovado.</p>
+          <label class="check"><input type="checkbox" name="wa_on" ${g.wa_on ? "checked" : ""}> Enviar os acessos pelo WhatsApp em cada venda paga</label>
+          <div class="grid g2 form2" style="margin-top:12px">
+            <label class="f"><span>ID do número de telefone</span><input class="in mono" name="wa_phone_id" value="${esc(g.wa_phone_id || "")}" inputmode="numeric" placeholder="ex.: 1098765432101234"><small>Meta → WhatsApp Manager → Números de telefone.</small></label>
+            <label class="f"><span>Token de acesso (utilizador do sistema)</span><input class="in" name="wa_token" type="password" autocomplete="off" placeholder="${g.wa_token_set ? "Guardado · escreve para trocar" : "Cola aqui o token"}"><small>Precisa da permissão whatsapp_business_messaging.</small></label>
+            <label class="f"><span>Nome do modelo</span><input class="in mono" name="wa_template" value="${esc(g.wa_template || "acesso_liberado")}"></label>
+            <label class="f"><span>Idioma do modelo</span><select class="in" name="wa_lang">${["pt_PT", "pt_BR"].map((l) => `<option ${g.wa_lang === l ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          </div>
+          <details class="small" style="margin:4px 0 12px"><summary><b>Texto do modelo a criar na Meta</b> (categoria Utilidade)</summary>
+            <pre class="mono" style="white-space:pre-wrap;background:var(--bg2,#F6F2E8);padding:12px;border-radius:10px;margin:8px 0 0">Olá {{1}}, o teu pagamento do pedido {{2}} foi confirmado ✅
+
+Produto: {{3}}
+
+Abre o teu acesso aqui:
+{{4}}
+
+Guarda esta mensagem para voltares sempre que precisares.</pre></details>
+          ${g.wa_last ? `<p class="small muted" style="margin:0 0 10px">Último envio: ${esc(g.wa_last)}</p>` : ""}
+          <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="waTo" inputmode="numeric" placeholder="O teu WhatsApp (923 000 000)" style="max-width:240px"><button type="button" class="btn sm" data-act="waTest">Enviar mensagem de teste</button></div>
+        </section>
         <div class="savebar"><button class="btn gold" type="submit">Guardar</button></div>
       </form>`;
+      document.querySelector('[data-act="waTest"]').addEventListener("click", async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try { const r = await api("plat_wa_test", { to: document.getElementById("waTo").value }); toast(r.ok ? "Mensagem enviada. Vê o teu WhatsApp." : r.status, !r.ok); }
+        catch (x) { toast(x.message, true); } finally { b.disabled = false; }
+      });
       document.getElementById("platForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const f = e.target;
         try {
           await api("plat_settings_save", { platform_fee_pct: Number(f.platform_fee_pct.value), platform_fee_fixed: Number(f.platform_fee_fixed.value), release_days: Number(f.release_days.value),
             withdraw_min: Number(f.withdraw_min.value), withdraw_fee: Number(f.withdraw_fee.value), signup_open: f.signup_open.checked, signup_review: f.signup_review.checked,
-            platform_whatsapp: f.platform_whatsapp.value, entity: f.entity.value, reference: f.reference.value, reference_hours: Number(f.reference_hours.value) });
+            platform_whatsapp: f.platform_whatsapp.value, entity: f.entity.value, reference: f.reference.value, reference_hours: Number(f.reference_hours.value),
+            wa_on: f.wa_on.checked, wa_phone_id: f.wa_phone_id.value, wa_template: f.wa_template.value, wa_lang: f.wa_lang.value, wa_token: f.wa_token.value });
+          f.wa_token.value = "";
           toast("Plataforma atualizada");
         } catch (x) { toast(x.message, true); }
       });

@@ -5,15 +5,19 @@ import { fire } from "./hooks.js";
 import { sendEmail, accessEmail, approvedEmail } from "./email.js";
 import { capi, orderCustom } from "./meta.js";
 import { listPayments, ackPayment, ppEnabled } from "./proxypay.js";
+import { sendAccessWhatsApp } from "./whatsapp.js";
 
 export async function deliverAccess(site, order) {
-  if (!order.customer_email) return;
   const ids = (order.items || []).map((i) => Number(i.product_id)).filter(Boolean);
   if (!ids.length) return;
   const products = await q(`SELECT id, name, delivery, delivery_url, delivery_note FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]);
   const useful = products.filter((p) => p.delivery === "area" || p.delivery_url || p.delivery_note);
   if (!useful.length) return;
-  await sendEmail({ to: order.customer_email, ...accessEmail({ site, order, products: useful }) });
+  // E-mail e WhatsApp em paralelo: se um falhar, o outro segue na mesma
+  await Promise.all([
+    order.customer_email ? sendEmail({ to: order.customer_email, ...accessEmail({ site, order, products: useful }) }).catch((e) => console.error("acesso e-mail", e.message)) : null,
+    sendAccessWhatsApp(site, order, useful).catch((e) => console.error("acesso whatsapp", e.message)),
+  ]);
 }
 
 // Confirma um pedido (manual pelo dono ou automático pela ProxyPay). Idempotente.
