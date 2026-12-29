@@ -7,6 +7,203 @@
       "has": [
         {
           "type": "host",
+          "value": "www.usemidaspay.online"
+        }
+      ],
+      "destination": "https://usemidaspay.online/",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.usemidaspay.online"
+        }
+      ],
+      "destination": "https://usemidaspay.online/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/midas",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/midas",
+      "permanent": false
+    },
+    {
+      "source": "/pay",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/",
+      "permanent": false
+    },
+    {
+      "source": "/mercado",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/mercado",
+      "permanent": false
+    },
+    {
+      "source": "/aluno",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/aluno",
+      "permanent": false
+    },
+    {
+      "source": "/afiliados",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/afiliados",
+      "permanent": false
+    },
+    {
+      "source": "/afiliado",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/afiliado",
+      "permanent": false
+    },
+    {
+      "source": "/termos",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/termos",
+      "permanent": false
+    },
+    {
+      "source": "/privacidade",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/privacidade",
+      "permanent": false
+    },
+    {
+      "source": "/p/:slug",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/p/:slug",
+      "permanent": false
+    },
+    {
+      "source": "/q/:slug",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/q/:slug",
+      "permanent": false
+    },
+    {
+      "source": "/c/:slug((?!(?:protocolo|consulta|acompanhamento)$)[^/]+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "monjaronatural.vercel.app"
+        }
+      ],
+      "destination": "https://usemidaspay.online/c/:slug",
+      "permanent": false
+    },
+    {
+      "source": "/vsl",
+      "has": [
+        {
+          "type": "host",
+          "value": "usemidaspay.online"
+        }
+      ],
+      "destination": "https://monjaronatural.vercel.app/",
+      "permanent": false
+    },
+    {
+      "source": "/upsell",
+      "has": [
+        {
+          "type": "host",
+          "value": "usemidaspay.online"
+        }
+      ],
+      "destination": "https://monjaronatural.vercel.app/upsell",
+      "permanent": false
+    },
+    {
+      "source": "/downsell",
+      "has": [
+        {
+          "type": "host",
+          "value": "usemidaspay.online"
+        }
+      ],
+      "destination": "https://monjaronatural.vercel.app/downsell",
+      "permanent": false
+    },
+    {
+      "source": "/obrigado",
+      "has": [
+        {
+          "type": "host",
+          "value": "usemidaspay.online"
+        }
+      ],
+      "destination": "https://monjaronatural.vercel.app/obrigado",
+      "permanent": false
+    },
+    {
+      "source": "/entrar",
+      "destination": "/midas",
+      "permanent": false
+    },
+    {
+      "source": "/criar-conta",
+      "destination": "/midas?criar=1",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
           "value": "readpals.vercel.app"
         }
       ],
@@ -71,6 +268,24 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "usemidaspay.online"
+        }
+      ],
+      "destination": "/pay"
+    },
+    {
+      "source": "/",
+      "destination": "/vsl"
+    },
+    {
+      "source": "/q/:slug",
+      "destination": "/midas/quiz"
+    },
+    {
       "source": "/c/:slug",
       "destination": "/midas/checkout"
     },
@@ -128,7 +343,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
         },
         {
           "key": "Cache-Control",

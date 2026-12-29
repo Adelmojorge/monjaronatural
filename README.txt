@@ -102,3 +102,17 @@ Pagamentos automáticos (opcional, ProxyPay / EMIS)
 - Na Vercel: PROXYPAY_API_KEY, PROXYPAY_ENTITY (e PROXYPAY_SANDBOX=1 para testes).
 - Callback na ProxyPay: https://<domínio>/api/p?a=proxypay
 - Sem estas variáveis, o fluxo continua manual (comprovativo + confirmação).
+
+======================================================================
+DOMÍNIOS
+======================================================================
+- https://usemidaspay.online ............ MidasPay (página inicial, /midas, /mercado, /aluno, /q/<quiz>, /c/<checkout>, /termos, /privacidade)
+- https://www.usemidaspay.online ........ redireciona para usemidaspay.online
+- https://monjaronatural.vercel.app ..... só o funil Monjaro (/, /upsell, /downsell, /obrigado, /c/protocolo, /c/consulta, /c/acompanhamento)
+  Qualquer página da plataforma aberta neste domínio passa para usemidaspay.online.
+- A página do funil é vsl.html e a da MidasPay é pay.html: a raiz de cada domínio está definida em vercel.json (rewrites).
+- DNS na Hostinger: A @ -> 216.198.79.1 · CNAME www -> 32dcd0813aef8d41.vercel-dns-017.com
+- Callback da ProxyPay/EMIS: https://usemidaspay.online/api/p?a=proxypay
+
+QUIZ
+- Painel > Quiz: midas/quiz-builder.js · página pública /q/<slug>: midas/quiz.js · API: api/_lib/quiz.js (tabelas quizzes e quiz_sessions)

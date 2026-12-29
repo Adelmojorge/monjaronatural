@@ -57,6 +57,7 @@
   // ---------- ícones (traço 1.8, com um toque de cor por trás) ----------
   // Ícones: Phosphor (MIT) · duotone
   const P = {
+    quiz: "<path d=\"M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z\" class=\"d\"/><path d=\"M140,180a12,12,0,1,1-12-12A12,12,0,0,1,140,180ZM128,72c-22.06,0-40,16.15-40,36v4a8,8,0,0,0,16,0v-4c0-11,10.77-20,24-20s24,9,24,20-10.77,20-24,20a8,8,0,0,0-8,8v8a8,8,0,0,0,16,0v-.72c18.24-3.35,32-17.9,32-35.28C168,88.15,150.06,72,128,72Zm104,56A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z\"/>",
     dash: "<path d=\"M112,56v48a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8h48A8,8,0,0,1,112,56Zm88-8H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V56A8,8,0,0,0,200,48Zm-96,96H56a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,104,144Zm96,0H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,200,144Z\" class=\"d\"/><path d=\"M200,136H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48ZM104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Z\"/>",
     sales: "<path d=\"M224,56V208l-32-16-32,16-32-16L96,208,64,192,32,208V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z\" class=\"d\"/><path d=\"M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z\"/>",
     rec: "<path d=\"M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z\" class=\"d\"/><path d=\"M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h28.69L182.06,73.37a79.56,79.56,0,0,0-56.13-23.43h-.45A79.52,79.52,0,0,0,69.59,72.71,8,8,0,0,1,58.41,61.27a96,96,0,0,1,135,.79L208,76.69V48a8,8,0,0,1,16,0ZM186.41,183.29a80,80,0,0,1-112.47-.66L59.31,168H88a8,8,0,0,0,0-16H40a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V179.31l14.63,14.63A95.43,95.43,0,0,0,130,222.06h.53a95.36,95.36,0,0,0,67.07-27.33,8,8,0,0,0-11.18-11.44Z\"/>",
@@ -114,7 +115,7 @@
   const Z = () => parseFloat(document.documentElement.style.zoom) || 1;
   function fit() {
     const w = innerWidth, fine = matchMedia("(pointer: fine)").matches;
-    const r = w / FIT_W, z = fine && w > 640 && r < .97 ? Math.max(.5, r) : 1;
+    const r = w / FIT_W, z = fine && !document.querySelector(".auth") && w > 640 && r < .97 ? Math.max(.5, r) : 1;
     document.documentElement.style.zoom = z === 1 ? "" : z.toFixed(4);
     document.documentElement.classList.toggle("fit", z !== 1);
   }
@@ -138,7 +139,7 @@
   // [rota, nome, ícone, grupo]
   const NAV_ALL = [
     ["painel", "Painel", "dash", "Vender"], ["vendas", "Vendas", "sales", "Vender"], ["recuperacao", "Recuperação", "rec", "Vender"], ["financeiro", "Financeiro", "wallet", "Vender"],
-    ["produtos", "Produtos", "prod", "Produtos"], ["conteudo", "Área de membros", "play", "Produtos"], ["checkouts", "Checkouts", "cart", "Produtos"], ["cupoes", "Cupões", "tag", "Produtos"],
+    ["produtos", "Produtos", "prod", "Produtos"], ["conteudo", "Área de membros", "play", "Produtos"], ["checkouts", "Checkouts", "cart", "Produtos"], ["quiz", "Quiz", "quiz", "Produtos"],
     ["mercado", "Mercado", "store", "Crescer"], ["afiliados", "Afiliados", "people", "Crescer"], ["campanhas", "Campanhas", "target", "Crescer"], ["integracoes", "Integrações", "hook", "Crescer"], ["jornada", "Jornada", "crown", "Crescer"],
     ["definicoes", "Definições", "gear", "Conta"], ["plataforma", "Plataforma", "globe", "Conta"],
   ];
@@ -154,129 +155,87 @@
     : `<span class="av ${cls}">${esc(initials((p && p.name) || "?"))}</span>`;
 
   // ---------- Entrar ----------
-  let storyTimer = null;
+  // Página calma: nada muda sozinho e o que já foi escrito nunca se perde.
   function showLogin() {
-    const S = window.MidasStory;
-    clearTimeout(storyTimer);
+    // Os pedidos em segundo plano também chegam aqui quando a sessão acaba: não voltar a desenhar o formulário
+    if (document.querySelector(".auth")) return;
+    document.querySelectorAll(".modal-bg,.sheet-bg").forEach((n) => n.remove());
     root.innerHTML = `
-      <div class="story" id="story">
-        <div class="scenes">${S.SCENES.map((sc, i) => `<div class="scene" data-i="${i}">${sc.svg}</div>`).join("")}</div>
-        <div class="story-shade"></div>
-        <div class="story-bars" aria-hidden="true">${S.SCENES.map(() => `<span><i></i></span>`).join("")}</div>
-        <div class="story-text" aria-live="polite"><p class="ch"></p><h2 class="st"></h2><p class="ss"></p></div>
-        <button type="button" class="story-nav prev" aria-label="Cena anterior"></button>
-        <button type="button" class="story-nav next" aria-label="Cena seguinte"></button>
-        <form class="story-login" id="loginForm">
-          <div class="brand-row">${S.MARK(42, "lg")}<b>MidasPay</b></div>
-          <input type="email" name="email" placeholder="E-mail" autocomplete="username" aria-label="E-mail" inputmode="email" style="margin-bottom:10px">
-          <input type="password" name="password" placeholder="Palavra-passe" autocomplete="current-password" required aria-label="Palavra-passe">
-          <button class="btn gold" type="submit">Entrar no reino</button>
-          <div class="err" id="loginErr" role="alert"></div>
-          <div class="login-links"><button type="button" class="forgot" id="forgotBtn">Esqueci a palavra-passe</button><button type="button" class="forgot strong" id="signupBtn">Criar conta grátis</button></div>
-          <button type="button" class="install-btn" data-act="install" hidden>${ic("down")} Instalar a app MidasPay</button>
-        </form>
+      <div class="auth">
+        <aside class="auth-art">
+          <img class="auth-logo" src="/midas/logo-dark.svg" alt="MidasPay">
+          <img class="hand" src="/midas/hand.webp" alt="">
+          <div><h2>Tudo o que tocas vira venda.</h2>
+            <ul><li>${ic("check")}Checkout em Kwanzas, por referência Multicaixa</li><li>${ic("check")}Área de membros, afiliados e quizzes</li><li>${ic("check")}Sem mensalidade: só pagas quando vendes</li></ul></div>
+        </aside>
+        <main class="auth-main">
+          <a href="/" aria-label="Página inicial da MidasPay"><img class="auth-logo" src="/midas/logo-dark.svg" alt="MidasPay"></a>
+          <form class="auth-form" id="loginForm" novalidate></form>
+          <footer class="auth-foot"><a href="/">Sobre a MidasPay</a><a href="/termos">Termos</a><a href="/privacidade">Privacidade</a></footer>
+        </main>
       </div>`;
-    const story = document.getElementById("story");
-    let cur = -1;
-    const show = (i) => {
-      const n = S.SCENES.length;
-      i = (i + n) % n;
-      cur = i;
-      story.querySelectorAll(".scene").forEach((el, k) => el.classList.toggle("on", k === i));
-      story.querySelectorAll(".story-bars span").forEach((el, k) => { el.className = k < i ? "done" : k === i ? "now" : ""; });
-      const t = story.querySelector(".story-text");
-      t.classList.remove("txt-in"); void t.offsetWidth; t.classList.add("txt-in");
-      const form = document.getElementById("loginForm");
-      if (form && innerWidth < 900) t.style.bottom = (form.offsetHeight + 34) + "px"; else t.style.bottom = "";
-      t.querySelector(".ch").textContent = S.SCENES[i].ch;
-      t.querySelector(".st").textContent = S.SCENES[i].t;
-      t.querySelector(".ss").textContent = S.SCENES[i].s;
-      clearTimeout(storyTimer);
-      storyTimer = setTimeout(() => { if (document.getElementById("story")) show(cur + 1); }, 6500);
-    };
-    story.querySelector(".prev").addEventListener("click", () => show(cur - 1));
-    story.querySelector(".next").addEventListener("click", () => show(cur + 1));
-    show(0);
-    updateInstallButtons();
-    const resetToken = new URLSearchParams(location.search).get("reset");
+    fit();
     const lf = document.getElementById("loginForm");
-    const brand = lf.querySelector(".brand-row").outerHTML;
-    const lift = () => { if (innerWidth < 900) story.querySelector(".story-text").style.bottom = (lf.offsetHeight + 34) + "px"; };
-    const signupView = () => {
-      lf.classList.add("tall");
-      lf.innerHTML = `${brand}
-        <p class="note">Cria a tua conta de produtor e começa a vender cursos, e-books e mentorias. Sem mensalidade: só pagas quando vendes.</p>
-        <input name="name" placeholder="Nome e apelido" autocomplete="name" required aria-label="Nome e apelido">
-        <input name="business_name" placeholder="Nome da marca ou negócio (opcional)" aria-label="Nome da marca" style="margin-top:10px">
-        <input name="email" type="email" placeholder="E-mail" autocomplete="email" inputmode="email" required aria-label="E-mail" style="margin-top:10px">
-        <input name="phone" type="tel" placeholder="WhatsApp (923 000 000)" autocomplete="tel-national" inputmode="numeric" aria-label="WhatsApp" style="margin-top:10px">
-        <input name="password" type="password" placeholder="Palavra-passe (8 ou mais caracteres)" autocomplete="new-password" minlength="8" required aria-label="Palavra-passe" style="margin-top:10px">
-        <button class="btn gold" type="submit">Criar a minha conta</button>
-        <div class="err" id="loginErr" role="alert"></div>
-        <p class="tos">Ao criar conta aceitas vender apenas produtos legítimos e cumprir a garantia que prometes.</p>
-        <button type="button" class="forgot" id="backLogin">Já tenho conta · Entrar</button>`;
-      lf.querySelector("#backLogin").onclick = () => { clearTimeout(storyTimer); history.replaceState(null, "", "/midas"); showLogin(); };
-      lf.phone.addEventListener("input", (e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 9); e.target.value = d.replace(/^(\d{3})(\d{0,3})(\d{0,3}).*/, (m, a, b, c) => [a, b, c].filter(Boolean).join(" ")); });
+    const F = (label, name, attrs, hint = "") => `<label class="f"><span>${label}</span><input class="in" name="${name}" ${attrs}>${hint ? `<small>${hint}</small>` : ""}</label>`;
+    const PW = (label, name, ac, hint = "") => `<label class="f"><span>${label}</span><span class="auth-pw"><input class="in" type="password" name="${name}" autocomplete="${ac}"><button type="button" data-eye aria-label="Mostrar a palavra-passe">Mostrar</button></span>${hint ? `<small>${hint}</small>` : ""}</label>`;
+    const ERR = `<div class="auth-err" id="loginErr" role="alert"></div>`;
+    const el = (n) => lf.elements[n], val = (n) => (el(n) ? el(n).value.trim() : "");
+    let keepMail = "";
+    // Desenha uma das quatro vistas e trata do envio (botão, erro e foco) sempre da mesma forma
+    function draw(title, lead, body, btn, busy, submit) {
+      keepMail = val("email") || keepMail;
+      lf.innerHTML = `<h1>${title}</h1><p class="lead">${lead}</p>${body.replace("{err}", ERR + `<button class="btn gold" type="submit">${btn}</button>`)}`;
+      if (el("email") && keepMail) el("email").value = keepMail;
       lf.onsubmit = async (e) => {
         e.preventDefault();
-        const err = lf.querySelector("#loginErr"), btn = lf.querySelector('button[type="submit"]');
-        err.textContent = ""; btn.disabled = true; btn.textContent = "A criar a conta…";
-        try {
-          await api("register", { name: lf.name.value, business_name: lf.business_name.value, email: lf.email.value, phone: lf.phone.value, password: lf.password.value });
-          history.replaceState(null, "", "/midas#/painel"); clearTimeout(storyTimer); await boot(); toast("Conta criada. Bem-vindo à MidasPay ✨");
-        } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Criar a minha conta"; }
+        const err = lf.querySelector("#loginErr"), b = lf.querySelector('button[type="submit"]');
+        err.textContent = "";
+        const miss = (n, t) => { err.textContent = t; el(n).focus(); return true; };
+        b.disabled = true; b.textContent = busy;
+        try { if (!(await submit(miss))) return; } catch (x) { err.textContent = x.message; }
+        if (b.isConnected) { b.disabled = false; b.textContent = btn; }
       };
-      lift();
-      lf.name.focus();
+      lf.querySelectorAll("[data-eye]").forEach((b) => (b.onclick = () => { const i = b.previousElementSibling, on = i.type === "password"; i.type = on ? "text" : "password"; b.textContent = on ? "Esconder" : "Mostrar"; b.setAttribute("aria-label", on ? "Esconder a palavra-passe" : "Mostrar a palavra-passe"); }));
+      lf.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { history.replaceState(null, "", "/midas" + (b.dataset.v === "signup" ? "?criar=1" : "")); V[b.dataset.v](); }));
+      updateInstallButtons();
+      if (matchMedia("(pointer: fine)").matches) { const f = [...lf.querySelectorAll("input")].find((i) => !i.value); if (f) f.focus(); }
+    }
+    const lnk = (v, t) => `<button type="button" class="auth-lnk" data-v="${v}">${t}</button>`;
+    const V = {
+      login: () => draw("Entrar na tua conta", "Vê as tuas vendas, produtos e saldo.",
+        F("E-mail", "email", 'type="email" autocomplete="username" inputmode="email"') + PW("Palavra-passe", "password", "current-password") + `<div class="auth-r">${lnk("forgot", "Esqueci-me da palavra-passe")}</div>{err}
+          <p class="auth-alt">Ainda não tens conta? ${lnk("signup", "Criar conta grátis")}</p><button type="button" class="install-btn" data-act="install" hidden>${ic("down")} Instalar a app MidasPay</button>`,
+        "Entrar", "A entrar…", async (miss) => {
+          if (!el("password").value) return miss("password", "Escreve a tua palavra-passe.");
+          await api("login", { email: val("email"), password: el("password").value }); await boot();
+        }),
+      signup: () => draw("Criar conta", "Começa a vender cursos, e-books e mentorias. Sem mensalidade.",
+        F("Nome e apelido", "name", 'autocomplete="name"') + F("Marca ou negócio", "business_name", 'autocomplete="organization" placeholder="Opcional"') + F("E-mail", "email", 'type="email" autocomplete="email" inputmode="email"') + F("WhatsApp", "phone", 'type="tel" autocomplete="tel-national" inputmode="numeric" placeholder="923 000 000"') + PW("Palavra-passe", "password", "new-password", "8 ou mais caracteres.") + `{err}
+          <p class="tos">Ao criar conta aceitas os <a href="/termos" target="_blank" rel="noopener">termos</a> e a <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</p><p class="auth-alt">Já tens conta? ${lnk("login", "Entrar")}</p>`,
+        "Criar a minha conta", "A criar a conta…", async (miss) => {
+          if (!/\S+\s+\S+/.test(val("name"))) return miss("name", "Escreve o teu nome e apelido.");
+          if (!val("email")) return miss("email", "Escreve o teu e-mail.");
+          if (el("password").value.length < 8) return miss("password", "A palavra-passe precisa de pelo menos 8 caracteres.");
+          await api("register", { name: val("name"), business_name: val("business_name"), email: val("email"), phone: val("phone"), password: el("password").value });
+          history.replaceState(null, "", "/midas#/painel"); await boot(); toast("Conta criada. Bem-vindo à MidasPay");
+        }),
+      forgot: () => draw("Recuperar a palavra-passe", "Escreve o e-mail da tua conta e enviamos-te um link para criares uma nova.",
+        F("E-mail da conta", "email", 'type="email" autocomplete="email" inputmode="email"') + `{err}<p class="auth-alt">${lnk("login", "Voltar a entrar")}</p>`,
+        "Enviar link", "A enviar…", async () => {
+          const r = await api("reset_request", { email: val("email") });
+          lf.innerHTML = `<h1>Vê o teu e-mail</h1><p class="lead">Enviámos o link para <b>${esc(r.to)}</b>. Vale durante 30 minutos. Se não chegar, vê a pasta de spam.</p>${lnk("login", "Voltar a entrar")}`;
+          lf.querySelector("[data-v]").onclick = V.login;
+        }),
+      reset: () => draw("Nova palavra-passe", "Usa 10 ou mais caracteres, com maiúsculas, números ou símbolos.",
+        PW("Nova palavra-passe", "p1", "new-password") + PW("Repete a palavra-passe", "p2", "new-password") + `{err}<p class="auth-alt">${lnk("login", "Voltar a entrar")}</p>`,
+        "Guardar e entrar", "A guardar…", async (miss) => {
+          if (el("p1").value !== el("p2").value) return miss("p2", "As duas palavras-passe não são iguais.");
+          await api("reset_confirm", { token: resetToken, password: el("p1").value });
+          history.replaceState(null, "", "/midas"); await boot(); toast("Palavra-passe nova guardada");
+        }),
     };
-    const forgotView = () => {
-      lf.innerHTML = `${brand}
-        <p class="note">Escreve o e-mail da tua conta: enviamos-te um link para criares uma palavra-passe nova.</p>
-        <input name="email" type="email" placeholder="E-mail da conta" autocomplete="email" inputmode="email" aria-label="E-mail" value="${esc((lf.email && lf.email.value) || "")}">
-        <button class="btn gold" type="button" id="sendReset">Enviar link de recuperação</button>
-        <div class="err" id="loginErr" role="alert"></div>
-        <button type="button" class="forgot" id="backLogin">Voltar a entrar</button>`;
-      lf.querySelector("#backLogin").onclick = () => { clearTimeout(storyTimer); showLogin(); };
-      lf.querySelector("#sendReset").onclick = async (ev) => {
-        const b = ev.currentTarget; b.disabled = true; b.textContent = "A enviar…";
-        try {
-          const r = await api("reset_request", { email: lf.email ? lf.email.value.trim() : "" });
-          lf.querySelector(".note").innerHTML = `Enviámos o link para <b>${esc(r.to)}</b>. Abre o e-mail neste aparelho; o link vale 30 minutos. Não chegou? Vê a pasta de spam.`;
-          b.remove();
-        } catch (x) { lf.querySelector("#loginErr").textContent = x.message; b.disabled = false; b.textContent = "Enviar link de recuperação"; }
-      };
-      if (innerWidth < 900) story.querySelector(".story-text").style.bottom = (lf.offsetHeight + 34) + "px";
-    };
-    const resetView = () => {
-      lf.innerHTML = `${brand}
-        <p class="note">Cria a tua nova palavra-passe: 10 ou mais caracteres, com maiúsculas, números ou símbolos.</p>
-        <input type="password" name="p1" placeholder="Nova palavra-passe" autocomplete="new-password" required minlength="10" aria-label="Nova palavra-passe">
-        <input type="password" name="p2" placeholder="Repete a nova palavra-passe" autocomplete="new-password" required minlength="10" aria-label="Repete a nova palavra-passe" style="margin-top:10px">
-        <button class="btn gold" type="submit">Guardar e entrar</button>
-        <div class="err" id="loginErr" role="alert"></div>`;
-      lf.onsubmit = async (e) => {
-        e.preventDefault();
-        const err = lf.querySelector("#loginErr"), btn = lf.querySelector('button[type="submit"]');
-        if (lf.p1.value !== lf.p2.value) { err.textContent = "As duas palavras-passe não são iguais."; return; }
-        btn.disabled = true; btn.textContent = "A guardar…";
-        try {
-          await api("reset_confirm", { token: resetToken, password: lf.p1.value });
-          history.replaceState(null, "", "/midas"); clearTimeout(storyTimer); await boot(); toast("Palavra-passe nova guardada");
-        } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Guardar e entrar"; }
-      };
-      if (innerWidth < 900) story.querySelector(".story-text").style.bottom = (lf.offsetHeight + 34) + "px";
-    };
-    document.getElementById("forgotBtn").onclick = forgotView;
-    document.getElementById("signupBtn").onclick = signupView;
-    if (resetToken) { resetView(); return; }
-    if (new URLSearchParams(location.search).has("criar") || location.hash === "#criar") { signupView(); return; }
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = e.target.querySelector('button[type="submit"]');
-      btn.disabled = true; btn.textContent = "A abrir os portões…";
-      try { await api("login", { email: e.target.email.value.trim(), password: e.target.password.value }); clearTimeout(storyTimer); await boot(); }
-      catch (x) { document.getElementById("loginErr").textContent = x.message; btn.disabled = false; btn.textContent = "Entrar no reino"; }
-    });
+    const sp = new URLSearchParams(location.search), resetToken = sp.get("reset");
+    if (resetToken) V.reset(); else if (sp.has("criar") || location.hash === "#criar") V.signup(); else V.login();
   }
 
   // ---------- Estrutura ----------
@@ -304,6 +263,7 @@
       </main>
       <a class="jstrip" href="#/jornada" id="jminiMob" aria-label="A tua jornada"></a>
       <nav class="tabbar" id="tabbar"></nav>`;
+    fit();
     paintNav();
     loadJourney();
     const gs = document.getElementById("gsearch");
@@ -329,7 +289,7 @@
       <button data-act="avatarPick" role="menuitem">${ic("cam")} ${p.avatar_url ? "Mudar foto de perfil" : "Pôr foto de perfil"}</button>
       <a href="#/definicoes" role="menuitem">${ic("gear")} Definições da conta</a>
       <a href="#/financeiro" role="menuitem">${ic("wallet")} Financeiro</a>
-      <a href="/pay" target="_blank" rel="noopener" role="menuitem">${ic("open")} Página da MidasPay</a>
+      <a href="/" target="_blank" rel="noopener" role="menuitem">${ic("open")} Página da MidasPay</a>
       <hr><button data-act="logout" role="menuitem">${ic("out")} Terminar sessão</button>`;
     document.body.appendChild(m);
     const r = anchor.getBoundingClientRect();
@@ -508,7 +468,8 @@
         case "afiliados": await pageAffiliates(); break;
         case "mercado": await pageMarket(); break;
         case "conteudo": await pageContent(arg); break;
-        case "cupoes": await pageCoupons(); break;
+        case "cupoes": location.replace("#/produtos/cupoes"); return;
+        case "quiz": await quizPages.page(arg); break;
         case "financeiro": await pageFinance(); break;
         case "plataforma": if (ME && ME.producer.owner) { await pagePlatform(arg); break; } location.hash = "#/painel"; break;
         default: location.hash = "#/painel";
@@ -987,13 +948,15 @@
   const salesUrl = (p) => p.sales_url || (p.ck_slug ? `/p/${p.ck_slug}` : "");
   const absUrl = (u) => (/^https?:/.test(u) ? u : origin + u);
   let pFilter = "all", pSearch = "";
+  const prodTabs = (k) => `<nav class="subtabs" aria-label="Produtos"><a href="#/produtos" class="${k === "produtos" ? "on" : ""}">Produtos</a><a href="#/produtos/cupoes" class="${k === "cupoes" ? "on" : ""}">Cupões</a></nav>`;
   async function pageProducts(arg) {
+    if (arg === "cupoes") return pageCoupons();
     if (arg) return pageProductEdit(arg);
     const prods = await api("products");
     cache.products = prods;
     const active = prods.filter((p) => p.active), sales = prods.reduce((s, p) => s + p.sales, 0), rev = prods.reduce((s, p) => s + p.revenue, 0);
     const visits = prods.reduce((s, p) => s + (p.visits || 0), 0);
-    view().innerHTML = top("Produtos", "O que as tuas mãos transformam em ouro", `<a class="btn gold" href="#/produtos/novo">${ic("plus")} Novo produto</a>`) + (prods.length ? `
+    view().innerHTML = top("Produtos", "O que as tuas mãos transformam em ouro", `<a class="btn gold" href="#/produtos/novo">${ic("plus")} Novo produto</a>`) + prodTabs("produtos") + (prods.length ? `
       <div class="pkpis">
         <div class="card"><span>Produtos à venda</span><b>${active.length}<em>/${prods.length}</em></b></div>
         <div class="card"><span>Vendas</span><b>${sales}</b></div>
@@ -2121,7 +2084,7 @@
     const [rows, prods] = await Promise.all([api("coupons"), cache.products ? Promise.resolve(cache.products) : api("products")]);
     cache.coupons = rows; cache.products = prods;
     const label = (c) => c.kind === "fixed" ? `− ${kz(c.value)}` : `− ${c.value}%`;
-    view().innerHTML = top("Cupões", "Descontos para campanhas, lançamentos e clientes especiais", `<button class="btn gold" data-act="newCoupon">${ic("plus")} Novo cupão</button>`) + `
+    view().innerHTML = top("Cupões", "Descontos para campanhas, lançamentos e clientes especiais", `<button class="btn gold" data-act="newCoupon">${ic("plus")} Novo cupão</button>`) + prodTabs("cupoes") + `
       ${rows.length ? `<div class="grid g3 stack">${rows.map((c) => {
         const expired = c.expires_at && new Date(c.expires_at) < new Date();
         const full = c.max_uses > 0 && c.uses >= c.max_uses;
@@ -2237,7 +2200,7 @@
         </div>
         <section class="card"><h2>Produtores que mais vendem (30 dias)</h2><div class="list">${r.top.map((t) => `<div class="li" style="cursor:default"><span class="av">${esc(initials(t.name))}</span><span class="t"><b>${esc(t.name)}</b><span>${t.n} vendas</span></span><span class="r"><b>${kz(t.v)}</b></span></div>`).join("")}</div></section>
         <section class="card" style="margin-top:14px"><h2>Links públicos</h2>
-          <div class="linkbox"><code>${esc(origin)}/pay</code><span class="small muted">Página da MidasPay + criar conta</span><button class="btn sm" data-copy="${esc(origin)}/pay">Copiar</button></div>
+          <div class="linkbox"><code>${esc(origin)}/</code><span class="small muted">Página da MidasPay + criar conta</span><button class="btn sm" data-copy="${esc(origin)}/">Copiar</button></div>
           <div class="linkbox"><code>${esc(origin)}/mercado</code><span class="small muted">Mercado de afiliados</span><button class="btn sm" data-copy="${esc(origin)}/mercado">Copiar</button></div>
           <div class="linkbox"><code>${esc(origin)}/aluno</code><span class="small muted">Área do aluno</span><button class="btn sm" data-copy="${esc(origin)}/aluno">Copiar</button></div>
         </section>
@@ -2419,6 +2382,8 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
       else if (d.act === "ppSync") { t.disabled = true; const r = await api("plat_sync", {}); toast(r.confirmed ? `${r.confirmed} pagamentos confirmados` : "Sem pagamentos novos"); t.disabled = false; }
     } catch (x) { toast(x.message, true); if (t.disabled !== undefined) t.disabled = false; }
   });
+
+  const quizPages = window.MidasQuizBuilder({ api, esc, kz, ic, toast, view, top, modal, uploadImage, imgPick });
 
   async function refreshMe() { try { ME = await api("me"); paintNav(); } catch (_) {} }
   async function boot() {

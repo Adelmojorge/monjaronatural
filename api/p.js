@@ -7,6 +7,7 @@ import { fire } from "./_lib/hooks.js";
 import { browserPixels } from "./_lib/integrations.js";
 import { sendEmail, saleEmail } from "./_lib/email.js";
 import { ppEnabled, createReference, validSignature } from "./_lib/proxypay.js";
+import { quizPublic } from "./_lib/quiz.js";
 import { applyProxyPayment, syncProxyPay } from "./_lib/orders.js";
 
 const PROOF_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1, "image/heic": 1, "application/pdf": 1 };
@@ -247,8 +248,10 @@ export default wrap(async (req, res) => {
   }
 
   // ---------- Rastreamento (funil) ----------
+  if (a && a.startsWith("quiz")) { if (await quizPublic(a, { req, res, qs })) return; }
   if (a === "tracking" && req.method === "GET") {
     let pid = 1, prodId = null;
+    if (qs.quiz) { const z = await one(`SELECT producer_id FROM quizzes WHERE slug = $1`, [clean(qs.quiz, 80).toLowerCase()]); if (z) pid = z.producer_id; }
     if (qs.slug) { const ck = await one(`SELECT producer_id, product_id FROM checkouts WHERE slug = $1`, [clean(qs.slug, 80).toLowerCase()]); if (ck) { pid = ck.producer_id; prodId = ck.product_id; } }
     const s = await producerSettings(pid);
     const ip = await browserPixels(pid, prodId);
@@ -263,13 +266,17 @@ export default wrap(async (req, res) => {
     const ALLOWED = ["PageView", "ViewContent", "InitiateCheckout"];
     const event = ALLOWED.includes(b.event) ? b.event : null;
     if (!event) return fail(res, 400, "Evento desconhecido.");
-    const page = ["vsl", "checkout", "upsell", "downsell", "obrigado"].includes(b.page) ? b.page : "";
+    const page = ["vsl", "checkout", "upsell", "downsell", "obrigado", "quiz"].includes(b.page) ? b.page : "";
     const utm = b.utm && typeof b.utm === "object" ? b.utm : {};
     const sid = clean(b.sid, 60);
     let pid = 1;
     if (page === "checkout" && b.slug) {
       const ck = await one(`SELECT producer_id FROM checkouts WHERE slug = $1`, [clean(b.slug, 80).toLowerCase()]);
       if (ck) pid = ck.producer_id;
+    }
+    if (page === "quiz" && b.slug) {
+      const z = await one(`SELECT producer_id FROM quizzes WHERE slug = $1`, [clean(b.slug, 80).toLowerCase()]);
+      if (z) pid = z.producer_id;
     }
     if (event === "PageView" && page) {
       const u = utmParts(utm);

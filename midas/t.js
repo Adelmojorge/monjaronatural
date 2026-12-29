@@ -6,6 +6,7 @@
   const MANUAL = me && me.dataset.pixel === "manual"; // o checkout carrega o pixel ele próprio
   const SLUG = PAGE === "checkout" ? decodeURIComponent((location.pathname.match(/\/c\/([^/?#]+)/) || [])[1] || "").toLowerCase()
     : PAGE === "produto" ? decodeURIComponent((location.pathname.match(/\/p\/([^/?#]+)/) || [])[1] || "").toLowerCase()
+    : PAGE === "quiz" ? decodeURIComponent((location.pathname.match(/\/q\/([^/?#]+)/) || [])[1] || "").toLowerCase()
     : ((me && me.dataset.slug) || "").toLowerCase();
   const TTL = 30 * 864e5, now = Date.now();
   const LS = {
@@ -38,13 +39,15 @@
   const fbp = () => cookie("_fbp");
 
   // ---------- Espelhamento: as UTMs acompanham a pessoa em todos os links do funil ----------
-  const FUNNEL = /^\/(?:$|\?|c\/|upsell|downsell|obrigado|afiliados)/;
+  const FUNNEL = /^\/(?:$|\?|c\/|p\/|q\/|upsell|downsell|obrigado|afiliados)/;
   function mirror(href) {
     try {
       const u = new URL(href, location.href);
-      if (u.origin !== location.origin || !FUNNEL.test(u.pathname + u.search)) return href;
+      // A MidasPay e o funil Monjaro vivem em domínios diferentes: as UTMs passam também entre eles
+      const ours = u.origin === location.origin || /^https:$/.test(u.protocol) && /^(usemidaspay\.online|monjaronatural\.vercel\.app|checkout\.codedropstudio\.online)$/.test(u.hostname);
+      if (!ours || !FUNNEL.test(u.pathname + u.search)) return href;
       for (const [k, v] of Object.entries(last)) if (!u.searchParams.has(k)) u.searchParams.set(k, v);
-      return u.pathname + u.search + u.hash;
+      return (u.origin === location.origin ? "" : u.origin) + u.pathname + u.search + u.hash;
     } catch (_) { return href; }
   }
   function mirrorLinks(root) {
@@ -65,7 +68,7 @@
 
   // ---------- Pixel + API de Conversões ----------
   let cfg = { pixel_id: "", currency: "AOA", fx: 1, extra: {} };
-  const cfgReady = fetch("/api/p?a=tracking" + (SLUG ? "&slug=" + encodeURIComponent(SLUG) : "")).then((r) => r.json()).then((j) => { cfg = j; return j; }).catch(() => cfg);
+  const cfgReady = fetch("/api/p?a=tracking" + (SLUG ? (PAGE === "quiz" ? "&quiz=" : "&slug=") + encodeURIComponent(SLUG) : "")).then((r) => r.json()).then((j) => { cfg = j; return j; }).catch(() => cfg);
   const money = (kz) => cfg.currency === "AOA" ? Math.round(kz) : Math.round((kz / cfg.fx) * 100) / 100;
 
   // Pixels extra das Integrações (vários pixels da Meta, TikTok, Google) e o script de UTMs da Utmify
@@ -130,7 +133,7 @@
       loadPixel(cfg.pixel_id);
       loadExtra();
       track("PageView");
-      if (PAGE === "vsl" || PAGE === "upsell" || PAGE === "downsell" || PAGE === "produto") track("ViewContent", { content_name: document.title });
+      if (PAGE === "vsl" || PAGE === "upsell" || PAGE === "downsell" || PAGE === "produto" || PAGE === "quiz") track("ViewContent", { content_name: document.title });
     });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

@@ -1,0 +1,69 @@
+/* MidasPay · quiz público (/q/:slug) e pré-visualização no construtor. Tudo vive dentro de .qz */
+@font-face{font-family:"Jakarta";src:url(/midas/fonts/jakarta.woff2) format("woff2");font-weight:200 800;font-display:swap}
+.qz-page{margin:0;background:#0C0906}
+.qz-page:has(.qz.light){background:#F7F5F0}
+.qz-wait,.qz-gone{font:500 16px/1.5 "Jakarta",system-ui,sans-serif;color:#B4A38E;text-align:center;padding:30vh 24px 0}
+.qz-gone b{display:block;color:#FFF8EC;font-size:20px;margin-bottom:6px}
+.qz{--a:#F5B81C;--on:#16110B;--bg:#0C0906;--card:#1A130D;--line:rgba(255,226,180,.16);--ink:#FFF8EC;--mut:#BCAE9B;
+  box-sizing:border-box;min-height:100svh;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Jakarta",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px 20px calc(28px + env(safe-area-inset-bottom));text-align:left;letter-spacing:0;-webkit-font-smoothing:antialiased}
+.qz.light{--bg:#F7F5F0;--card:#fff;--line:#DDD6C8;--ink:#1C1712;--mut:#6B6253}
+.qz *{box-sizing:border-box}
+.qz-top{width:100%;max-width:520px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;min-height:44px}
+.qz-top img{max-height:38px;max-width:180px;justify-self:center;grid-column:2}
+.qz-back{grid-column:1;grid-row:1;width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--mut);cursor:pointer;padding:0}
+.qz-back svg{width:22px;height:22px;display:block;margin:auto}
+.qz-back:hover{color:var(--ink)}
+.qz-bar{width:100%;max-width:520px;height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 26px}
+.qz-bar i{display:block;height:100%;width:100%;transform-origin:0 50%;background:var(--a);border-radius:6px;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.qz-step{width:100%;max-width:520px;animation:qzin .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes qzin{from{opacity:0;transform:translateY(10px)}}
+.qz h1{font:800 26px/1.22 "Jakarta",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 10px;color:var(--ink);text-wrap:balance}
+.qz h1:focus{outline:none}
+.qz p{margin:0 0 18px;color:var(--mut);white-space:pre-line}
+.qz-img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:16px;margin:0 0 18px}
+.qz-vid{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;margin:0 0 18px;background:#000}
+.qz-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.qz-opts{display:grid;gap:10px;margin:18px 0 0}
+.qz-opts.grid{grid-template-columns:1fr 1fr}
+.qz-o{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:12px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:600 16px/1.35 "Jakarta",system-ui,sans-serif;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.qz-o:hover{border-color:var(--a)}
+.qz-o.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 14%,var(--card))}
+.qz-o em{font-style:normal;font-size:22px;line-height:1}
+.qz-o img{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none}
+.qz-o span{flex:1;min-width:0;overflow-wrap:anywhere}
+.qz-o u{flex:none;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line);text-decoration:none;display:grid;place-items:center;color:transparent}
+.qz-o u svg{width:14px;height:14px}
+.qz-o.on u{background:var(--a);border-color:var(--a);color:var(--on)}
+.qz-opts.grid .qz-o{flex-direction:column;align-items:stretch;padding:12px;text-align:center}
+.qz-opts.grid .qz-o img{width:100%;height:auto;aspect-ratio:1}
+.qz-opts.grid .qz-o u{align-self:center}
+.qz-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin-top:20px;padding:12px 20px;border:0;border-radius:14px;background:var(--a);color:var(--on);font:800 17px/1.25 "Jakarta",system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.qz-btn:hover{filter:brightness(1.06)}
+.qz-btn:active{transform:translateY(1px)}
+.qz-btn:disabled{opacity:.45;cursor:default;filter:none}
+.qz-skip{display:block;margin:12px auto 0;padding:10px;border:0;background:none;color:var(--mut);font:600 15px "Jakarta",system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.qz :focus-visible{outline:3px solid var(--a);outline-offset:3px}
+.qz-f{display:block;margin:0 0 12px}
+.qz-f span{display:block;font-weight:700;font-size:14px;margin:0 0 6px;color:var(--ink)}
+.qz-f input{width:100%;height:54px;padding:0 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:500 17px "Jakarta",system-ui,sans-serif}
+.qz-f input:focus{outline:none;border-color:var(--a)}
+.qz .qz-small{font-size:13px;line-height:1.5;margin:12px 0 0}
+.qz .qz-err{color:#FF8E7E;font-weight:600;font-size:14px;margin:10px 0 0}
+.qz.light .qz-err{color:#B4342A}
+.qz .qz-err:empty{display:none}
+.qz-load{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:12px}
+.qz-load li{display:flex;gap:10px;align-items:center;color:var(--mut);opacity:.5;transition:opacity .3s,color .3s}
+.qz-load li.ok{opacity:1;color:var(--ink)}
+.qz-load svg,.qz-ben svg{flex:none;width:20px;height:20px;color:var(--a)}
+.qz-ben{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:10px}
+.qz-ben li{display:flex;gap:10px;align-items:flex-start}
+.qz-ben svg{margin-top:2px}
+.qz-prod{display:flex;align-items:center;gap:14px;padding:12px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);margin-top:20px}
+.qz-prod img{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none}
+.qz-prod b{display:block;line-height:1.3}
+.qz-prod strong{font-size:18px}
+.qz-foot{margin-top:auto;padding-top:34px;font-size:12.5px;color:var(--mut);text-align:center}
+.qz-foot a{color:inherit}
+.qz.mini{min-height:100%;padding:10px 16px 20px}
+.qz.mini h1{font-size:21px}
+@media (prefers-reduced-motion:reduce){.qz *{animation:none!important;transition:none!important}}

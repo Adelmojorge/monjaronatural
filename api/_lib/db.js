@@ -137,7 +137,7 @@ function DEFAULT_SETTINGS_RECOVERY() {
   return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
 }
 
-const SCHEMA_V = 12;
+const SCHEMA_V = 13;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -335,6 +335,18 @@ async function migrate(run) {
     `ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS material_url TEXT NOT NULL DEFAULT ''`,
     // v9: foto de perfil
     `ALTER TABLE producers ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT ''`,
+    // v13: quizzes (funis de perguntas)
+    `CREATE TABLE IF NOT EXISTS quizzes (
+       id SERIAL PRIMARY KEY, producer_id INTEGER NOT NULL, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+       config JSONB NOT NULL DEFAULT '{}'::jsonb, published BOOLEAN NOT NULL DEFAULT false,
+       created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS quizzes_producer_idx ON quizzes(producer_id)`,
+    `CREATE TABLE IF NOT EXISTS quiz_sessions (
+       id BIGSERIAL PRIMARY KEY, quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE, sid TEXT NOT NULL,
+       answers JSONB NOT NULL DEFAULT '{}'::jsonb, seen JSONB NOT NULL DEFAULT '{}'::jsonb,
+       started BOOLEAN NOT NULL DEFAULT false, finished BOOLEAN NOT NULL DEFAULT false, clicked BOOLEAN NOT NULL DEFAULT false,
+       lead_name TEXT NOT NULL DEFAULT '', lead_phone TEXT NOT NULL DEFAULT '', lead_email TEXT NOT NULL DEFAULT '', lead_at TIMESTAMPTZ,
+       utm JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (quiz_id, sid))`,
   ];
   // Liberta pedidos antigos que ficaram presos à espera de bloqueios (nunca as ligações normais e rápidas)
   if (!process.env.MIDAS_TEST_PGLITE) {
@@ -359,7 +371,7 @@ async function migrate(run) {
   // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
   if (!process.env.MIDAS_TEST_PGLITE) {
     for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "integrations", "affiliates", "hits", "visits", "capi_log", "producers", "coupons", "withdrawals",
-      "m_courses", "m_modules", "m_lessons", "m_members", "m_grants", "m_progress", "m_messages"]) {
+      "m_courses", "m_modules", "m_lessons", "m_members", "m_grants", "m_progress", "m_messages", "quizzes", "quiz_sessions"]) {
       const r = await run(`SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass($1)`, [t]);
       if (r[0] && !r[0].relrowsecurity) await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
     }
@@ -383,6 +395,11 @@ async function migrate(run) {
   for (const [slug, url] of [["protocolo", "/"], ["consulta", "/upsell"], ["acompanhamento", "/downsell"]]) {
     await run(`UPDATE products SET sales_url = $2 WHERE sales_url = '' AND id = (SELECT product_id FROM checkouts WHERE slug = $1)`, [slug, url]);
   }
+  // v13: a plataforma passou para usemidaspay.online; o domínio Monjaro fica só com o funil dele
+  const FUNNEL = "https://monjaronatural.vercel.app";
+  await run(`UPDATE products SET sales_url = $1 || sales_url WHERE producer_id = 1 AND sales_url IN ('/', '/upsell', '/downsell')`, [FUNNEL]);
+  await run(`UPDATE checkouts SET config = config || $1::text::jsonb WHERE producer_id = 1 AND slug IN ('protocolo','consulta','acompanhamento') AND COALESCE(config->>'domain','') = ''`,
+    [JSON.stringify({ domain: "monjaronatural.vercel.app" })]);
   await run(`INSERT INTO settings(key, value) VALUES ('schema_v', $1::text::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [String(SCHEMA_V)]);
 }
 

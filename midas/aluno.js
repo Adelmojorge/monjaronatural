@@ -34,7 +34,7 @@
   }
 
   function paintNav() {
-    nav.innerHTML = ME ? `<a class="l" href="#/">Os meus produtos</a><button class="btn sm" id="out">Sair</button>` : `<a class="l hide-m" href="/pay">Sou produtor</a>`;
+    nav.innerHTML = ME ? `<a class="l" href="#/">Os meus produtos</a><button class="btn sm" id="out">Sair</button>` : `<a class="l hide-m" href="/">Sou produtor</a>`;
     const o = document.getElementById("out");
     if (o) o.onclick = async () => { await api("logout", {}); ME = null; location.hash = ""; renderAuth(); };
   }

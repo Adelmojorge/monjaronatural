@@ -14,6 +14,7 @@ import { saveImage, saveFile, moveOldImages, blobOn } from "./_lib/files.js";
 import { KINDS, utmifyPayload, sendUtmify } from "./_lib/integrations.js";
 import { sendTemplate, waPhone } from "./_lib/whatsapp.js";
 import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
+import { quizAdmin } from "./_lib/quiz.js";
 import { courseForProduct, courseTree, ytId } from "./_lib/courses.js";
 
 function resendHelp(err, to) {
@@ -866,6 +867,9 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
+  // ---------- Quizzes ----------
+  if (a && a.startsWith("quiz")) { if (await quizAdmin(a, { req, res, qs, M, P })) return; }
+
   // ---------- Financeiro ----------
   if (a === "finance") {
     const fin = await finance(P);
@@ -1115,7 +1119,7 @@ export default wrap(async (req, res) => {
     if (paid.n || wd.n) return fail(res, 409, "Esta conta tem vendas pagas ou levantamentos pendentes. Suspende-a em vez de a eliminar, para manter o histórico financeiro.");
     await q(`DELETE FROM m_messages WHERE course_id IN (SELECT id FROM m_courses WHERE producer_id = $1)`, [id]);
     await q(`DELETE FROM m_grants WHERE product_id IN (SELECT id FROM products WHERE producer_id = $1)`, [id]);
-    for (const t of ["orders", "visits", "capi_log", "webhooks", "integrations", "coupons", "withdrawals", "affiliates", "m_courses", "checkouts", "products"]) {
+    for (const t of ["orders", "visits", "capi_log", "webhooks", "integrations", "coupons", "withdrawals", "affiliates", "m_courses", "quizzes", "checkouts", "products"]) {
       await q(`DELETE FROM ${t} WHERE producer_id = $1`, [id]);
     }
     await q(`DELETE FROM producers WHERE id = $1`, [id]);

@@ -12,6 +12,8 @@ http.createServer(async (req, res) => {
   if (handlers[p]) return handlers[p](req, res);
   if (/^\/c\/[^/]+$/.test(p)) p = "/midas/checkout.html";
   if (/^\/p\/[^/]+$/.test(p)) p = "/midas/produto.html";
+  if (/^\/q\/[^/]+$/.test(p)) p = "/midas/quiz.html";
+  if (p === "/") p = /^midas/.test(req.headers.host || "") ? "/pay.html" : "/vsl.html"; // http://midas.localhost:8790 imita usemidaspay.online
   if (p === "/acesso") p = "/midas/acesso.html";
   let f = path.join(root, p);
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
