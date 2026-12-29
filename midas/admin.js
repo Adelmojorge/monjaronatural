@@ -968,7 +968,7 @@
   }
   function recMessage(o) {
     const r = cache.recovery;
-    const link = `${r.site}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
+    const link = `${o.checkout_domain ? "https://" + o.checkout_domain : r.site}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
     return (r.template || "").replace(/\{nome\}/g, o.customer_name.split(" ")[0]).replace(/\{produto\}/g, o.product_name || "o teu produto")
       .replace(/\{valor\}/g, kz(o.total)).replace(/\{entidade\}/g, o.pay_entity || r.entity).replace(/\{referencia\}/g, o.pay_ref || r.reference).replace(/\{link\}/g, link);
   }
@@ -1043,7 +1043,7 @@
         <div class="pc-a">
           <a class="btn sm gold" href="#/produtos/${p.id}">${ic("edit")} Editar</a>
           ${su ? `<a class="btn sm" href="${esc(su)}" target="_blank" rel="noopener" title="Ver página de vendas">${ic("eye")}<span class="hide-s">Página</span></a>` : ""}
-          ${p.ck_slug ? `<button class="btn sm" data-copy="${esc(origin)}/c/${esc(p.ck_slug)}" title="Copiar link do checkout">${ic("copy")}<span class="hide-s">Checkout</span></button>` : ""}
+          ${p.ck_slug ? `<button class="btn sm" data-copy="${esc(p.ck_domain ? "https://" + p.ck_domain : origin)}/c/${esc(p.ck_slug)}" title="Copiar link do checkout">${ic("copy")}<span class="hide-s">Checkout</span></button>` : ""}
           <details class="pc-more"><summary class="btn sm" aria-label="Mais ações">${ic("more")}</summary><div class="pc-menu">
             ${p.ck_slug ? `<a href="/c/${esc(p.ck_slug)}" target="_blank" rel="noopener">${ic("open")} Abrir checkout</a>` : ""}
             ${su ? `<button type="button" data-copy="${esc(absUrl(su))}">${ic("copy")} Copiar link da página de vendas</button>` : ""}
@@ -1147,7 +1147,7 @@
           <label class="f" data-show="mk"><span>Comissão dos afiliados neste produto</span><div class="pfx"><input class="in" name="aff_pct" type="number" min="0" max="90" value="${p.aff_pct || ""}" placeholder="Ex.: 40"><span>%</span></div><small id="affHint">Vazio = a comissão padrão das Definições.</small></label>
         </section>
         ${p.id ? `<section class="card pe-sec" id="pe-links"><h2>Links e ações</h2>
-          ${p.ck_slug ? `<div class="sect">Checkout</div><div class="linkbox"><code>${esc(origin)}/c/${esc(p.ck_slug)}</code><a class="btn sm" href="/c/${esc(p.ck_slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button type="button" class="btn sm" data-copy="${esc(origin)}/c/${esc(p.ck_slug)}">Copiar</button></div>` : ""}
+          ${p.ck_slug ? `<div class="sect">Checkout</div><div class="linkbox"><code>${esc(p.ck_domain ? "https://" + p.ck_domain : origin)}/c/${esc(p.ck_slug)}</code><a class="btn sm" href="${esc(p.ck_domain ? "https://" + p.ck_domain : "")}/c/${esc(p.ck_slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button type="button" class="btn sm" data-copy="${esc(p.ck_domain ? "https://" + p.ck_domain : origin)}/c/${esc(p.ck_slug)}">Copiar</button></div>` : ""}
           ${su ? `<div class="sect">Página de vendas</div><div class="linkbox"><code>${esc(absUrl(su))}</code><a class="btn sm" href="${esc(su)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button type="button" class="btn sm" data-copy="${esc(absUrl(su))}">Copiar</button></div>` : ""}
           <div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px"><a class="btn sm" href="#/checkouts">${ic("cart")} Personalizar checkout</a><button type="button" class="btn sm" data-act="dupProduct" data-id="${p.id}">${ic("copy")} Duplicar</button><button type="button" class="btn sm red" data-act="delProduct" data-id="${p.id}">Apagar produto</button></div>
         </section>` : ""}
@@ -1301,7 +1301,7 @@
             return `<div class="bumprow"><span class="t"><b>${esc(b.title || p.name || "Order bump")}</b><span>+ ${kz(b.price || p.price)}</span></span>
               <button type="button" class="switch${on ? " on" : ""}" role="switch" aria-checked="${on}" aria-label="Ligar ou desligar este order bump" data-bump-toggle="${c.id}:${i}:${on ? 0 : 1}"><i></i></button></div>`;
           }).join("")}</div>` : ""}
-          <div class="linkbox"><code>${esc(origin)}/c/${esc(c.slug)}</code><a class="btn sm" href="/c/${esc(c.slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc(origin)}/c/${esc(c.slug)}">Copiar</button></div>
+          <div class="linkbox"><code>${esc((c.config || {}).domain ? "https://" + c.config.domain : origin)}/c/${esc(c.slug)}</code><a class="btn sm" href="${esc((c.config || {}).domain ? "https://" + c.config.domain : "")}/c/${esc(c.slug)}" target="_blank" rel="noopener" aria-label="Abrir">${ic("open")}</a><button class="btn sm" data-copy="${esc((c.config || {}).domain ? "https://" + c.config.domain : origin)}/c/${esc(c.slug)}">Copiar</button></div>
           <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn sm dark" data-edit-checkout="${c.id}">Personalizar</button><a class="btn sm" href="#/produtos/${c.product_id}#ofertas">${ic("plus")} Order bumps e upsell</a></div>
         </section>`;
       }).join("") || `<div class="card empty"><b>Ainda sem checkouts</b>Cria um produto primeiro.</div>`}</div>`;
@@ -1337,6 +1337,8 @@
       <button type="button" class="btn sm" data-act="addBump" ${prods.length < 2 ? "disabled" : ""}>${ic("plus")} Adicionar order bump</button>
       <div class="sect" style="margin-top:16px">Depois do comprovativo</div>
       <label class="f"><span>Enviar o cliente para</span><input class="in" name="redirect_url" value="${esc(cfg.redirect_url || "")}" placeholder="Ex.: /upsell"><small>Página de upsell ou de obrigado. Vazio = fica no checkout.</small></label>
+      <div class="sect" style="margin-top:16px">Domínio do checkout</div>
+      <label class="f"><span>Domínio próprio (opcional)</span><input class="in mono" name="domain" value="${esc(cfg.domain || "")}" placeholder="Ex.: checkout.amarca.com"><small>Os links de recuperação de vendas (WhatsApp e e-mail) e o link para partilhar usam este domínio. Tem de estar ligado ao projeto na Vercel. Vazio = domínio da MidasPay.</small></label>
       <label class="check"><input type="checkbox" name="active" ${c.active !== false ? "checked" : ""}> Checkout ativo</label>
     `, async (f) => {
       const bumps = [...f.querySelectorAll("[data-bump]")].map((d) => ({
@@ -1347,7 +1349,7 @@
       await api("checkout_save", { id: c.id, slug: f.slug.value, product_id: Number(f.product_id.value), active: f.active.checked, config: {
         banner_url: f.banner_url.value, title: f.title.value, subtitle: f.subtitle.value, cta_text: f.cta_text.value, guarantee_days: Number(f.guarantee_days.value),
         footer_note: f.footer_note.value, ask_email: f.ask_email.checked, redirect_url: f.redirect_url.value, bumps, badges: cfg.badges || [],
-        upsell_product_id: cfg.upsell_product_id || 0, downsell_product_id: cfg.downsell_product_id || 0, coupons: cfg.coupons, accent: cfg.accent } });
+        upsell_product_id: cfg.upsell_product_id || 0, downsell_product_id: cfg.downsell_product_id || 0, coupons: cfg.coupons, accent: cfg.accent, domain: f.domain.value } });
       toast("Checkout guardado");
       route();
     }, c.id ? `<button type="button" class="btn red" data-act="delCheckout" data-id="${c.id}">Apagar</button>` : "");

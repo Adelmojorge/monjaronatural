@@ -32,7 +32,7 @@ const ORDER_COLS = `o.id, o.token, o.checkout_id, o.product_id, o.producer_id, o
   o.affiliate_id, o.commission, o.discount, o.coupon, o.fee, o.pay_method, o.pay_entity, o.pay_ref,
   (SELECT name FROM affiliates af WHERE af.id = o.affiliate_id) AS affiliate_name,
   (SELECT COALESCE(NULLIF(business_name,''), name) FROM producers pr WHERE pr.id = o.producer_id) AS producer_name,
-  p.name AS product_name, c.slug AS checkout_slug`;
+  p.name AS product_name, c.slug AS checkout_slug, c.config->>'domain' AS checkout_domain`;
 
 function cleanPixels(px = {}) {
   return {
@@ -45,8 +45,15 @@ function cleanPixels(px = {}) {
   };
 }
 
+// Domínio próprio do checkout (ex.: checkout.codedropstudio.online), usado nos links de recuperação e partilha
+const cleanHost = (h) => {
+  const v = String(h || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v) ? v.slice(0, 120) : "";
+};
+const checkoutBase = (req, domain) => (domain ? "https://" + domain : siteUrl(req));
 function cleanCheckoutConfig(cfg = {}) {
   return {
+    domain: cleanHost(cfg.domain),
     title: clean(cfg.title, 120),
     subtitle: clean(cfg.subtitle, 220),
     banner_url: safeUrl(cfg.banner_url),
@@ -555,10 +562,10 @@ export default wrap(async (req, res) => {
   if (a === "recovery_email" && M === "POST") {
     if (!process.env.RESEND_API_KEY) return fail(res, 400, "Configura o RESEND_API_KEY para enviar e-mails.");
     const b = await readJson(req);
-    const o = await one(`SELECT o.*, p.name AS product_name, c.slug AS checkout_slug FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id=$1 AND o.producer_id=$2`, [b.id, P]);
+    const o = await one(`SELECT o.*, p.name AS product_name, c.slug AS checkout_slug, c.config->>'domain' AS checkout_domain FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id=$1 AND o.producer_id=$2`, [b.id, P]);
     if (!o || !isEmail(o.customer_email)) return fail(res, 400, "Este pedido não tem e-mail válido.");
     const site = siteUrl(req);
-    const link = `${site}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
+    const link = `${checkoutBase(req, o.checkout_domain)}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
     await q(`UPDATE orders SET recovery_count = recovery_count + 1, recovered_at = now(), status = CASE WHEN status='expired' THEN 'pending' ELSE status END, expires_at = GREATEST(expires_at, now() + interval '24 hours') WHERE id=$1`, [o.id]);
     const r = await sendEmail({ to: o.customer_email, ...recoveryEmail({ site, order: o, productName: o.product_name || "o teu produto", link, entity: o.pay_entity || G.entity, reference: o.pay_ref || G.reference }) });
     if (!r.ok) return fail(res, 502, resendHelp(r.error, o.customer_email));
@@ -589,6 +596,7 @@ export default wrap(async (req, res) => {
     const rows0 = await q(`SELECT p.*,
         (SELECT COUNT(*)::int FROM m_lessons l JOIN m_modules m ON m.id=l.module_id JOIN m_courses c ON c.id=m.course_id WHERE (c.config->>'product_id')::int = p.id) AS lessons,
         (SELECT slug FROM checkouts ck WHERE ck.product_id = p.id ORDER BY ck.id LIMIT 1) AS ck_slug,
+        (SELECT ck.config->>'domain' FROM checkouts ck WHERE ck.product_id = p.id ORDER BY ck.id LIMIT 1) AS ck_domain,
         COALESCE((SELECT SUM(visits)::int FROM checkouts ck WHERE ck.product_id = p.id), 0) AS visits
       FROM products p WHERE p.producer_id = $1 ORDER BY p.position, p.id`, [P]);
     return send(res, 200, rows0.map((r) => {
