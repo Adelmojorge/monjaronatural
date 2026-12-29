@@ -882,3 +882,28 @@ textarea.in{min-height:96px;resize:vertical;padding-top:12px;line-height:1.5}
 .pe-stats .card:first-child b{color:var(--mal)}
 .pe-stats em{display:block;font-style:normal;font-size:12px;color:var(--ink2);margin-top:2px}
 @media (max-width:900px){.pe-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Integrações */
+.int-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.int-c{display:flex;flex-direction:column;gap:8px}
+.int-c b{font-size:17px}
+.int-c p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5;flex:1}
+.int-top{display:flex;align-items:center;justify-content:space-between}
+.int-mk{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;color:#fff;font-weight:800;font-size:14px;flex:none;vertical-align:middle}
+.int-mk.big{width:44px;height:44px;border-radius:12px;font-size:20px}
+.int-mk svg.i{width:22px;height:22px}
+.int-st{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line3);color:var(--muted)}
+.int-st.on{color:var(--mal);border-color:rgba(67,217,139,.35);background:rgba(67,217,139,.08)}
+.int-a{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.int-list{display:grid;gap:8px}
+.int-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line2);border-radius:14px;background:var(--bg2)}
+.int-row.off{opacity:.55}
+.int-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.int-info span{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.int-info small{font-size:12px}
+.int-info .okc{color:var(--mal)} .int-info .errc{color:var(--gar)}
+.int-btns{display:flex;gap:6px}
+.int-prods{display:grid;gap:6px;max-height:220px;overflow:auto;padding:10px 12px;border:1px solid var(--line3);border-radius:12px;margin:-4px 0 12px}
+.note-box{padding:12px 14px;border-radius:12px;background:var(--gold-bg);border:1px solid rgba(245,184,28,.3);font-size:13px;line-height:1.5;margin-bottom:12px}
+.modal-h h3 .int-mk{margin-right:6px}
+@media (max-width:640px){.int-row{flex-wrap:wrap}.int-btns{width:100%}.int-btns .btn{flex:1}}

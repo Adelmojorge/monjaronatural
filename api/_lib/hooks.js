@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { q } from "./db.js";
+import { q, producerSettings } from "./db.js";
+import { runIntegrations } from "./integrations.js";
 
 export const EVENTS = ["order.created", "order.proof_submitted", "order.paid", "order.cancelled", "order.refunded"];
 
@@ -15,6 +16,12 @@ export function orderPayload(o) {
 }
 
 export async function fire(event, order) {
+  await Promise.all([fireHooks(event, order), (async () => {
+    try { await runIntegrations(event, order, await producerSettings(order.producer_id)); } catch (e) { console.error("integrações:", e.message); }
+  })()]);
+}
+
+async function fireHooks(event, order) {
   let hooks = [];
   try { hooks = await q(`SELECT * FROM webhooks WHERE active = true AND producer_id = $1`, [Number(order.producer_id) || 1]); } catch { return; }
   hooks = hooks.filter((h) => (h.events || []).includes(event));

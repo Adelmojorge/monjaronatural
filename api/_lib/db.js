@@ -130,7 +130,7 @@ function DEFAULT_SETTINGS_RECOVERY() {
   return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
 }
 
-const SCHEMA_V = 11;
+const SCHEMA_V = 12;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -207,6 +207,11 @@ async function migrate(run) {
     `CREATE TABLE IF NOT EXISTS capi_log (
        id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), event TEXT NOT NULL, order_id TEXT, ok BOOLEAN NOT NULL, detail TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX IF NOT EXISTS hits_key_idx ON hits(key, at)`,
+    `CREATE TABLE IF NOT EXISTS integrations (
+       id SERIAL PRIMARY KEY, producer_id INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
+       config JSONB NOT NULL DEFAULT '{}'::jsonb, secret TEXT NOT NULL DEFAULT '', products INTEGER[] NOT NULL DEFAULT '{}',
+       active BOOLEAN NOT NULL DEFAULT true, last_status TEXT NOT NULL DEFAULT '', last_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS integrations_producer_idx ON integrations(producer_id)`,
     `CREATE TABLE IF NOT EXISTS webhooks (
        id SERIAL PRIMARY KEY,
        url TEXT NOT NULL,
@@ -346,7 +351,7 @@ async function migrate(run) {
   // Supabase: liga o RLS para a API pública (anon key) não conseguir ler estas tabelas.
   // A Midas liga-se como dona das tabelas, por isso continua a ter acesso total.
   if (!process.env.MIDAS_TEST_PGLITE) {
-    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "affiliates", "hits", "visits", "capi_log", "producers", "coupons", "withdrawals",
+    for (const t of ["settings", "files", "products", "checkouts", "orders", "webhooks", "integrations", "affiliates", "hits", "visits", "capi_log", "producers", "coupons", "withdrawals",
       "m_courses", "m_modules", "m_lessons", "m_members", "m_grants", "m_progress", "m_messages"]) {
       const r = await run(`SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass($1)`, [t]);
       if (r[0] && !r[0].relrowsecurity) await run(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);

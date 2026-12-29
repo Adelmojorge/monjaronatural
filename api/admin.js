@@ -11,6 +11,7 @@ import { capi, adAccountInfo, insights, entityStatus, setEntityStatus, utmParts 
 const dstr = (d) => d.toISOString().slice(0, 10);
 import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
 import { saveImage, moveOldImages, blobOn } from "./_lib/files.js";
+import { KINDS, utmifyPayload, sendUtmify } from "./_lib/integrations.js";
 import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
 import { courseForProduct, courseTree, ytId } from "./_lib/courses.js";
 
@@ -890,6 +891,63 @@ export default wrap(async (req, res) => {
   }
 
   // ---------- Webhooks ----------
+  // ---------- Integrações (Utmify, pixels por produto) ----------
+  if (a === "integrations") {
+    const rows = await q(`SELECT id, kind, name, config, products, active, last_status, last_at, created_at, (secret <> '') AS secret_set FROM integrations WHERE producer_id = $1 ORDER BY id`, [P]);
+    return send(res, 200, rows);
+  }
+  if (a === "integration_save" && M === "POST") {
+    const b = await readJson(req);
+    if (!KINDS[b.kind]) return fail(res, 400, "Tipo de integração desconhecido.");
+    const c = b.config || {};
+    const config = b.kind === "utmify" ? { fx: Math.max(0, Math.min(100000, Number(c.fx) || 0)), method: ["pix", "boleto", "credit_card"].includes(c.method) ? c.method : "pix" }
+      : b.kind === "meta" ? { pixel_id: String(c.pixel_id || "").replace(/\D/g, "").slice(0, 20), test_code: clean(c.test_code, 40) }
+      : b.kind === "tiktok" ? { pixel_id: String(c.pixel_id || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 30) }
+      : { tag_id: String(c.tag_id || "").replace(/[^A-Za-z0-9-]/g, "").toUpperCase().slice(0, 30) };
+    if (b.kind === "utmify" && !config.fx) return fail(res, 400, "Indica o câmbio: quantos Kz vale 1 dólar.");
+    if ((b.kind === "meta" || b.kind === "tiktok") && !config.pixel_id) return fail(res, 400, "Indica o ID do pixel.");
+    if (b.kind === "google" && !/^(G|AW)-/.test(config.tag_id)) return fail(res, 400, "O ID do Google começa por G- (Analytics) ou AW- (Ads).");
+    const prods = (Array.isArray(b.products) ? b.products : []).map(Number).filter(Number.isInteger);
+    const own = prods.length ? (await q(`SELECT id FROM products WHERE producer_id = $1 AND id = ANY($2::int[])`, [P, "{" + prods.join(",") + "}"])).map((r) => r.id) : [];
+    const name = clean(b.name, 60) || KINDS[b.kind].name;
+    const secret = typeof b.secret === "string" ? b.secret.trim().slice(0, 400) : "";
+    let row;
+    if (b.id) {
+      [row] = await q(`UPDATE integrations SET name=$1, config=$2::text::jsonb, products=$3::int[], active=$4, secret = CASE WHEN $5 = '-' THEN '' WHEN $5 <> '' THEN $5 ELSE secret END
+        WHERE id=$6 AND producer_id=$7 RETURNING id`, [name, JSON.stringify(config), "{" + own.join(",") + "}", b.active !== false, secret, Number(b.id), P]);
+      if (!row) return fail(res, 404, "Integração não encontrada.");
+    } else {
+      if (b.kind === "utmify" && !secret) return fail(res, 400, "Cola o token da credencial de API da Utmify.");
+      if ((await one(`SELECT COUNT(*)::int AS n FROM integrations WHERE producer_id = $1`, [P])).n >= 40) return fail(res, 400, "Limite de 40 integrações.");
+      [row] = await q(`INSERT INTO integrations (producer_id, kind, name, config, products, active, secret) VALUES ($1,$2,$3,$4::text::jsonb,$5::int[],$6,$7) RETURNING id`,
+        [P, b.kind, name, JSON.stringify(config), "{" + own.join(",") + "}", b.active !== false, secret === "-" ? "" : secret]);
+    }
+    return send(res, 200, { ok: true, id: row.id });
+  }
+  if (a === "integration_delete" && M === "POST") {
+    const b = await readJson(req);
+    await q(`DELETE FROM integrations WHERE id = $1 AND producer_id = $2`, [Number(b.id), P]);
+    return send(res, 200, { ok: true });
+  }
+  if (a === "integration_test" && M === "POST") {
+    const b = await readJson(req);
+    const it = await one(`SELECT * FROM integrations WHERE id = $1 AND producer_id = $2`, [Number(b.id), P]);
+    if (!it) return fail(res, 404, "Integração não encontrada.");
+    let status;
+    if (it.kind === "utmify") {
+      if (!it.secret) return fail(res, 400, "Falta o token da Utmify.");
+      const last = await one(`SELECT * FROM orders WHERE producer_id = $1 ORDER BY created_at DESC LIMIT 1`, [P]);
+      const fake = last || { id: "TESTE-" + rid(6), product_id: 0, items: [{ product_id: 0, name: "Produto de teste", price: 1000 }], total: 1000, customer_name: "Cliente Teste", customer_email: "teste@midaspay.ao", customer_phone: "923000000", utm: { utm_source: "FB" }, created_at: new Date() };
+      status = (await sendUtmify(it, utmifyPayload({ ...fake, created_at: new Date() }, it, { test: true, event: "order.paid" }))).status.replace("ok ·", "teste ok ·");
+    } else if (it.kind === "meta") {
+      if (!it.secret) return send(res, 200, { status: "Sem token da API de Conversões: este pixel funciona só no navegador." });
+      const s = { ...(await producerSettings(P)), meta_pixel_id: it.config.pixel_id, meta_capi_token: it.secret, meta_test_code: it.config.test_code || "", _pid: P };
+      const r = await capi({ event: "PageView", eventId: "test_" + rid(8), tracking: { url: siteUrl(req) + "/" }, settings: s });
+      status = r.ok ? "teste ok · a Meta recebeu o evento" : "erro · " + r.detail;
+    } else status = "Este tipo funciona no navegador do cliente: abre a página e confirma na ferramenta.";
+    await q(`UPDATE integrations SET last_status = $1, last_at = now() WHERE id = $2`, [status.slice(0, 240), it.id]);
+    return send(res, 200, { status });
+  }
   if (a === "webhooks") return send(res, 200, { hooks: await q(`SELECT * FROM webhooks WHERE producer_id = $1 ORDER BY id`, [P]), events: EVENTS });
   if (a === "webhook_save" && M === "POST") {
     const b = await readJson(req);

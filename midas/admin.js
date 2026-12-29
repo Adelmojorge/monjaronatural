@@ -139,7 +139,7 @@
   const NAV_ALL = [
     ["painel", "Painel", "dash", "Vender"], ["vendas", "Vendas", "sales", "Vender"], ["recuperacao", "Recuperação", "rec", "Vender"], ["financeiro", "Financeiro", "wallet", "Vender"],
     ["produtos", "Produtos", "prod", "Produtos"], ["conteudo", "Área de membros", "play", "Produtos"], ["checkouts", "Checkouts", "cart", "Produtos"], ["cupoes", "Cupões", "tag", "Produtos"],
-    ["mercado", "Mercado", "store", "Crescer"], ["afiliados", "Afiliados", "people", "Crescer"], ["campanhas", "Campanhas", "target", "Crescer"], ["rastreamento", "Rastreamento", "track", "Crescer"], ["webhooks", "Webhooks", "hook", "Crescer"], ["jornada", "Jornada", "crown", "Crescer"],
+    ["mercado", "Mercado", "store", "Crescer"], ["afiliados", "Afiliados", "people", "Crescer"], ["campanhas", "Campanhas", "target", "Crescer"], ["integracoes", "Integrações", "hook", "Crescer"], ["jornada", "Jornada", "crown", "Crescer"],
     ["definicoes", "Definições", "gear", "Conta"], ["plataforma", "Plataforma", "globe", "Conta"],
   ];
   let NAV = NAV_ALL.filter((n) => n[0] !== "plataforma");
@@ -499,9 +499,10 @@
         case "recuperacao": await pageRecovery(); break;
         case "produtos": await pageProducts(arg); break;
         case "checkouts": await pageCheckouts(); break;
-        case "rastreamento": await pageTracking(); break;
+        case "rastreamento": location.replace("#/integracoes/meta"); return;
+        case "integracoes": await pageIntegrations(arg); break;
         case "campanhas": await pageCampaigns(); break;
-        case "webhooks": await pageHooks(); break;
+        case "webhooks": location.replace("#/integracoes/webhooks"); return;
         case "definicoes": await pageSettings(); break;
         case "jornada": await pageJourney(); break;
         case "afiliados": await pageAffiliates(); break;
@@ -1363,11 +1364,93 @@
 
   // ---------- Rastreamento ----------
   const UTM_PATTERN = "utm_source=FB&utm_campaign={{campaign.name}}|{{campaign.id}}&utm_medium={{adset.name}}|{{adset.id}}&utm_content={{ad.name}}|{{ad.id}}&utm_term={{placement}}";
+  // ---------- Integrações ----------
+  const intBack = () => `<a class="pe-back" href="#/integracoes" style="margin-bottom:8px">${ic("arrow")} Integrações</a>`;
+  const INT = {
+    meta: { n: "Pixel da Meta", c: "#1877F2", l: "M", d: "Mais um pixel da Meta, para todos os produtos ou só para alguns. Com o token, os eventos também vão pelo servidor." },
+    utmify: { n: "Utmify", c: "#1A3BD8", l: "U", d: "Cada venda (gerada, paga, cancelada, reembolsada) vai para o teu painel da Utmify, com as UTMs das campanhas." },
+    tiktok: { n: "Pixel do TikTok", c: "#111", l: "T", d: "Rastreia visitas, checkout e pagamento nas tuas campanhas do TikTok." },
+    google: { n: "Google Analytics / Ads", c: "#EA4335", l: "G", d: "Etiqueta G- (Analytics 4) ou AW- (Google Ads) nas páginas e no checkout." },
+  };
+  const mark = (k, big) => { const m = INT[k] || { c: "#B8860B", l: "W" }; return `<span class="int-mk${big ? " big" : ""}" style="background:${m.c}">${m.l}</span>`; };
+  async function pageIntegrations(arg) {
+    if (arg === "meta") return pageTracking();
+    if (arg === "webhooks") return pageHooks();
+    const [list, prods, st, wh] = await Promise.all([api("integrations"), api("products"), api("settings"), api("webhooks")]);
+    cache.ints = list; cache.products = prods;
+    const pname = (ids) => !ids.length ? "Todos os produtos" : ids.map((id) => (prods.find((p) => p.id === id) || { name: "Produto apagado" }).name).join(", ");
+    const count = (k) => list.filter((i) => i.kind === k).length;
+    const metaOn = !!st.meta_pixel_id;
+    const card = (k, status, on, btn) => `<article class="card int-c">
+        <div class="int-top">${mark(k, true)}<span class="int-st ${on ? "on" : ""}">${status}</span></div>
+        <b>${k === "metaMain" ? "Meta Ads" : k === "hooks" ? "Webhooks" : INT[k].n}</b>
+        <p>${k === "metaMain" ? "Pixel principal, API de Conversões e a conta de anúncios (gasto, ROAS e pausar anúncios em Campanhas)." : k === "hooks" ? "Envia cada pedido para Zapier, n8n, Make ou o teu sistema, assim que acontece." : INT[k].d}</p>
+        <div class="int-a">${btn}</div></article>`;
+    view().innerHTML = top("Integrações", "Liga a MidasPay às tuas ferramentas de anúncios, rastreamento e automação") + `
+      <div class="int-grid">
+        ${card("metaMain", metaOn ? "Ligado" : "Por ligar", metaOn, `<a class="btn sm gold" href="#/integracoes/meta">Configurar</a><button class="btn sm" data-int-new="meta">${ic("plus")} Pixel extra</button>`).replace(mark("metaMain", true), mark("meta", true))}
+        ${card("utmify", count("utmify") ? `${count("utmify")} ligada${count("utmify") > 1 ? "s" : ""}` : "Por ligar", !!count("utmify"), `<button class="btn sm gold" data-int-new="utmify">${ic("plus")} Ligar a Utmify</button>`)}
+        ${card("tiktok", count("tiktok") ? `${count("tiktok")} pixel${count("tiktok") > 1 ? "s" : ""}` : "Por ligar", !!count("tiktok"), `<button class="btn sm gold" data-int-new="tiktok">${ic("plus")} Adicionar pixel</button>`)}
+        ${card("google", count("google") ? `${count("google")} etiqueta${count("google") > 1 ? "s" : ""}` : "Por ligar", !!count("google"), `<button class="btn sm gold" data-int-new="google">${ic("plus")} Adicionar etiqueta</button>`)}
+        ${card("hooks", wh.hooks.length ? `${wh.hooks.length} ativo${wh.hooks.length > 1 ? "s" : ""}` : "Nenhum", !!wh.hooks.length, `<a class="btn sm gold" href="#/integracoes/webhooks">Gerir webhooks</a>`).replace(mark("hooks", true), `<span class="int-mk big" style="background:#6B4F1D">${ic("hook")}</span>`)}
+      </div>
+      <section class="card" style="margin-top:16px"><h2>As tuas integrações</h2>
+        ${list.length ? `<div class="int-list">${list.map((i) => `<div class="int-row${i.active ? "" : " off"}">
+          ${mark(i.kind)}<div class="int-info"><b>${esc(i.name)}</b><span>${esc(INT[i.kind] ? INT[i.kind].n : i.kind)}${i.config.pixel_id ? " · " + esc(i.config.pixel_id) : i.config.tag_id ? " · " + esc(i.config.tag_id) : ""} · ${esc(pname(i.products || []))}</span>
+          ${i.last_status ? `<small class="${/^(ok|teste ok)/.test(i.last_status) ? "okc" : /erro/.test(i.last_status) ? "errc" : ""}">${esc(i.last_status)}${i.last_at ? " · " + when(i.last_at) : ""}</small>` : `<small class="muted">Ainda sem envios</small>`}</div>
+          <div class="int-btns"><button class="btn sm" data-int-test="${i.id}">Testar</button><button class="btn sm" data-int-edit="${i.id}">${ic("edit")}<span class="hide-s">Editar</span></button></div></div>`).join("")}</div>`
+        : `<p class="muted">Ainda não tens integrações. Escolhe uma acima.</p>`}
+      </section>`;
+  }
+  function intModal(kind, it) {
+    it = it || { kind, name: "", config: kind === "utmify" ? { fx: (cache.settings && cache.settings.fx_rate) || 920, method: "pix" } : {}, products: [], active: true };
+    const prods = cache.products || [];
+    const sel = new Set(it.products || []);
+    const c = it.config || {};
+    const fields = kind === "utmify" ? `
+        <div class="note-box">Na Utmify: <b>Integrações → Webhooks → Credenciais de API → Adicionar credencial → Criar credencial</b>. Copia o token e cola-o aqui.</div>
+        <label class="f"><span>Token da credencial de API</span><input class="in" name="secret" type="password" autocomplete="off" placeholder="${it.secret_set ? "•••••••• (já definido; cola um novo para trocar)" : "Cola aqui o token da Utmify"}"></label>
+        <div class="grid g2 form2"><label class="f"><span>Câmbio (1 USD = ? Kz)</span><div class="pfx"><input class="in" name="fx" type="number" min="1" step="1" value="${esc(c.fx || "")}"><span>Kz</span></div><small>A Utmify não aceita Kz: os valores vão em dólares.</small></label>
+        <label class="f"><span>Mostrar como</span><select class="in" name="method"><option value="pix" ${c.method !== "boleto" ? "selected" : ""}>Pix (pagamento imediato)</option><option value="boleto" ${c.method === "boleto" ? "selected" : ""}>Boleto (pagamento por referência)</option></select><small>A Utmify só conhece métodos do Brasil; a referência Multicaixa entra como um destes.</small></label></div>`
+      : kind === "meta" ? `
+        <label class="f"><span>ID do pixel (conjunto de dados)</span><input class="in" name="pixel_id" inputmode="numeric" value="${esc(c.pixel_id || "")}" placeholder="Ex.: 2424505908380964"></label>
+        <label class="f"><span>Token da API de Conversões <em class="muted">(opcional, recomendado)</em></span><input class="in" name="secret" type="password" autocomplete="off" placeholder="${it.secret_set ? "•••••••• (já definido; cola um novo para trocar)" : "Gerenciador de Eventos → Configurações → Gerar token"}"><small>Sem token, o pixel funciona só no navegador.</small></label>
+        <label class="f"><span>Código de teste <em class="muted">(opcional)</em></span><input class="in" name="test_code" value="${esc(c.test_code || "")}" placeholder="Ex.: TEST12345"><small>Apaga-o depois de testares.</small></label>`
+      : kind === "tiktok" ? `<label class="f"><span>ID do pixel do TikTok</span><input class="in" name="pixel_id" value="${esc(c.pixel_id || "")}" placeholder="Ex.: C4ABCDEF12345"></label>`
+      : `<label class="f"><span>ID da etiqueta</span><input class="in" name="tag_id" value="${esc(c.tag_id || "")}" placeholder="G-XXXXXXX ou AW-XXXXXXX"></label>`;
+    const m = modal(`${mark(kind)} ${it.id ? "Editar" : "Ligar"} ${INT[kind].n}`, `
+        <label class="f"><span>Nome <em class="muted">(para te orientares)</em></span><input class="in" name="name" maxlength="60" value="${esc(it.name || "")}" placeholder="${kind === "utmify" ? "Ex.: Utmify · Painel principal" : "Ex.: Pixel do Código Drop"}"></label>
+        ${fields}
+        <div class="sect">Produtos</div>
+        <div class="radios"><label class="radio"><input type="radio" name="scope" value="all" ${sel.size ? "" : "checked"}><span><b>Todos os produtos</b><small>Incluindo os que criares depois.</small></span></label>
+        <label class="radio"><input type="radio" name="scope" value="some" ${sel.size ? "checked" : ""}><span><b>Só alguns produtos</b><small>Ideal para ter um pixel ou painel diferente por produto.</small></span></label></div>
+        <div class="int-prods" data-int-prods ${sel.size ? "" : "hidden"}>${prods.map((p) => `<label class="check"><input type="checkbox" name="prod" value="${p.id}" ${sel.has(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("") || `<p class="muted small">Ainda não tens produtos.</p>`}</div>
+        <label class="check"><input type="checkbox" name="active" ${it.active !== false ? "checked" : ""}> Ativa</label>`,
+      async (f) => {
+        const some = f.scope.value === "some";
+        const products = some ? [...f.querySelectorAll('[name="prod"]:checked')].map((x) => Number(x.value)) : [];
+        if (some && !products.length) throw new Error("Escolhe pelo menos um produto.");
+        const config = kind === "utmify" ? { fx: Number(f.fx.value), method: f.method.value } : kind === "meta" ? { pixel_id: f.pixel_id.value, test_code: f.test_code.value } : kind === "tiktok" ? { pixel_id: f.pixel_id.value } : { tag_id: f.tag_id.value };
+        const r = await api("integration_save", { id: it.id, kind, name: f.name.value, config, products, active: f.active.checked, secret: f.secret ? f.secret.value : "" });
+        toast(it.id ? "Integração guardada" : `${INT[kind].n} ligada`);
+        if (!it.id && kind === "utmify") { const t = await api("integration_test", { id: r.id }); toast(t.status, /erro/.test(t.status)); }
+        route();
+      }, it.id ? `<button type="button" class="btn red" data-act="intDel" data-id="${it.id}">Apagar</button>` : "");
+    m.addEventListener("change", (e) => { if (e.target.name === "scope") m.querySelector("[data-int-prods]").hidden = e.target.value !== "some"; });
+  }
+  document.addEventListener("click", async (e) => {
+    const n = e.target.closest("[data-int-new]"); if (n) { if (!cache.settings) cache.settings = await api("settings"); return intModal(n.dataset.intNew); }
+    const ed = e.target.closest("[data-int-edit]"); if (ed) { const it = (cache.ints || []).find((x) => x.id === Number(ed.dataset.intEdit)); return it && intModal(it.kind, it); }
+    const t = e.target.closest("[data-int-test]");
+    if (t) { t.disabled = true; t.textContent = "A testar…"; try { const r = await api("integration_test", { id: Number(t.dataset.intTest) }); toast(r.status, /erro/.test(r.status)); } catch (x) { toast(x.message, true); } route(); return; }
+    const d = e.target.closest('[data-act="intDel"]');
+    if (d) { if (!confirm("Apagar esta integração? Os envios param logo.")) return; await api("integration_delete", { id: Number(d.dataset.id) }); document.querySelector(".modal-bg") && document.querySelector(".modal-bg").remove(); toast("Integração apagada"); route(); }
+  });
   async function pageTracking() {
     const [prods, st, log] = await Promise.all([api("products"), api("settings"), api("capi_log")]);
     cache.settings = st;
     const cur = st.meta_currency || "";
-    view().innerHTML = top("Rastreamento", "Os olhos do reino: cada passo do cliente chega à Meta, sem perder nenhum") + `
+    view().innerHTML = intBack() + top("Meta Ads", "Pixel principal, API de Conversões e a conta de anúncios para veres o gasto e o ROAS em Campanhas") + `
       <form class="grid g2 stack" id="metaForm" style="margin-bottom:14px">
         <section class="card"><h2>${ic("track")} Pixel e API de Conversões</h2>
           <label class="f"><span>ID do pixel (conjunto de dados)</span><input class="in" name="meta_pixel_id" inputmode="numeric" value="${esc(st.meta_pixel_id || "")}" placeholder="Ex.: 1234567890123456"><small>Fica ativo em todo o funil: página de vendas, checkout, upsell, downsell e obrigado.</small></label>
@@ -1474,7 +1557,7 @@
     const big = (k, label, v, f, sub, cls = "") => `<div class="ck ${cls} ${tone(k, v)}"><span class="ck-k">${label}</span><strong>${fmtV(v, f)}</strong><small>${sub}</small></div>`;
     view().innerHTML = top("Campanhas", "Do clique ao lucro: o que cada anúncio te trouxe", `<div class="periods">${P2.map(([d, l]) => `<button data-cdays="${d}" class="${camp.days === d ? "on" : ""}">${l}</button>`).join("")}</div>`) + `
       ${camp.days === -1 ? `<div class="crange card"><label>De <input class="in" type="date" id="cSince" value="${since}" max="${dstr(new Date())}"></label><label>Até <input class="in" type="date" id="cUntil" value="${until}" max="${dstr(new Date())}"></label><button class="btn dark sm" data-act="cApply">Ver</button></div>` : ""}
-      ${!sp.connected ? `<a class="card cnotice" href="#/rastreamento"><span class="ti">${ic("mega")}</span><span><b>Liga a conta de anúncios</b><span>Já vês vendas por campanha. Com a conta ligada vês o gasto, o lucro, o ROAS e podes pausar anúncios daqui.</span></span>${ic("arrow")}</a>` : sp.error ? `<div class="card cnotice warn"><span class="ti">${ic("shield")}</span><span><b>Meta</b><span>${esc(sp.error)}</span></span></div>` : ""}
+      ${!sp.connected ? `<a class="card cnotice" href="#/integracoes/meta"><span class="ti">${ic("mega")}</span><span><b>Liga a conta de anúncios</b><span>Já vês vendas por campanha. Com a conta ligada vês o gasto, o lucro, o ROAS e podes pausar anúncios daqui.</span></span>${ic("arrow")}</a>` : sp.error ? `<div class="card cnotice warn"><span class="ti">${ic("shield")}</span><span><b>Meta</b><span>${esc(sp.error)}</span></span></div>` : ""}
       <div id="cbody">
       <section class="cprofit">
         <div class="cp-main ${tone("profit", t.profit)}"><span class="ck-k">Lucro</span><strong>${kz(t.profit)}</strong>
@@ -1752,7 +1835,7 @@
   async function pageHooks() {
     const r = await api("webhooks");
     cache.hooks = r;
-    view().innerHTML = top("Webhooks", "Mensageiros que levam cada notícia a outros reinos (UTMify, n8n, Zapier, CRM)", `<button class="btn gold" data-act="newHook">${ic("plus")} Novo webhook</button>`) + `
+    view().innerHTML = intBack() + top("Webhooks", "Envia cada pedido para outros sistemas (n8n, Zapier, Make, o teu CRM)", `<button class="btn gold" data-act="newHook">${ic("plus")} Novo webhook</button>`) + `
       <div class="grid" style="margin-bottom:14px">${r.hooks.length ? r.hooks.map((h) => `<section class="card">
         <div class="row"><b class="sp mono" style="word-break:break-all">${esc(h.url)}</b>${h.active ? `<span class="pill s-paid">Ativo</span>` : `<span class="pill s-expired">Pausado</span>`}</div>
         <div class="muted small" style="margin:8px 0">${(h.events || []).map((e) => EVLABEL[e] || e).join(" · ")}</div>

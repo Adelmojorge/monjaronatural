@@ -4,6 +4,7 @@ import { clientIp } from "./_lib/auth.js";
 import { capi, money, orderCustom, utmParts } from "./_lib/meta.js";
 import { send, fail, readJson, readRaw, query, siteUrl, orderId, rid, clean, normPhone, isEmail, wrap } from "./_lib/util.js";
 import { fire } from "./_lib/hooks.js";
+import { browserPixels } from "./_lib/integrations.js";
 import { sendEmail, saleEmail } from "./_lib/email.js";
 import { ppEnabled, createReference, validSignature } from "./_lib/proxypay.js";
 import { applyProxyPayment, syncProxyPay } from "./_lib/orders.js";
@@ -86,6 +87,7 @@ export default wrap(async (req, res) => {
     q(`UPDATE checkouts SET visits = visits + 1 WHERE id = $1`, [c.id]).catch(() => {});
     const s = await producerSettings(c.producer_id);
     const redirect = await afterPurchase(cfg, c.producer_id, []);
+    const ip = await browserPixels(c.producer_id, c.product_id);
     const hasCoupons = cfg.coupons !== false && !!(await one(`SELECT 1 FROM coupons WHERE producer_id = $1 AND active LIMIT 1`, [c.producer_id]));
     return send(res, 200, {
       slug: c.slug,
@@ -106,7 +108,10 @@ export default wrap(async (req, res) => {
       coupons: hasCoupons,
       seller: { name: /(^|-)codigo-drop$/.test(c.slug) ? "Código Drop" : (c.pr_name || s.business_name), whatsapp: s.support_whatsapp || "", email: s.support_email || "" },
       auto_pay: ppEnabled(),
-      pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => ({ facebook: facebook || s.meta_pixel_id || "", tiktok, google, google_conversion, custom_head }))(c.p_pixels || {}),
+      pixels: (({ facebook = "", tiktok = "", google = "", google_conversion = "", custom_head = "" }) => {
+        const j = (...l) => [...new Set(l.flatMap((x) => String(x || "").split(/[,\s]+/)).filter(Boolean))].join(",");
+        return { facebook: j(facebook || s.meta_pixel_id, ...ip.facebook), tiktok: j(tiktok, ...ip.tiktok), google: j(google, ...ip.google), google_conversion, custom_head };
+      })(c.p_pixels || {}),
       business_name: s.business_name,
       reference_hours: Number(s.reference_hours) || 24,
     });
@@ -243,11 +248,12 @@ export default wrap(async (req, res) => {
 
   // ---------- Rastreamento (funil) ----------
   if (a === "tracking" && req.method === "GET") {
-    let pid = 1;
-    if (qs.slug) { const ck = await one(`SELECT producer_id FROM checkouts WHERE slug = $1`, [clean(qs.slug, 80).toLowerCase()]); if (ck) pid = ck.producer_id; }
+    let pid = 1, prodId = null;
+    if (qs.slug) { const ck = await one(`SELECT producer_id, product_id FROM checkouts WHERE slug = $1`, [clean(qs.slug, 80).toLowerCase()]); if (ck) { pid = ck.producer_id; prodId = ck.product_id; } }
     const s = await producerSettings(pid);
+    const ip = await browserPixels(pid, prodId);
     const fx = Number(s.fx_rate) || 0, cur = (s.meta_currency || (fx > 0 ? "USD" : "")).toUpperCase();
-    return send(res, 200, { pixel_id: s.meta_pixel_id || "", currency: cur && cur !== "AOA" && fx > 0 ? cur : "AOA", fx: cur && cur !== "AOA" && fx > 0 ? fx : 1 }, { "Cache-Control": "public, max-age=300" });
+    return send(res, 200, { pixel_id: s.meta_pixel_id || "", extra: { facebook: ip.facebook, tiktok: ip.tiktok, google: ip.google }, utmify: ip.utmify, currency: cur && cur !== "AOA" && fx > 0 ? cur : "AOA", fx: cur && cur !== "AOA" && fx > 0 ? fx : 1 }, { "Cache-Control": "public, max-age=300" });
   }
   if (a === "ev" && req.method === "POST") {
     const ip = clientIp(req);
