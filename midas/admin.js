@@ -2356,6 +2356,9 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
       <dl class="kv small" style="margin:0 0 14px"><dt>Conta criada</dt><dd>${fullDate(x.created_at)}</dd><dt>Última entrada</dt><dd>${fullDate(x.last_login)}</dd><dt>IBAN</dt><dd class="mono">${esc((x.bank || {}).iban || "—")}</dd></dl>
       <label class="f"><span>Estado</span><select class="in" name="status"><option value="active" ${x.status === "active" ? "selected" : ""}>Ativo: pode vender</option><option value="pending" ${x.status === "pending" ? "selected" : ""}>Por aprovar: checkouts desligados</option><option value="blocked" ${x.status === "blocked" ? "selected" : ""}>Suspenso: sem acesso e checkouts desligados</option></select></label>
       <label class="f"><span>Taxa por venda</span><div class="pfx"><input class="in" name="fee_pct" type="number" step="0.01" min="0" max="50" value="${x.fee_pct === null ? "" : x.fee_pct}" placeholder="Padrão (${cache.platProducers.default_fee}%)"><span>%</span></div><small>Vazio = taxa padrão da plataforma.</small></label>
+      ${x.id !== 1 ? `<details class="small" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><summary style="color:var(--red,#B4342A);font-weight:700;cursor:pointer">Eliminar conta</summary>
+        <p class="muted" style="margin:8px 0">Apaga a conta, os produtos, checkouts, cursos e pedidos dela. Não dá para desfazer. Contas com vendas pagas não podem ser eliminadas: suspende-as.</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><input class="in" id="pdConfirm" placeholder="Escreve ${esc(x.email)}" autocomplete="off" style="flex:1;min-width:200px"><button type="button" class="btn sm red" data-act="prodDel" data-id="${x.id}">Eliminar para sempre</button></div></details>` : ""}
     `, async (f) => { await api("plat_producer_save", { id: x.id, status: f.status.value, fee_pct: f.fee_pct.value === "" ? null : Number(f.fee_pct.value) }); toast("Produtor atualizado"); route(); });
   }
 
@@ -2365,7 +2368,11 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
     if (!t) return;
     const d = t.dataset;
     try {
-      if (d.act === "meMenu") meMenu(t);
+      if (d.act === "prodDel") {
+        await api("plat_producer_delete", { id: Number(d.id), confirm: (document.getElementById("pdConfirm") || {}).value || "" });
+        document.querySelector(".modal-bg, .modal")?.remove(); toast("Conta eliminada"); route();
+      }
+      else if (d.act === "meMenu") meMenu(t);
       else if (d.act === "avatarPick") pickAvatar();
       else if (d.act === "avatarDel") { ME.producer = await api("avatar_save", { avatar_url: "" }); paintNav(); toast("Foto removida"); route(); }
       else if (d.metric) { dashMetric = d.metric; const s0 = cache.dash; if (s0) pageDash(); }

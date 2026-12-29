@@ -1070,6 +1070,24 @@ export default wrap(async (req, res) => {
     if (status === "blocked") await q(`UPDATE producers SET session_v = session_v + 1 WHERE id = $1`, [b.id]);
     return send(res, 200, r);
   }
+  if (a === "plat_producer_delete" && M === "POST") {
+    const b = await readJson(req);
+    const id = Number(b.id);
+    if (!id || id === 1) return fail(res, 400, "A conta-dona não pode ser eliminada.");
+    const pr = await one(`SELECT id, name, email FROM producers WHERE id = $1`, [id]);
+    if (!pr) return fail(res, 404, "Produtor não encontrado.");
+    if (String(b.confirm || "").trim().toLowerCase() !== String(pr.email || "").toLowerCase()) return fail(res, 400, "Para confirmar, escreve o e-mail da conta.");
+    const paid = await one(`SELECT COUNT(*)::int AS n FROM orders WHERE producer_id = $1 AND status = 'paid'`, [id]);
+    const wd = await one(`SELECT COUNT(*)::int AS n FROM withdrawals WHERE producer_id = $1 AND status = 'requested'`, [id]);
+    if (paid.n || wd.n) return fail(res, 409, "Esta conta tem vendas pagas ou levantamentos pendentes. Suspende-a em vez de a eliminar, para manter o histórico financeiro.");
+    await q(`DELETE FROM m_messages WHERE course_id IN (SELECT id FROM m_courses WHERE producer_id = $1)`, [id]);
+    await q(`DELETE FROM m_grants WHERE product_id IN (SELECT id FROM products WHERE producer_id = $1)`, [id]);
+    for (const t of ["orders", "visits", "capi_log", "webhooks", "integrations", "coupons", "withdrawals", "affiliates", "m_courses", "checkouts", "products"]) {
+      await q(`DELETE FROM ${t} WHERE producer_id = $1`, [id]);
+    }
+    await q(`DELETE FROM producers WHERE id = $1`, [id]);
+    return send(res, 200, { ok: true, id });
+  }
   if (a === "plat_withdrawals") {
     const rows = await q(`SELECT w.*, COALESCE(NULLIF(pr.business_name,''), pr.name) AS producer_name, pr.email AS producer_email, pr.phone AS producer_phone, af.name AS affiliate_name
       FROM withdrawals w LEFT JOIN producers pr ON pr.id = w.producer_id LEFT JOIN affiliates af ON af.id = w.affiliate_id
