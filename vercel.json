@@ -27,6 +27,46 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
+        }
+      ],
+      "destination": "/readpals"
+    },
+    {
+      "source": "/upsell",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
+        }
+      ],
+      "destination": "/readpals/upsell"
+    },
+    {
+      "source": "/downsell",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
+        }
+      ],
+      "destination": "/readpals/downsell"
+    },
+    {
+      "source": "/obrigado",
+      "has": [
+        {
+          "type": "host",
+          "value": "readpals(-[a-z0-9-]+)?\\.vercel\\.app"
+        }
+      ],
+      "destination": "/readpals/obrigado"
+    },
+    {
       "source": "/c/:slug",
       "destination": "/midas/checkout"
     },
