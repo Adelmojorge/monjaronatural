@@ -1032,6 +1032,25 @@ export default wrap(async (req, res) => {
   // ---------- Plataforma (só a conta-dona) ----------
   if (a && a.startsWith("plat_")) ownerOnly();
   if (a === "plat_files" && M === "POST") return send(res, 200, await moveOldImages(15));
+  // Importa um ficheiro de entrega encriptado (publicado no site) para o Blob. A chave vem só no pedido.
+  if (a === "plat_import_file" && M === "POST") {
+    const b = await readJson(req);
+    const path = String(b.path || "");
+    if (!/^\/readpals\/_enc\/[a-z0-9_-]+\.bin$/.test(path)) return fail(res, 400, "Caminho inválido.");
+    const key = Buffer.from(String(b.key || ""), "hex");
+    if (key.length !== 32) return fail(res, 400, "Chave inválida.");
+    const r = await fetch(siteUrl(req) + path, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return fail(res, 404, "Ficheiro não encontrado.");
+    const buf = Buffer.from(await r.arrayBuffer());
+    let data;
+    try {
+      const { createDecipheriv } = await import("node:crypto");
+      const d = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12)); d.setAuthTag(buf.subarray(12, 28));
+      data = Buffer.concat([d.update(buf.subarray(28)), d.final()]);
+    } catch { return fail(res, 400, "Não foi possível desencriptar."); }
+    if (data.subarray(0, 5).toString() !== "%PDF-") return fail(res, 415, "Não é um PDF.");
+    return send(res, 200, { url: await saveFile(data, "application/pdf", "pdf", "entregas"), size: data.length });
+  }
   if (a === "plat_files") {
     const [{ n, mb }] = await q(`SELECT COUNT(*)::int AS n, COALESCE(ROUND(SUM(size)/1048576.0, 1), 0)::float AS mb FROM files WHERE id LIKE 'pub\\_%' AND mime NOT LIKE 'moved:%'`);
     return send(res, 200, { blob: blobOn(), left: n, mb });
