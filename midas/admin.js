@@ -1381,6 +1381,12 @@
     const pname = (ids) => !ids.length ? "Todos os produtos" : ids.map((id) => (prods.find((p) => p.id === id) || { name: "Produto apagado" }).name).join(", ");
     const count = (k) => list.filter((i) => i.kind === k).length;
     const metaOn = !!st.meta_pixel_id;
+    // Se já existe, o botão principal edita; "+ Outra" cria mais uma (por ex. outro painel ou outro pixel por produto)
+    const act = (k, addLabel, again) => {
+      const first = list.find((i) => i.kind === k);
+      return first ? `<button class="btn sm gold" data-int-edit="${first.id}">${ic("edit")} ${count(k) > 1 ? "Editar a 1.ª" : "Editar"}</button><button class="btn sm" data-int-new="${k}">${ic("plus")} ${again}</button>`
+        : `<button class="btn sm gold" data-int-new="${k}">${ic("plus")} ${addLabel}</button>`;
+    };
     const card = (k, status, on, btn) => `<article class="card int-c">
         <div class="int-top">${mark(k, true)}<span class="int-st ${on ? "on" : ""}">${status}</span></div>
         <b>${k === "metaMain" ? "Meta Ads" : k === "hooks" ? "Webhooks" : INT[k].n}</b>
@@ -1389,13 +1395,13 @@
     view().innerHTML = top("Integrações", "Liga a MidasPay às tuas ferramentas de anúncios, rastreamento e automação") + `
       <div class="int-grid">
         ${card("metaMain", metaOn ? "Ligado" : "Por ligar", metaOn, `<a class="btn sm gold" href="#/integracoes/meta">Configurar</a><button class="btn sm" data-int-new="meta">${ic("plus")} Pixel extra</button>`).replace(mark("metaMain", true), mark("meta", true))}
-        ${card("utmify", count("utmify") ? `${count("utmify")} ligada${count("utmify") > 1 ? "s" : ""}` : "Por ligar", !!count("utmify"), `<button class="btn sm gold" data-int-new="utmify">${ic("plus")} Ligar a Utmify</button>`)}
-        ${card("tiktok", count("tiktok") ? `${count("tiktok")} pixel${count("tiktok") > 1 ? "s" : ""}` : "Por ligar", !!count("tiktok"), `<button class="btn sm gold" data-int-new="tiktok">${ic("plus")} Adicionar pixel</button>`)}
-        ${card("google", count("google") ? `${count("google")} etiqueta${count("google") > 1 ? "s" : ""}` : "Por ligar", !!count("google"), `<button class="btn sm gold" data-int-new="google">${ic("plus")} Adicionar etiqueta</button>`)}
+        ${card("utmify", count("utmify") ? `${count("utmify")} ligada${count("utmify") > 1 ? "s" : ""}` : "Por ligar", !!count("utmify"), act("utmify", "Ligar a Utmify", "Outro painel"))}
+        ${card("tiktok", count("tiktok") ? `${count("tiktok")} pixel${count("tiktok") > 1 ? "s" : ""}` : "Por ligar", !!count("tiktok"), act("tiktok", "Adicionar pixel", "Outro pixel"))}
+        ${card("google", count("google") ? `${count("google")} etiqueta${count("google") > 1 ? "s" : ""}` : "Por ligar", !!count("google"), act("google", "Adicionar etiqueta", "Outra etiqueta"))}
         ${card("hooks", wh.hooks.length ? `${wh.hooks.length} ativo${wh.hooks.length > 1 ? "s" : ""}` : "Nenhum", !!wh.hooks.length, `<a class="btn sm gold" href="#/integracoes/webhooks">Gerir webhooks</a>`).replace(mark("hooks", true), `<span class="int-mk big" style="background:#6B4F1D">${ic("hook")}</span>`)}
       </div>
       <section class="card" style="margin-top:16px"><h2>As tuas integrações</h2>
-        ${list.length ? `<div class="int-list">${list.map((i) => `<div class="int-row${i.active ? "" : " off"}">
+        ${list.length ? `<div class="int-list">${list.map((i) => `<div class="int-row${i.active ? "" : " off"}" data-int-edit="${i.id}" role="button" tabindex="0" title="Editar">
           ${mark(i.kind)}<div class="int-info"><b>${esc(i.name)}</b><span>${esc(INT[i.kind] ? INT[i.kind].n : i.kind)}${i.config.pixel_id ? " · " + esc(i.config.pixel_id) : i.config.tag_id ? " · " + esc(i.config.tag_id) : ""} · ${esc(pname(i.products || []))}</span>
           ${i.last_status ? `<small class="${/^(ok|teste ok)/.test(i.last_status) ? "okc" : /erro/.test(i.last_status) ? "errc" : ""}">${esc(i.last_status)}${i.last_at ? " · " + when(i.last_at) : ""}</small>` : `<small class="muted">Ainda sem envios</small>`}</div>
           <div class="int-btns"><button class="btn sm" data-int-test="${i.id}">Testar</button><button class="btn sm" data-int-edit="${i.id}">${ic("edit")}<span class="hide-s">Editar</span></button></div></div>`).join("")}</div>`
@@ -1440,9 +1446,9 @@
   }
   document.addEventListener("click", async (e) => {
     const n = e.target.closest("[data-int-new]"); if (n) { if (!cache.settings) cache.settings = await api("settings"); return intModal(n.dataset.intNew); }
-    const ed = e.target.closest("[data-int-edit]"); if (ed) { const it = (cache.ints || []).find((x) => x.id === Number(ed.dataset.intEdit)); return it && intModal(it.kind, it); }
     const t = e.target.closest("[data-int-test]");
     if (t) { t.disabled = true; t.textContent = "A testar…"; try { const r = await api("integration_test", { id: Number(t.dataset.intTest) }); toast(r.status, /erro/.test(r.status)); } catch (x) { toast(x.message, true); } route(); return; }
+    const ed = e.target.closest("[data-int-edit]"); if (ed) { const it = (cache.ints || []).find((x) => x.id === Number(ed.dataset.intEdit)); return it && intModal(it.kind, it); }
     const d = e.target.closest('[data-act="intDel"]');
     if (d) { if (!confirm("Apagar esta integração? Os envios param logo.")) return; await api("integration_delete", { id: Number(d.dataset.id) }); document.querySelector(".modal-bg") && document.querySelector(".modal-bg").remove(); toast("Integração apagada"); route(); }
   });

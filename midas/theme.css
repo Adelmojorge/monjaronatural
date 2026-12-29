@@ -907,3 +907,4 @@ textarea.in{min-height:96px;resize:vertical;padding-top:12px;line-height:1.5}
 .note-box{padding:12px 14px;border-radius:12px;background:var(--gold-bg);border:1px solid rgba(245,184,28,.3);font-size:13px;line-height:1.5;margin-bottom:12px}
 .modal-h h3 .int-mk{margin-right:6px}
 @media (max-width:640px){.int-row{flex-wrap:wrap}.int-btns{width:100%}.int-btns .btn{flex:1}}
+.int-row[data-int-edit]{cursor:pointer;transition:border-color .2s}.int-row[data-int-edit]:hover{border-color:var(--line3)}
