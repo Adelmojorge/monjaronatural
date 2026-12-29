@@ -10,7 +10,7 @@ import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail } from ".
 import { capi, adAccountInfo, insights, entityStatus, setEntityStatus, utmParts } from "./_lib/meta.js";
 const dstr = (d) => d.toISOString().slice(0, 10);
 import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
-import { saveImage, moveOldImages, blobOn } from "./_lib/files.js";
+import { saveImage, saveFile, moveOldImages, blobOn } from "./_lib/files.js";
 import { KINDS, utmifyPayload, sendUtmify } from "./_lib/integrations.js";
 import { sendTemplate, waPhone } from "./_lib/whatsapp.js";
 import { ppEnabled, ppEntity } from "./_lib/proxypay.js";
@@ -1017,7 +1017,13 @@ export default wrap(async (req, res) => {
     if (await limited("upload:" + P, 120, 3600)) return fail(res, 429, "Muitos envios seguidos. Espera um pouco.");
     await hit("upload:" + P);
     const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) return fail(res, 415, "Envia uma imagem JPG, PNG, WEBP ou GIF.");
+    if (mime === "application/pdf") {
+      // Ficheiros de entrega (PDF): ficam no Blob com um nome impossível de adivinhar
+      const data = await readRaw(req);
+      if (data.slice(0, 5).toString() !== "%PDF-") return fail(res, 415, "O ficheiro não é um PDF válido.");
+      return send(res, 200, { url: await saveFile(data, "application/pdf", "pdf", "entregas") });
+    }
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) return fail(res, 415, "Envia uma imagem JPG, PNG, WEBP ou GIF, ou um PDF.");
     const data = await readRaw(req);
     return send(res, 200, { url: await saveImage(data, mime, "p" + P) });
   }

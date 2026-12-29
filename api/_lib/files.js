@@ -18,6 +18,13 @@ export async function saveImage(data, mime, folder = "img") {
   return `/api/p?a=file&id=${id}`;
 }
 
+// Ficheiros de entrega (por ex. PDF): só no Blob, com nome aleatório longo
+export async function saveFile(data, mime, ext, folder = "entregas") {
+  if (!blobOn()) throw Object.assign(new Error("Liga o Vercel Blob para guardar ficheiros de entrega."), { status: 400 });
+  const r = await put(`midas/${folder}/${rid(32)}.${ext}`, data, { access: "public", contentType: mime, addRandomSuffix: false });
+  return r.url;
+}
+
 // Passa as imagens antigas (guardadas na base de dados) para o Blob e troca os links em todo o lado.
 export async function moveOldImages(limit = 15) {
   if (!blobOn()) throw Object.assign(new Error("O armazenamento de ficheiros (Vercel Blob) ainda não está ligado."), { status: 400 });

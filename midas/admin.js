@@ -1129,7 +1129,7 @@
         </section>
         <section class="card pe-sec" id="pe-entrega"><h2>Entrega</h2>
           <div class="radios">${Object.entries(PDELIV).map(([k, [l, d]]) => `<label class="radio"><input type="radio" name="delivery" value="${k}" ${delivery === k ? "checked" : ""}><span><b>${l}</b><small>${d}</small></span></label>`).join("")}</div>
-          <div data-show="link"><label class="f"><span>Link de acesso</span><input class="in" name="delivery_url" value="${esc(p.delivery_url || "")}" placeholder="https://…"><small>Enviado por e-mail ao cliente quando o pagamento é confirmado.</small></label></div>
+          <div data-show="link"><label class="f"><span>Link de acesso</span><div class="row" style="gap:8px"><input class="in" name="delivery_url" value="${esc(p.delivery_url || "")}" placeholder="https://…" style="flex:1"><button type="button" class="btn sm" data-act="pdfUp">Carregar PDF</button></div><small>Enviado por e-mail e WhatsApp ao cliente quando o pagamento é confirmado. Podes colar um link ou carregar um PDF (até 4 MB).</small></label></div>
           <label class="f"><span>Instruções no e-mail de acesso <em class="muted">(opcional)</em></span><textarea class="in" name="delivery_note" maxlength="1500" rows="3" placeholder="Ex.: Entra no grupo do Telegram com este link… / A secretária vai ligar-te para marcar.">${esc(p.delivery_note || "")}</textarea></label>
           ${p.id && delivery === "area" ? `<a class="btn sm dark" href="#/conteudo/${p.id}">${ic("play")} Gerir aulas (${p.lessons || 0})</a>` : ""}
         </section>
@@ -2368,6 +2368,20 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
     if (!t) return;
     const d = t.dataset;
     try {
+      if (d.act === "pdfUp") {
+        const inp = Object.assign(document.createElement("input"), { type: "file", accept: "application/pdf" });
+        inp.onchange = async () => {
+          const f = inp.files[0]; if (!f) return;
+          if (f.size > 4 * 1048576) return toast("O PDF tem mais de 4 MB. Comprime-o ou usa um link.", true);
+          t.disabled = true; t.textContent = "A carregar…";
+          try {
+            const r = await fetch("/api/admin?a=upload", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: f, credentials: "same-origin" });
+            const j = await r.json(); if (!r.ok) throw new Error(j.error || "Falhou o envio");
+            const field = (t.closest("form") || document).querySelector('[name="delivery_url"]'); field.value = j.url; toast("PDF carregado. Guarda o produto.");
+          } catch (x) { toast(x.message, true); } finally { t.disabled = false; t.textContent = "Carregar PDF"; }
+        };
+        inp.click(); return;
+      }
       if (d.act === "prodDel") {
         await api("plat_producer_delete", { id: Number(d.id), confirm: (document.getElementById("pdConfirm") || {}).value || "" });
         document.querySelector(".modal-bg, .modal")?.remove(); toast("Conta eliminada"); route();
