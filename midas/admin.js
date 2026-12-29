@@ -1376,7 +1376,7 @@
   // Logótipos das ferramentas (ícones de marca do Simple Icons; Utmify a partir do logótipo oficial)
   const mark = (k, big) => {
     const cls = `int-mk${big ? " big" : ""}`;
-    if (k === "utmify") return `<span class="${cls} int-utm" role="img" aria-label="Utmify"></span>`;
+    if (k === "utmify") return `<span class="${cls} int-utm" role="img" aria-label="Utmify"><i></i></span>`;
     const b = BRAND[k];
     if (b) return `<span class="${cls}" style="background:${b[2]}" role="img" aria-label="${esc((INT[k] || {}).n || k)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="${b[1]}" d="${b[0]}"/></svg></span>`;
     const m = INT[k] || { c: "#B8860B", l: "W" };
