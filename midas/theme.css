@@ -908,3 +908,7 @@ textarea.in{min-height:96px;resize:vertical;padding-top:12px;line-height:1.5}
 .modal-h h3 .int-mk{margin-right:6px}
 @media (max-width:640px){.int-row{flex-wrap:wrap}.int-btns{width:100%}.int-btns .btn{flex:1}}
 .int-row[data-int-edit]{cursor:pointer;transition:border-color .2s}.int-row[data-int-edit]:hover{border-color:var(--line3)}
+.int-mk svg{width:62%;height:62%}
+.int-mk{box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.int-utm{background:#fff url("https://app.utmify.com.br/logo/logo-dark.png") no-repeat;background-size:auto 72%;background-position:14% 50%}
+.int-mk.big.int-utm{background-size:auto 70%;background-position:16% 50%}
