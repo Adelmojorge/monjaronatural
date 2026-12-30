@@ -108,3 +108,7 @@
   .qh-n{flex:1 1 70%;font-size:18px}.qh .sp{display:none}.qh>.btn:not(:first-child){flex:1 0 auto;padding:0 10px;justify-content:center}
   #qForm{scroll-margin-top:76px}
 }
+.qe .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.qchart{border:1.5px dashed var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.qpts{display:grid;gap:0}
+.qins select{max-width:100%}

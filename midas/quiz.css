@@ -67,3 +67,107 @@
 .qz.mini{min-height:100%;padding:10px 16px 20px}
 .qz.mini h1{font-size:21px}
 @media (prefers-reduced-motion:reduce){.qz *{animation:none!important;transition:none!important}}
+
+/* ---------- Blocos interativos ---------- */
+.qz-page.qz-light{background:#F7F5F0}
+.qz.center .qz-step{text-align:center}
+.qz.center .qz-opts .qz-o{text-align:left}
+.qz.center .qz-opts.buttons .qz-o{text-align:center}
+.qz-step.fwd{animation:qzin .36s cubic-bezier(.2,.8,.2,1)}
+.qz-step.bwd{animation:qzback .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes qzin{from{opacity:0;transform:translateX(26px)}}
+@keyframes qzback{from{opacity:0;transform:translateX(-26px)}}
+.qz-eb{font:800 13px/1.3 "Jakarta",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+.qz h1 mark{background:var(--a);color:var(--on);padding:.02em .22em;border-radius:.22em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.qz .qz-c{color:var(--a)}
+.qz h1{font-size:28px}
+.qz.mini h1{font-size:21px}
+.qz-note{font-weight:700;font-size:14.5px;color:var(--a);margin:0 0 16px}
+.qz-media{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:20px;margin:0 0 20px;background:var(--card)}
+.qz.center .qz-media,.qz.center .qz-img{margin-top:6px}
+
+/* opções: entrada em cascata e escolha com pulo */
+.qz-o{animation:qzopt .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k,0) * 45ms);transition:border-color .15s,background .15s,transform .15s,opacity .2s}
+@keyframes qzopt{from{opacity:0;transform:translateY(8px)}}
+.qz-o:active{transform:scale(.98)}
+.qz-o.on{animation:qzpop .32s cubic-bezier(.3,1.6,.5,1)}
+@keyframes qzpop{40%{transform:scale(1.035)}}
+.qz-o.off{opacity:.55}
+.qz-o.on::after{content:"";position:absolute;inset:-2px;border-radius:15px;border:2px solid var(--a);animation:qzring .5s ease-out forwards;pointer-events:none}
+.qz-o{position:relative}
+@keyframes qzring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.06)}}
+.qz-l{flex:none;width:30px;height:30px;border-radius:9px;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;color:var(--mut);transition:all .15s}
+.qz-o.on .qz-l{background:var(--a);border-color:var(--a);color:var(--on)}
+.qz-opts.buttons{grid-template-columns:1fr 1fr}
+.qz-opts.buttons .qz-o{justify-content:center;min-height:64px;font-size:17px}
+.qz-opts.buttons .qz-o span{flex:none}
+.qz-opts.list .qz-o u{order:-1}
+
+/* slider */
+.qz-sl{margin:26px 0 0}
+.qz-sv{display:block;text-align:center;margin:0 0 14px}
+.qz-sv b{display:inline-block;font:800 56px/1 "Jakarta",system-ui,sans-serif;color:var(--ink);letter-spacing:-.03em}
+.qz-sv b.bump{animation:qzbump .25s ease-out}
+@keyframes qzbump{50%{transform:scale(1.08)}}
+.qz-sv span{font-weight:700;color:var(--mut)}
+.qz-sl input{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:10px;background:linear-gradient(90deg,var(--a) var(--p,0%),var(--line) var(--p,0%));outline:none;margin:0}
+.qz-sl input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid var(--a);box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:grab}
+.qz-sl input::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--a);cursor:grab}
+.qz-sl-l{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--mut);margin-top:10px}
+
+/* espera em anel */
+.qz-ring{position:relative;width:150px;height:150px;margin:20px auto 22px}
+.qz-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.qz-ring circle{fill:none;stroke:var(--line);stroke-width:8}
+.qz-ring .qz-rp{stroke:var(--a);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.qz-ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 34px/1 "Jakarta",system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.t-loading{text-align:center}
+.t-loading .qz-load{text-align:left;max-width:340px;margin-left:auto;margin-right:auto}
+
+/* resultado: contador, gráfico, confetes */
+.qz-timer{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 16px}
+.qz-timer div{background:color-mix(in srgb,#E5483D 14%,var(--card));border-radius:12px;padding:6px 10px;min-width:58px;text-align:center}
+.qz-timer b{display:block;font:800 26px/1.1 "Jakarta",system-ui,sans-serif;color:#E5483D;font-variant-numeric:tabular-nums}
+.qz-timer small{font-size:11px;font-weight:700;color:var(--mut)}
+.qz-timer i{font-style:normal;font-weight:800;color:#E5483D;font-size:22px}
+.qz-timer:not(.end) i{animation:qzblink 1s steps(2) infinite}
+@keyframes qzblink{50%{opacity:.2}}
+.qz-chart{border:1.5px solid var(--line);border-radius:20px;background:var(--card);padding:14px 14px 0;margin:6px 0 18px;text-align:left;overflow:hidden}
+.qz-ch-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font:800 11.5px/1.3 "Jakarta",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.qz-ch-h span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--a);margin-right:7px;vertical-align:1px}
+.qz-ch-h em{font-style:normal;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent);border-radius:99px;padding:4px 10px;white-space:nowrap}
+.qz-ch-g{position:relative;margin:10px 0 0;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:14px 14px}
+.qz-ch-g svg{display:block;width:100%;height:160px;overflow:visible}
+.qz-line{fill:none;stroke:var(--a);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:qzdraw 1.4s .2s cubic-bezier(.5,0,.2,1) forwards;vector-effect:non-scaling-stroke}
+@keyframes qzdraw{to{stroke-dashoffset:0}}
+.qz-area{opacity:0;animation:qzfade .8s 1s forwards}
+@keyframes qzfade{to{opacity:1}}
+.qz-dot{fill:var(--card);stroke:var(--a);stroke-width:3;opacity:0;animation:qzfade .3s forwards;animation-delay:calc(.35s + var(--i) * .3s);vector-effect:non-scaling-stroke}
+.qz-dot.end{fill:var(--a);animation:qzfade .3s 1.5s forwards,qzpulse 1.6s 1.8s infinite}
+@keyframes qzpulse{50%{stroke-width:9;stroke-opacity:.35}}
+.qz-ctag{position:absolute;transform:translate(-50%,-150%);font:800 12px/1 "Jakarta",system-ui,sans-serif;border-radius:8px;padding:5px 8px;white-space:nowrap;opacity:0;animation:qzfade .4s forwards}
+.qz-ctag.mid{background:var(--card);border:1.5px solid var(--a);color:var(--a);animation-delay:1.1s}
+.qz-ctag.top{background:var(--a);color:var(--on);animation-delay:1.6s;transform:translate(-80%,-150%)}
+.qz-ch-x{display:grid;border-top:1.5px solid var(--line);margin:0 -14px}
+.qz-ch-x div{padding:10px 6px 12px;text-align:center;border-left:1.5px solid var(--line)}
+.qz-ch-x div:first-child{border-left:0}
+.qz-ch-x small{display:block;font:800 10.5px/1.2 "Jakarta",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.qz-ch-x b{display:block;font-size:12.5px;line-height:1.3;margin-top:3px;font-weight:600;color:var(--ink)}
+.qz-ch-x .on{background:color-mix(in srgb,var(--a) 10%,transparent)}
+.qz-ch-x .on small{color:var(--a)}
+.qz-ch-x .on b{font-weight:800}
+.qz-btn.pulse{animation:qzcta 2.2s 2s infinite}
+@keyframes qzcta{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--a) 55%,transparent)}60%{box-shadow:0 0 0 14px transparent}}
+.qz-conf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.qz-conf i{position:absolute;top:-12px;left:calc(var(--x) * 1%);width:8px;height:12px;border-radius:2px;background:var(--a);opacity:0;animation:qzfall 2.4s var(--d) ease-in forwards;transform:rotate(var(--r))}
+.qz-conf i:nth-child(3n+1){background:#2F80ED}.qz-conf i:nth-child(3n+2){background:#22C55E}
+@keyframes qzfall{0%{opacity:1;transform:translateY(0) rotate(var(--r))}100%{opacity:0;transform:translateY(105vh) rotate(calc(var(--r) + 540deg))}}
+.qz form.shake{animation:qzshake .35s}
+@keyframes qzshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.qz.mini .qz-conf{position:absolute}
+@media (prefers-reduced-motion:reduce){.qz-line{stroke-dashoffset:0}.qz-area,.qz-dot,.qz-ctag{opacity:1}}
+.qz-ring b{display:flex;align-items:center;justify-content:center;gap:1px}
+.qz-ring b span{display:inline}
+.qz-opts.buttons .qz-o{gap:8px;padding:12px 10px}
+.qz-opts.buttons .qz-o span{flex:0 1 auto;min-width:0}
+.qz-opts.buttons .qz-o em{font-size:20px}

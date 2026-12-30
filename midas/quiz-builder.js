@@ -5,17 +5,19 @@ window.MidasQuizBuilder = (H) => {
   const origin = location.origin;
   const uid = (p) => p + Math.random().toString(36).slice(2, 8);
   const TYPES = {
-    question: ["Pergunta", "Respostas para escolher", "quiz"], content: ["Conteúdo", "Texto, imagem ou vídeo", "play"], lead: ["Contacto", "Nome, WhatsApp ou e-mail", "user"],
-    loading: ["Espera", "Pausa curta antes do resultado", "clock"], result: ["Resultado", "Página final com o botão de compra", "target"],
+    question: ["Pergunta", "Respostas para escolher", "quiz"], slider: ["Escala", "Deslizar para escolher um número", "chart"], content: ["Conteúdo", "Capa, texto, imagem ou vídeo", "play"], lead: ["Contacto", "Nome, WhatsApp ou e-mail", "user"],
+    loading: ["Análise", "Anel com percentagem ou lista de passos", "clock"], result: ["Resultado", "Plano personalizado, gráfico e oferta", "target"],
   };
   const opt = (label, next = "", emoji = "") => ({ id: uid("o"), label, emoji, image: "", next });
-  const step = (type, x = {}) => ({ id: uid("s"), type, title: "", text: "", image: "", next: "",
-    ...(type === "question" ? { multi: false, layout: "list", button: "", options: [opt("Resposta 1"), opt("Resposta 2")] } : {}),
-    ...(type === "content" ? { button: "Continuar", video: "" } : {}),
+  const step = (type, x = {}) => ({ id: uid("s"), type, title: "", text: "", image: "", next: "", eyebrow: "",
+    ...(type === "question" ? { multi: false, layout: "list", button: "", note: "", options: [opt("Resposta 1"), opt("Resposta 2")] } : {}),
+    ...(type === "slider" ? { min: 0, max: 10, step: 1, value: 5, unit: "", left: "", right: "", button: "Continuar" } : {}),
+    ...(type === "content" ? { button: "Continuar", video: "", video_url: "", note: "" } : {}),
     ...(type === "lead" ? { button: "Ver o meu resultado", fields: { name: true, phone: true, email: false }, consent: "", optional: false } : {}),
-    ...(type === "loading" ? { seconds: 3, items: [] } : {}),
-    ...(type === "result" ? { button: "Quero começar", bullets: [], action: "product", product_id: 0, url: "", show_price: true } : {}), ...x });
-  const THEME = { accent: "#F5B81C", mode: "dark", logo: "", progress: true, back: true };
+    ...(type === "loading" ? { seconds: 4, items: [], style: "ring" } : {}),
+    ...(type === "result" ? { button: "Quero começar", bullets: [], action: "product", product_id: 0, url: "", show_price: true, timer: 0, badge: "", confetti: true, chart: { on: false, label: "", top: "", mid: "", points: [] } } : {}), ...x });
+  const THEME = { accent: "#F5B81C", mode: "dark", logo: "", progress: true, back: true, align: "left" };
+  const pts4 = (p = []) => Array.from({ length: 4 }, (_, i) => ({ label: "", caption: "", ...(p[i] || {}) }));
   const TPL = {
     blank: ["Começar do zero", "Uma pergunta e um resultado, para montares à tua maneira", () => [step("question", { title: "Escreve aqui a primeira pergunta" }), step("result", { title: "O teu resultado" })]],
     product: ["Recomendar um produto", "Perguntas curtas, contacto e a oferta certa no fim", () => [
@@ -27,6 +29,19 @@ window.MidasQuizBuilder = (H) => {
     paths: ["Resultados diferentes", "Cada resposta leva a um resultado próprio", () => {
       const a = step("result", { title: "Começa pelas bases", text: "Explica aqui porque é que este produto serve para quem está a começar." }), b = step("result", { title: "Estás pronto para o próximo nível", text: "Explica aqui porque é que este produto serve para quem já tem experiência." });
       return [step("question", { title: "Qual é a tua experiência?", options: [opt("Estou a começar", a.id), opt("Já tenho experiência", b.id)] }), a, b]; }],
+    diag: ["Diagnóstico personalizado", "Capa com vídeo, perguntas rápidas, análise e um plano com gráfico no fim", () => {
+      const goal = step("question", { title: "Qual é o teu principal objetivo agora?", options: [opt("Ganhar uma renda extra", "", "💰"), opt("Trabalhar a partir de casa", "", "🏠"), opt("Ter o meu próprio negócio", "", "🚀"), opt("Mudar de vida", "", "⚡")] });
+      return [
+        step("content", { eyebrow: "Diagnóstico gratuito · 1 minuto", title: "Descobre o [melhor caminho] para *ti*", text: "Responde a algumas perguntas e recebe um plano feito para o teu momento.", button: "Fazer o meu diagnóstico →" }),
+        step("question", { eyebrow: "", title: "🎁 Tens um presente à tua espera", text: "No fim do quiz recebes o teu plano personalizado.", note: "Termina o quiz para o desbloquear.", layout: "buttons", options: [opt("Sim, vou terminar", "", "✅"), opt("Agora não", "", "🚫")] }),
+        step("question", { title: "Quantos anos tens?", layout: "letters", options: [opt("18 a 25"), opt("26 a 35"), opt("36 a 45"), opt("46 ou mais")] }),
+        goal,
+        step("question", { title: "O que te faz querer começar agora?", text: "Podes escolher mais do que uma.", multi: true, button: "Continuar →", options: [opt("Ter uma habilidade que é minha"), opt("Ter mais independência"), opt("Provar a mim mesmo que consigo"), opt("Ter mais tempo para a família")] }),
+        step("slider", { title: "Quantas horas por dia consegues dedicar?", min: 1, max: 8, step: 1, value: 2, unit: "horas", left: "Pouco tempo", right: "Muito tempo" }),
+        step("loading", { title: "A analisar as tuas respostas", text: "A montar o teu plano personalizado", style: "ring", seconds: 4 }),
+        step("result", { title: "O teu plano está pronto", text: "Com base nas tuas respostas, este é o caminho que montámos para ti.", badge: `🎯 {{${goal.id}}}`, timer: 0,
+          chart: { on: true, label: "O teu plano · 30 dias", mid: "1.º resultado", top: "Objetivo", points: [{ label: "Hoje", caption: "A começar" }, { label: "Semana 1", caption: "Primeiros passos" }, { label: "Semana 2", caption: "Primeiro resultado" }, { label: "Dia 30", caption: "O teu objetivo" }] }, button: "Quero o meu acesso" }),
+      ]; }, { align: "center", mode: "light", accent: "#F26B2A" }],
     leads: ["Captar contactos", "Duas perguntas e um formulário para o teu WhatsApp", () => [
       step("content", { title: "Responde a 2 perguntas rápidas", text: "Diz aqui o que a pessoa recebe no fim.", button: "Começar" }),
       step("question", { title: "Em que fase estás?", options: [opt("Só a ver"), opt("A comparar opções"), opt("Pronto para avançar")] }),
@@ -54,7 +69,7 @@ window.MidasQuizBuilder = (H) => {
       <section class="card qstart"><h2>Cria o teu primeiro quiz</h2><p class="muted">O visitante responde, deixa o contacto e chega ao teu checkout já a saber porque é que o produto serve para ele. Escolhe por onde começar:</p><div class="qtpl">${cards}</div></section>`) + `</div>`;
     const go = async (k, bg) => {
       const n = TPL[k][0];
-      const r = await api("quiz_save", { name: k === "blank" ? "Novo quiz" : n, config: { theme: THEME, steps: TPL[k][2]() } });
+      const r = await api("quiz_save", { name: k === "blank" ? "Novo quiz" : n, config: { theme: { ...THEME, ...(TPL[k][3] || {}) }, steps: TPL[k][2]() } });
       if (bg) bg.remove(); tab = "editar"; location.hash = "#/quiz/" + r.id;
     };
     const click = async (e, bg) => {
@@ -74,7 +89,7 @@ window.MidasQuizBuilder = (H) => {
 
   // ---------- Editor ----------
   const cur = () => Z.config.steps.find((s) => s.id === sel) || Z.config.steps[0];
-  const nm = (s, i) => (s.title || TYPES[s.type][0]) + (i === undefined ? "" : "");
+  const nm = (s) => (s.title || TYPES[s.type][0]).replace(/[\[\]*]/g, "").replace(/\{\{\s*([a-z0-9_-]+)\s*\}\}/gi, "…").replace(/\s+/g, " ").trim();
   function touch(render) {
     drafts[Z.id] = Z; Z.dirty = true; paintState();
     clearTimeout(pvT); pvT = setTimeout(preview, render ? 0 : 250);
@@ -88,7 +103,7 @@ window.MidasQuizBuilder = (H) => {
   async function save(published) {
     const was = Z, body = { id: Z.id, name: Z.name, slug: Z.slug, config: Z.config, published };
     // Na primeira publicação, o endereço provisório do modelo passa a ser o nome do quiz
-    if (published && !Z.published && !Z.visits && /^(novo-quiz|recomendar-um-produto|resultados-diferentes|captar-contactos)(-[a-z0-9]{4})?$/.test(Z.slug)) body.auto_slug = true;
+    if (published && !Z.published && !Z.visits && /^(novo-quiz|recomendar-um-produto|resultados-diferentes|captar-contactos|diagnostico-personalizado)(-[a-z0-9]{4})?$/.test(Z.slug)) body.auto_slug = true;
     const r = await api("quiz_save", body);
     // Se o utilizador continuou a escrever enquanto guardava, essas alterações mantêm-se
     was.slug = r.slug; was.published = r.published;
@@ -155,20 +170,39 @@ window.MidasQuizBuilder = (H) => {
           <label class="qo-n"><span>Vai para</span>${goSel(s, x.next, 'data-o="next"', "a etapa seguinte")}</label></div>`).join("")}</div>
         ${s.options.length < 12 ? `<button type="button" class="btn sm" data-qa="oadd">${ic("plus")} Resposta</button>` : ""}</div>
       ${chk("multi", s.multi, "Permitir várias respostas")}${s.multi ? field("Texto do botão", inp("button", s.button, "Continuar", 'maxlength="40"')) : ""}
-      ${field("Disposição", `<select class="in" data-k="layout"><option value="list" ${s.layout !== "grid" ? "selected" : ""}>Lista, com emoji opcional</option><option value="grid" ${s.layout === "grid" ? "selected" : ""}>Duas colunas, com imagens</option></select>`)}`;
-    if (s.type === "content") b = field("Vídeo do YouTube", inp("video", s.video, "https://youtu.be/…"), "Opcional. Cola o link do vídeo.") + field("Texto do botão", inp("button", s.button, "Continuar", 'maxlength="40"'));
+      ${field("Disposição", `<select class="in" data-k="layout">${[["list", "Lista, com emoji opcional"], ["letters", "Lista com letras A, B, C, D"], ["buttons", "Dois botões lado a lado (Sim / Não)"], ["grid", "Duas colunas, com imagens"]].map(([k, l]) => `<option value="${k}" ${(s.layout || "list") === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+      ${field("Nota em destaque", inp("note", s.note, "Ex.: Termina o quiz para desbloquear o presente.", 'maxlength="120"'), "Aparece com a cor do quiz, por cima das respostas.")}`;
+    if (s.type === "content") b = field("Vídeo", inp("video", s.video ? "https://youtu.be/" + s.video : s.video_url, "https://youtu.be/… ou https://…/capa.mp4"), "YouTube aparece com controlos. Um link .mp4 toca sozinho, em loop e sem som, como uma capa animada.") + field("Texto do botão", inp("button", s.button, "Continuar", 'maxlength="40"')) + field("Nota por baixo do botão", inp("note", s.note, "Opcional", 'maxlength="120"'));
+    if (s.type === "slider") b = `<div class="g2">${field("Mínimo", inp("min", s.min, "", 'type="number"'))}${field("Máximo", inp("max", s.max, "", 'type="number"'))}${field("Passo", inp("step", s.step, "", 'type="number" min="1"'))}${field("Valor inicial", inp("value", s.value, "", 'type="number"'))}</div>
+      ${field("Unidade", inp("unit", s.unit, "Ex.: horas, anos, Kz", 'maxlength="20"'))}<div class="g2">${field("Texto à esquerda", inp("left", s.left, "Ex.: Pouco", 'maxlength="40"'))}${field("Texto à direita", inp("right", s.right, "Ex.: Muito", 'maxlength="40"'))}</div>${field("Texto do botão", inp("button", s.button, "Continuar", 'maxlength="40"'))}`;
     if (s.type === "lead") b = `<div class="f"><span class="qlab">O que pedir</span>${chk("fields.name", s.fields.name, "Nome")}${chk("fields.phone", s.fields.phone, "WhatsApp")}${chk("fields.email", s.fields.email, "E-mail")}</div>
       ${field("Texto do botão", inp("button", s.button, "Ver o meu resultado", 'maxlength="40"'))}${field("Aviso de contacto", inp("consent", s.consent, "Ao continuar, aceitas que a tua marca te contacte sobre este assunto.", 'maxlength="240"'), "Diz à pessoa para que vais usar o contacto. Se ficar vazio, usamos o texto acima.")}${chk("optional", s.optional, "Deixar continuar sem dar o contacto")}`;
-    if (s.type === "loading") b = field("Duração (segundos)", inp("seconds", s.seconds, "", 'type="number" min="1" max="12"')) + field("Frases (uma por linha)", `<textarea class="in" rows="4" data-k="items" data-lines>${esc((s.items || []).join("\n"))}</textarea>`, "Aparecem uma a uma. Escreve só o que é verdade, por exemplo “A juntar as tuas respostas”.");
+    if (s.type === "loading") b = field("Estilo", `<select class="in" data-k="style"><option value="ring" ${s.style === "ring" ? "selected" : ""}>Anel com percentagem a subir</option><option value="list" ${s.style !== "ring" ? "selected" : ""}>Lista de passos a ficar verde</option></select>`) + field("Duração (segundos)", inp("seconds", s.seconds, "", 'type="number" min="1" max="12"')) + field("Frases (uma por linha)", `<textarea class="in" rows="4" data-k="items" data-lines>${esc((s.items || []).join("\n"))}</textarea>`, "Aparecem uma a uma. Escreve só o que é verdade, por exemplo “A juntar as tuas respostas”.");
     if (s.type === "result") {
       const p = prods.find((x) => x.id === s.product_id);
-      b = field("Pontos em destaque (um por linha)", `<textarea class="in" rows="3" data-k="bullets" data-lines>${esc((s.bullets || []).join("\n"))}</textarea>`)
+      const c = s.chart || (s.chart = { on: false, label: "", top: "", mid: "", points: [] }); c.points = pts4(c.points);
+      b = field("Etiqueta personalizada", inp("badge", s.badge, "Ex.: 🎯 {{resposta}}", 'maxlength="60"'), "Aparece no canto do gráfico. Usa «Inserir resposta» para mostrar o que a pessoa escolheu.")
+        + `<div class="f qchart"><span class="qlab">Gráfico de evolução</span>${chk("chart.on", c.on, "Mostrar um gráfico animado com o caminho até ao objetivo")}
+          ${c.on ? `${field("Título do gráfico", inp("chart.label", c.label, "Ex.: O teu plano · 30 dias", 'maxlength="40"'))}<div class="g2">${field("Destaque a meio", inp("chart.mid", c.mid, "Ex.: 1.º resultado", 'maxlength="24"'))}${field("Destaque no fim", inp("chart.top", c.top, "Ex.: Objetivo", 'maxlength="24"'))}</div>
+          <div class="qpts">${c.points.map((p, k) => `<div class="g2">${field(`Ponto ${k + 1}`, inp(`chart.points.${k}.label`, p.label, ["Hoje", "Semana 1", "Semana 2", "Dia 30"][k], 'maxlength="24"'))}${field("Legenda", inp(`chart.points.${k}.caption`, p.caption, ["A começar", "Primeiros passos", "Primeiro resultado", "O objetivo"][k], 'maxlength="60"'))}</div>`).join("")}</div>
+          <p class="muted small">Pontos vazios não aparecem. Não prometas números que não consegues garantir.</p>` : ""}</div>`
+        + field("Contador da oferta (minutos)", inp("timer", s.timer, "0", 'type="number" min="0" max="60"'), "0 esconde o contador. Usa só se a oferta acabar mesmo quando o tempo chega ao fim.")
+        + chk("confetti", s.confetti !== false, "Confetes quando o resultado aparece")
+        + field("Pontos em destaque (um por linha)", `<textarea class="in" rows="3" data-k="bullets" data-lines>${esc((s.bullets || []).join("\n"))}</textarea>`)
         + field("O botão leva para", `<select class="in" data-k="action">${[["product", "O checkout de um produto meu"], ["url", "Outro link (WhatsApp, página de vendas…)"], ["none", "Sem botão"]].map(([k, l]) => `<option value="${k}" ${s.action === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)
         + (s.action === "product" ? field("Produto", `<select class="in" data-k="product_id"><option value="0">Escolhe um produto</option>${prods.map((x) => `<option value="${x.id}" ${x.id === s.product_id ? "selected" : ""}>${esc(x.name)} (${kz(x.price)})</option>`).join("")}</select>`) + (p && !(p.active && p.price > 0 && p.ck_slug) ? `<p class="qwarn">Este produto não está à venda: falta preço, está inativo ou não tem checkout. O botão fica escondido até resolveres.</p>` : "") + chk("show_price", s.show_price !== false, "Mostrar o preço") : "")
         + (s.action === "url" ? field("Link", inp("url", s.url, "https://wa.me/244…", 'inputmode="url"')) : "") + (s.action !== "none" ? field("Texto do botão", inp("button", s.button, "Quero começar", 'maxlength="40"')) : "");
     }
     return `<div class="row qe-h"><b class="sp">${i + 1}. ${T[0]}</b><button type="button" class="btn sm" data-qa="up" aria-label="Subir etapa" ${i ? "" : "disabled"}>↑</button><button type="button" class="btn sm" data-qa="down" aria-label="Descer etapa" ${i < n - 1 ? "" : "disabled"}>↓</button><button type="button" class="btn sm" data-qa="sdup">Duplicar</button><button type="button" class="btn sm red" data-qa="sdel">Apagar</button></div>
-      ${field(s.type === "question" ? "Pergunta" : "Título", inp("title", s.title, s.type === "question" ? "Ex.: Qual é o teu objetivo?" : "", 'maxlength="200"'))}
+      ${field("Texto pequeno por cima", inp("eyebrow", s.eyebrow, "Opcional. Ex.: Diagnóstico gratuito · 1 minuto", 'maxlength="80"'))}
+      ${field(s.type === "question" || s.type === "slider" ? "Pergunta" : "Título", inp("title", s.title, s.type === "question" ? "Ex.: Qual é o teu objetivo?" : "", 'maxlength="200"'), "Destaques: [texto] fica com fundo colorido, *texto* fica com a cor do quiz.")}
+      ${(() => { const prev = Z.config.steps.slice(0, i).filter((x) => x.type === "question" || x.type === "slider"); const hasLead = Z.config.steps.slice(0, i).some((x) => x.type === "lead");
+        if (!prev.length && !hasLead) return "";
+        const opts = `<option value="">Escolhe…</option>${hasLead ? `<option value="nome">Primeiro nome da pessoa</option>` : ""}${prev.map((x) => `<option value="${x.id}">${Z.config.steps.indexOf(x) + 1}. ${esc(nm(x).slice(0, 50))}</option>`).join("")}`;
+        const used = [...new Set(((s.title || "") + " " + (s.text || "") + " " + (s.badge || "")).match(/\{\{\s*[a-z0-9_-]+\s*\}\}/gi) || [])];
+        const legend = used.map((t) => { const k = t.replace(/[{}\s]/g, ""); const x = Z.config.steps.find((y) => y.id === k); return `<code>${esc(t)}</code> = ${k.toLowerCase() === "nome" ? "primeiro nome" : x ? `resposta da etapa ${Z.config.steps.indexOf(x) + 1}` : "etapa apagada (não aparece nada)"}`; }).join(" · ");
+        return `<div class="g2 qins">${field("Inserir resposta no título", `<select class="in" data-ins="title">${opts}</select>`)}${s.type === "result" ? field("Inserir resposta na etiqueta", `<select class="in" data-ins="badge">${opts}</select>`) : ""}</div>
+          <p class="muted small" style="margin:-6px 0 14px">Mostra a resposta que a pessoa deu, para o quiz parecer feito para ela.${legend ? "<br>" + legend : ""}</p>`; })()}
       ${field(s.type === "question" ? "Ajuda" : "Texto", `<textarea class="in" rows="${s.type === "question" ? 2 : 4}" data-k="text" maxlength="2000" placeholder="Opcional">${esc(s.text)}</textarea>`)}
       ${b}${s.type !== "loading" ? img : ""}
       ${s.type !== "result" ? field("Depois desta etapa", goSel(s, s.next, 'data-k="next"', "Etapa seguinte"), s.type === "question" ? "As respostas com destino próprio têm prioridade." : "") : ""}`;
@@ -179,6 +213,7 @@ window.MidasQuizBuilder = (H) => {
       ${field("Endereço do quiz", `<div class="pfx"><span>/q/</span><input class="in" id="qSlug" value="${esc(Z.slug)}" maxlength="60"></div>`, Z.published ? "Se mudares o endereço, o link antigo deixa de funcionar." : "")}
       ${Z.published ? `<div class="linkbox"><code>${esc(link(Z))}</code><button type="button" class="btn sm" data-copy="${esc(link(Z))}">Copiar</button></div>` : ""}
       ${field("Cor dos botões", `<input type="color" class="in qcol" data-t="accent" value="${esc(t.accent)}">`)}
+      ${field("Alinhamento do texto", `<select class="in" data-t="align"><option value="left" ${t.align !== "center" ? "selected" : ""}>À esquerda</option><option value="center" ${t.align === "center" ? "selected" : ""}>Ao centro</option></select>`)}
       ${field("Fundo", `<select class="in" data-t="mode"><option value="dark" ${t.mode !== "light" ? "selected" : ""}>Escuro</option><option value="light" ${t.mode === "light" ? "selected" : ""}>Claro</option></select>`)}
       <div class="f"><span class="qlab">Logótipo</span>${imgPick("q_logo", t.logo)}</div>
       <label class="check"><input type="checkbox" data-t="progress" ${t.progress ? "checked" : ""}> Mostrar barra de progresso</label><label class="check"><input type="checkbox" data-t="back" ${t.back ? "checked" : ""}> Mostrar botão de voltar</label></form>
@@ -251,7 +286,7 @@ window.MidasQuizBuilder = (H) => {
     if (t.type === "checkbox" || t.tagName === "SELECT") return; // tratados em change
     if (d.t) { Z.config.theme[d.t] = t.value; return touch(); }
     if (d.o) { s.options[Number(t.closest("[data-oi]").dataset.oi)][d.o] = t.value; return touch(); }
-    if (d.k) { set(s, d.k, "lines" in d ? t.value.split("\n") : t.type === "number" ? Number(t.value) : t.value); if (d.k === "video") { const m = t.value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/); if (m) s.video = m[1]; } touch(); }
+    if (d.k) { set(s, d.k, "lines" in d ? t.value.split("\n") : t.type === "number" ? Number(t.value) : t.value); if (d.k === "video") { const m = t.value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/); if (m) { s.video = m[1]; s.video_url = ""; } else { s.video = ""; s.video_url = /\.(mp4|webm)(\?|$)/i.test(t.value.trim()) ? t.value.trim() : ""; } } touch(); }
   }
   async function onChange(e) {
     const t = e.target, d = t.dataset, s = cur();
@@ -260,11 +295,12 @@ window.MidasQuizBuilder = (H) => {
       try { toast("A enviar a imagem…"); o.image = await uploadImage(t.files[0]); touch(true); } catch (x) { toast(x.message, true); }
       return;
     }
+    if (d.ins !== undefined) { if (!t.value) return; s[d.ins] = (s[d.ins] || "").trimEnd() + ` {{${t.value}}}`; touch(true); return; }
     if (t.type !== "checkbox" && t.tagName !== "SELECT") return;
     const v = t.type === "checkbox" ? t.checked : t.value;
     if (d.t) { Z.config.theme[d.t] = v; return touch(); }
     if (d.o) { s.options[Number(t.closest("[data-oi]").dataset.oi)][d.o] = v; return touch(); }
-    if (d.k) { set(s, d.k, d.k === "product_id" ? Number(v) : v); touch(["multi", "layout", "action", "product_id"].includes(d.k)); }
+    if (d.k) { set(s, d.k, d.k === "product_id" ? Number(v) : v); touch(["multi", "layout", "action", "product_id", "chart.on", "style"].includes(d.k)); }
   }
   function bindDrag(box) {
     let id = null;

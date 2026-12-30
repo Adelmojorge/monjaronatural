@@ -4,7 +4,10 @@ import { send, fail, readJson, rid, clean, slugify, safeUrl, isEmail, normPhone 
 import { clientIp } from "./auth.js";
 import { ytId } from "./courses.js";
 
-export const STEP_TYPES = ["question", "content", "lead", "loading", "result"];
+export const STEP_TYPES = ["question", "slider", "content", "lead", "loading", "result"];
+const LAYOUTS = ["list", "grid", "letters", "buttons"];
+// Vídeo direto (mp4/webm) para tocar em loop, sem som, como capa
+const mediaUrl = (u) => { const v = safeUrl(u); return /\.(mp4|webm)(\?|$)/i.test(v) ? v : ""; };
 const sidOk = (s) => /^[a-z0-9_-]{1,24}$/i.test(String(s || ""));
 const long = (s, max) => String(s ?? "").replace(/\r/g, "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, max);
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -13,18 +16,27 @@ export function cleanQuiz(c = {}) {
   const used = new Set();
   const newId = (v) => { let id = sidOk(v) && !used.has(v) ? v : "s" + rid(5).replace(/[^a-z0-9]/gi, "x"); used.add(id); return id; };
   const steps = (Array.isArray(c.steps) ? c.steps : []).slice(0, 40).filter((s) => s && STEP_TYPES.includes(s.type)).map((s) => {
-    const o = { id: newId(s.id), type: s.type, title: long(s.title, 200), text: long(s.text, 2000), image: safeUrl(s.image), next: sidOk(s.next) ? s.next : "" };
+    const o = { id: newId(s.id), type: s.type, title: long(s.title, 200), text: long(s.text, 2000), image: safeUrl(s.image), next: sidOk(s.next) ? s.next : "", eyebrow: clean(s.eyebrow, 80) };
     if (s.type === "question") {
       o.multi = !!s.multi;
-      o.layout = s.layout === "grid" ? "grid" : "list";
+      o.layout = LAYOUTS.includes(s.layout) ? s.layout : "list";
       o.button = clean(s.button, 40);
+      o.note = clean(s.note, 120);
       const seen = new Set();
       o.options = (Array.isArray(s.options) ? s.options : []).slice(0, 12).map((x, i) => {
         let id = sidOk(x && x.id) && !seen.has(x.id) ? x.id : "o" + i + rid(3).replace(/[^a-z0-9]/gi, "x"); seen.add(id);
         return { id, label: clean(x && x.label, 120), emoji: clean(x && x.emoji, 8), image: safeUrl(x && x.image), next: x && sidOk(x.next) ? x.next : "" };
       }).filter((x) => x.label || x.image);
     }
-    if (s.type === "content") { o.button = clean(s.button, 40); o.video = ytId(s.video) || ""; }
+    if (s.type === "content") { o.button = clean(s.button, 40); o.video = ytId(s.video) || ""; o.video_url = o.video ? "" : mediaUrl(s.video_url || s.video); o.note = clean(s.note, 120); }
+    if (s.type === "slider") {
+      o.button = clean(s.button, 40);
+      o.min = Math.round(Number(s.min) || 0); o.max = Math.round(Number(s.max) || 10);
+      if (o.max <= o.min) o.max = o.min + 10;
+      o.step = Math.max(1, Math.round(Number(s.step) || 1));
+      o.value = Math.min(o.max, Math.max(o.min, Math.round(Number(s.value ?? o.min) || o.min)));
+      o.unit = clean(s.unit, 20); o.left = clean(s.left, 40); o.right = clean(s.right, 40);
+    }
     if (s.type === "lead") {
       o.button = clean(s.button, 40);
       const f = s.fields || {};
@@ -36,6 +48,7 @@ export function cleanQuiz(c = {}) {
     if (s.type === "loading") {
       o.seconds = Math.max(1, Math.min(12, Math.round(Number(s.seconds) || 4)));
       o.items = (Array.isArray(s.items) ? s.items : []).map((x) => clean(x, 80)).filter(Boolean).slice(0, 5);
+      o.style = s.style === "ring" ? "ring" : "list";
     }
     if (s.type === "result") {
       o.button = clean(s.button, 40);
@@ -44,6 +57,11 @@ export function cleanQuiz(c = {}) {
       o.product_id = o.action === "product" ? Number(s.product_id) || 0 : 0;
       o.url = o.action === "url" ? safeUrl(s.url) : "";
       o.show_price = s.show_price !== false;
+      o.timer = Math.max(0, Math.min(60, Math.round(Number(s.timer) || 0)));
+      o.badge = clean(s.badge, 60);
+      const ch = s.chart || {};
+      o.chart = { on: !!ch.on, label: clean(ch.label, 40), points: (Array.isArray(ch.points) ? ch.points : []).slice(0, 5).map((p) => ({ label: clean(p && p.label, 24), caption: clean(p && p.caption, 60) })).filter((p) => p.label || p.caption), top: clean(ch.top, 24), mid: clean(ch.mid, 24) };
+      o.confetti = s.confetti !== false;
     }
     return o;
   });
@@ -59,7 +77,7 @@ export function cleanQuiz(c = {}) {
     theme: {
       accent: /^#[0-9a-f]{6}$/i.test(t.accent || "") ? t.accent : "#F5B81C",
       mode: t.mode === "light" ? "light" : "dark",
-      logo: safeUrl(t.logo), progress: t.progress !== false, back: t.back !== false,
+      logo: safeUrl(t.logo), progress: t.progress !== false, back: t.back !== false, align: t.align === "center" ? "center" : "left",
     },
   };
 }
@@ -71,6 +89,7 @@ export function quizProblems(cfg) {
   for (const s of cfg.steps) {
     if (s.type === "question" && !s.title) out.push(`Etapa ${n(s)}: escreve a pergunta.`);
     if (s.type === "question" && s.options.length < 2) out.push(`Etapa ${n(s)}: a pergunta precisa de 2 ou mais respostas.`);
+    if (s.type === "slider" && !s.title) out.push(`Etapa ${n(s)}: escreve a pergunta.`);
     if (s.type === "result" && s.action === "product" && !s.product_id) out.push(`Etapa ${n(s)}: escolhe o produto do botão.`);
     if (s.type === "result" && s.action === "url" && !s.url) out.push(`Etapa ${n(s)}: escreve o link do botão.`);
   }
@@ -96,6 +115,7 @@ async function freeSlug(base) {
 function answersText(cfg, answers) {
   const out = [];
   for (const s of (cfg.steps || [])) {
+    if (s.type === "slider" && answers && answers[s.id]) { out.push({ q: s.title, a: [].concat(answers[s.id])[0] + (s.unit ? " " + s.unit : "") }); continue; }
     if (s.type !== "question" || !answers || !answers[s.id]) continue;
     const labels = [].concat(answers[s.id]).map((id) => ((s.options || []).find((o) => o.id === id) || {}).label).filter(Boolean);
     if (labels.length) out.push({ q: s.title, a: labels.join(", ") });
@@ -164,7 +184,7 @@ export async function quizAdmin(a, { req, res, qs, M, P }) {
     if (!csv) { send(res, 200, list); return true; }
     // Um valor que começa por = + - @ seria lido como fórmula na folha de cálculo
     const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-    const qsn = (z.config.steps || []).filter((s) => s.type === "question").map((s) => s.title);
+    const qsn = (z.config.steps || []).filter((s) => s.type === "question" || s.type === "slider").map((s) => s.title);
     const lines = list.map((r) => [new Date(r.lead_at).toISOString(), r.lead_name, r.lead_phone, r.lead_email, r.finished ? "sim" : "não", r.clicked ? "sim" : "não", (r.utm || {}).utm_source, (r.utm || {}).utm_campaign,
       ...qsn.map((t) => (r.answers.find((x) => x.q === t) || {}).a)].map(cell).join(";"));
     res.statusCode = 200;
@@ -206,8 +226,9 @@ export async function quizPublic(a, { req, res, qs }) {
     const steps = (z.config || {}).steps || [], ids = new Set(steps.map((s) => s.id));
     const answers = {}, seen = {};
     for (const [k, v] of Object.entries(b.answers && typeof b.answers === "object" ? b.answers : {})) {
-      const st = steps.find((s) => s.id === k && s.type === "question"); if (!st) continue;
-      const ok = [].concat(v).filter((x) => (st.options || []).some((o) => o.id === x)).slice(0, 12);
+      const st = steps.find((s) => s.id === k && (s.type === "question" || s.type === "slider")); if (!st) continue;
+      const ok = st.type === "slider" ? [].concat(v).slice(0, 1).map((x) => String(Math.round(Number(x)))).filter((x) => Number(x) >= (st.min ?? 0) && Number(x) <= (st.max ?? 10))
+        : [].concat(v).filter((x) => (st.options || []).some((o) => o.id === x)).slice(0, 12);
       if (ok.length) answers[k] = ok;
     }
     for (const k of (Array.isArray(b.seen) ? b.seen : []).slice(0, 60)) if (ids.has(k)) seen[k] = 1;
