@@ -16,6 +16,17 @@
     t.innerHTML = '<div class="' + (bad ? "bad" : "") + '">' + esc(msg) + "</div>";
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.innerHTML = ""; }, 3200);
   }
+  // Confirmação dentro da página (as janelas nativas do navegador podem estar bloqueadas)
+  function ask(msg, yes) {
+    var box = document.createElement("div");
+    box.className = "ov ask-ov";
+    box.innerHTML = '<div class="dlg ask-d" role="alertdialog" aria-modal="true"><p>' + esc(msg) + '</p><div class="ask-r"><button type="button" class="btn" data-no>Voltar</button><button type="button" class="btn red" data-yes>Sim, apagar</button></div></div>';
+    function end(ok) { box.remove(); document.removeEventListener("keydown", key, true); if (ok) yes(); }
+    function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(false); } }
+    box.addEventListener("click", function (e) { e.stopPropagation(); if (e.target === box || e.target.closest("[data-no]")) end(false); else if (e.target.closest("[data-yes]")) end(true); });
+    document.addEventListener("keydown", key, true);
+    document.body.appendChild(box); box.querySelector("[data-yes]").focus();
+  }
   function api(action, body, opts) {
     opts = opts || {};
     var init = { method: body !== undefined ? "POST" : "GET", headers: {}, credentials: "same-origin" };
@@ -666,8 +677,8 @@
     else if (a === "new-lesson") editLesson(0, Number(t.dataset.mod));
     else if (a === "edit-lesson") editLesson(id);
     else if (a === "course-settings") { G.tab = "definicoes"; go("#/gestao"); }
-    else if (a === "del-module") { if (confirm("Apagar este módulo e todas as aulas dele? Não dá para desfazer.")) api("module_del", { id: id }).then(function (r) { setData(r); closeModal(); go("#/"); }); }
-    else if (a === "del-lesson") { if (confirm("Apagar esta aula? Não dá para desfazer.")) api("lesson_del", { id: id }).then(function (r) { setData(r); closeModal(); go("#/"); }); }
+    else if (a === "del-module") { ask("Apagar este módulo e todas as aulas dele? Não dá para desfazer.", function () { api("module_del", { id: id }).then(function (r) { setData(r); closeModal(); go("#/"); }); }); }
+    else if (a === "del-lesson") { ask("Apagar esta aula? Não dá para desfazer.", function () { api("lesson_del", { id: id }).then(function (r) { setData(r); closeModal(); go("#/"); }); }); }
     else if (a === "move") api("move", { kind: t.dataset.kind, id: id, dir: t.dataset.dir }).then(function (r) { setData(r); route(); });
     else if (a === "done") {
       var x = findLesson(id); if (!x) return;
@@ -678,7 +689,7 @@
         route();
       });
     }
-    else if (a === "msg-del") { if (confirm("Apagar esta mensagem?")) api("chat_del", { id: id }).then(function () { var el = document.querySelector('[data-mid="' + id + '"] .b'); if (el) { el.className = "b del"; el.textContent = "🚫 Mensagem apagada"; } }); }
+    else if (a === "msg-del") { ask("Apagar esta mensagem?", function () { api("chat_del", { id: id }).then(function () { var el = document.querySelector('[data-mid="' + id + '"] .b'); if (el) { el.className = "b del"; el.textContent = "🚫 Mensagem apagada"; } }); }); }
     else if (a === "recheck") load().then(function () { if (S.data.community) { toast("Acesso à comunidade ativo 🎉"); } else toast("Ainda não vemos o pagamento confirmado. Tenta daqui a pouco.", true); route(); });
     else if (a === "gtab") { G.tab = t.dataset.tab; pageAdmin(); }
     else if (a === "copy") { var txt = t.dataset.text; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copiado"); }, function () { prompt("Copia:", txt); }); }
