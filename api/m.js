@@ -55,7 +55,14 @@ async function setup() {
         if (r[0] && !r[0].relrowsecurity) await q(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
       }
     }
+    const mc = await q(`SELECT column_name FROM information_schema.columns WHERE table_name = 'm_modules' AND column_name IN ('product_id', 'unlock_url', 'unlock_price')`);
+    if (mc.length < 3) {
+      await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS product_id INTEGER NOT NULL DEFAULT 0`);
+      await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS unlock_url TEXT NOT NULL DEFAULT ''`);
+      await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS unlock_price INTEGER NOT NULL DEFAULT 0`);
+    }
     await seed();
+    await ensureKit();
   })().catch((e) => { ready = null; throw e; });
   return ready;
 }
@@ -86,6 +93,21 @@ async function seed() {
       await q(`INSERT INTO m_lessons (module_id, position, title, body) VALUES ($1,$2,$3,$4)`, [mod.id, ++lp, l.title, l.body]);
     }
   }
+}
+
+// Módulos extra pagos à parte (ex.: Kit Primeiro Cliente): só abrem para quem comprou esse produto
+const KIT_BODY = "Aqui tens o teu **Kit Primeiro Cliente** em PDF.\n\n[📄 Descarregar o Kit Primeiro Cliente](https://www.codedropstudio.online/kit/kit-primeiro-cliente.pdf)\n\n## O que tem o kit\n- Plano de 7 dias, com tarefas para cada dia\n- 10 prompts de sites prontos por tipo de negócio\n- Como encontrar empresas sem site no Google Maps\n- 15 mensagens prontas em português e inglês (WhatsApp, e-mail, Instagram e follow-ups)\n- Guião de chamada de 10 minutos e checklist antes de enviar\n\n## Como usar\n1. Abre o PDF e começa pelo plano de 7 dias.\n2. Escolhe um tipo de negócio e uma cidade e não mudes durante a semana.\n3. Copia os textos tal como estão e troca só o que está entre [parênteses retos].\n\n> Dúvidas? Pergunta na comunidade.";
+async function ensureKit() {
+  const c = await one(`SELECT id FROM m_courses WHERE slug = $1`, [COURSE]);
+  if (!c) return;
+  const ex = await one(`SELECT id FROM m_modules WHERE course_id = $1 AND title = 'Kit Primeiro Cliente'`, [c.id]);
+  if (ex) return;
+  const p = await one(`SELECT id, price FROM products WHERE name = 'Kit Primeiro Cliente' ORDER BY id LIMIT 1`);
+  if (!p) return;
+  const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_modules WHERE course_id = $1`, [c.id]);
+  const [mod] = await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url, product_id, unlock_url, unlock_price) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [c.id, mx.p + 1, "Kit Primeiro Cliente", "10 prompts de sites, 15 mensagens prontas e o guião de chamada", "/membros/img/poster-kit.jpg", "/membros/img/banner-kit.jpg", p.id, "https://checkout.codedropstudio.online/c/kit-primeiro-cliente-codigo-drop", p.price]);
+  await q(`INSERT INTO m_lessons (module_id, position, title, body) VALUES ($1, 1, $2, $3)`, [mod.id, "Kit Primeiro Cliente (PDF)", KIT_BODY]);
 }
 
 async function getCourse() {
@@ -194,6 +216,8 @@ async function courseView(member, admin) {
   const mods = await q(`SELECT * FROM m_modules WHERE course_id = $1 ORDER BY position, id`, [c.id]);
   const lessons = mods.length ? await q(`SELECT * FROM m_lessons WHERE module_id = ANY($1::int[]) ORDER BY position, id`, ["{" + mods.map((m) => m.id).join(",") + "}"]) : [];
   const done = member ? new Set((await q(`SELECT lesson_id FROM m_progress WHERE member_id = $1`, [member.id])).map((r) => r.lesson_id)) : new Set();
+  const locked = {};
+  for (const m of mods) if (Number(m.product_id) > 0 && !admin) locked[m.id] = !(member && (await hasAccess(member.email, Number(m.product_id))));
   return {
     course: { title: c.title, tagline: cfg.tagline || "", hero_url: cfg.hero_url || "", community_checkout: cfg.community_checkout || "",
       community_price: Number(cfg.community_price) || 0, support_whatsapp: cfg.support_whatsapp || "",
@@ -201,9 +225,10 @@ async function courseView(member, admin) {
     access, community, admin,
     modules: mods.map((m) => ({
       id: m.id, title: m.title, subtitle: m.subtitle, cover_url: m.cover_url, banner_url: m.banner_url, position: m.position,
+      product_id: Number(m.product_id) || 0, locked: !!locked[m.id], unlock_url: m.unlock_url || "", unlock_price: Number(m.unlock_price) || 0,
       lessons: lessons.filter((l) => l.module_id === m.id).map((l) => ({
         id: l.id, title: l.title, position: l.position, duration: l.duration, has_video: !!l.youtube_id, done: done.has(l.id),
-        ...(access ? { body: l.body, youtube_id: l.youtube_id } : {}),
+        ...(access && !locked[m.id] ? { body: l.body, youtube_id: l.youtube_id } : {}),
       })),
     })),
   };
