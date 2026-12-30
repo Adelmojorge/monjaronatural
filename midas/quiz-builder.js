@@ -1,7 +1,7 @@
 // MidasPay · construtor de quizzes (carrega antes de admin.js, que lhe entrega as ferramentas do painel)
 window.MidasQuizBuilder = (H) => {
   "use strict";
-  const { api, esc, kz, ic, toast, view, top, modal, uploadImage, imgPick } = H;
+  const { api, esc, kz, ic, toast, ask, view, top, modal, uploadImage, imgPick } = H;
   const origin = location.origin;
   const uid = (p) => p + Math.random().toString(36).slice(2, 8);
   const TYPES = {
@@ -78,7 +78,7 @@ window.MidasQuizBuilder = (H) => {
       try {
         if (t.dataset.qnew) return await go(t.dataset.qnew, bg);
         if (t.dataset.qdup) { await api("quiz_duplicate", { id: Number(t.dataset.qdup) }); toast("Quiz duplicado"); return await list(); }
-        if (confirm(`Apagar o quiz “${t.dataset.name}” e os contactos que ele recolheu? Não dá para desfazer.`)) { await api("quiz_delete", { id: Number(t.dataset.qdel) }); delete drafts[t.dataset.qdel]; toast("Quiz apagado"); return await list(); }
+        if (await ask(`Apagar o quiz “${t.dataset.name}” e os contactos que ele recolheu? Não dá para desfazer.`)) { await api("quiz_delete", { id: Number(t.dataset.qdel) }); delete drafts[t.dataset.qdel]; toast("Quiz apagado"); return await list(); }
       } catch (x) { toast(x.message, true); }
       t.disabled = false;
     };
@@ -254,7 +254,7 @@ window.MidasQuizBuilder = (H) => {
     if (d.qa === "up" || d.qa === "down") { const j = i + (d.qa === "up" ? -1 : 1); if (S[j]) { [S[i], S[j]] = [S[j], S[i]]; touch(true); } }
     else if (d.qa === "sdup") { const c = JSON.parse(JSON.stringify(s)); c.id = uid("s"); (c.options || []).forEach((o) => (o.id = uid("o"))); S.splice(i + 1, 0, c); sel = c.id; touch(true); }
     else if (d.qa === "sdel") {
-      if (!confirm("Apagar esta etapa?")) return;
+      if (!await ask("Apagar esta etapa?")) return;
       S.splice(i, 1);
       for (const x of S) { if (x.next === s.id) x.next = ""; for (const o of x.options || []) if (o.next === s.id) o.next = ""; }
       sel = (S[Math.min(i, S.length - 1)] || {}).id || ""; touch(true);

@@ -33,6 +33,25 @@
     t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
     clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = "toast"), 2600);
   }
+  // Confirmações dentro da página. As janelas nativas (confirm/prompt) podem ser bloqueadas pelo navegador
+  // («não deixar esta página criar mais caixas de diálogo») ou por extensões, e aí os botões deixavam de fazer nada.
+  function ask(msg, o = {}) {
+    return new Promise((done) => {
+      const danger = o.danger ?? /^(apagar|remover|cancelar|terminar|recus)/i.test(msg);
+      const bg = document.createElement("div");
+      bg.className = "modal-bg ask-bg";
+      bg.innerHTML = `<div class="modal ask" role="alertdialog" aria-modal="true" aria-labelledby="askT"><div class="ask-b"><p id="askT">${esc(msg)}</p>${o.input ? `<textarea class="in" id="askIn" rows="2" maxlength="300" placeholder="${esc(o.placeholder || "")}"></textarea>` : ""}</div>
+        <div class="ask-f"><button type="button" class="btn" data-no>${esc(o.no || "Voltar")}</button><button type="button" class="btn ${danger ? "danger" : "gold"}" data-yes>${esc(o.yes || (danger ? "Sim, continuar" : "Confirmar"))}</button></div></div>`;
+      const end = (v) => { bg.remove(); removeEventListener("keydown", key, true); done(v); };
+      const yes = () => end(o.input ? bg.querySelector("#askIn").value.trim() : true), no = () => end(o.input ? null : false);
+      const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); no(); } else if (e.key === "Enter" && !(e.target.tagName === "TEXTAREA" && e.shiftKey)) { e.preventDefault(); yes(); } };
+      bg.addEventListener("click", (e) => { if (e.target === bg || e.target.closest("[data-no]")) no(); else if (e.target.closest("[data-yes]")) yes(); });
+      addEventListener("keydown", key, true);
+      document.body.appendChild(bg);
+      (bg.querySelector("#askIn") || bg.querySelector("[data-yes]")).focus();
+    });
+  }
+  const askText = (msg, placeholder) => ask(msg, { input: true, placeholder, danger: false });
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); } catch (_) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
     toast("Copiado");
@@ -874,8 +893,8 @@
       const b = e.target.closest("[data-status]");
       if (!b) return;
       const to = b.dataset.status;
-      const msg = { paid: `Confirmar que recebeste ${kz(o.total)} de ${o.customer_name}? O cliente recebe o acesso por e-mail.`, cancelled: "Cancelar este pedido?", pending: "Voltar a pôr este pedido como 'Aguarda pagamento'?", refunded: `Marcar como reembolsada? Os ${kz(o.total - o.fee - o.commission)} saem do saldo do produtor.` }[to];
-      if (msg && !confirm(msg)) return;
+      const msg = { paid: `Confirmar que recebeste ${kz(o.total)} de ${o.customer_name}? O cliente recebe o acesso por e-mail e WhatsApp.`, cancelled: "Cancelar este pedido?", pending: "Voltar a pôr este pedido como 'Aguarda pagamento'?", refunded: `Marcar como reembolsada? Os ${kz(o.total - o.fee - o.commission)} saem do saldo do produtor.` }[to];
+      if (msg && !await ask(msg)) return;
       b.disabled = true;
       try {
         await api("order_status", { id: o.id, status: to });
@@ -1424,7 +1443,7 @@
     if (t) { t.disabled = true; t.textContent = "A testar…"; try { const r = await api("integration_test", { id: Number(t.dataset.intTest) }); toast(r.status, /erro/.test(r.status)); } catch (x) { toast(x.message, true); } route(); return; }
     const ed = e.target.closest("[data-int-edit]"); if (ed) { const it = (cache.ints || []).find((x) => x.id === Number(ed.dataset.intEdit)); return it && intModal(it.kind, it); }
     const d = e.target.closest('[data-act="intDel"]');
-    if (d) { if (!confirm("Apagar esta integração? Os envios param logo.")) return; await api("integration_delete", { id: Number(d.dataset.id) }); document.querySelector(".modal-bg") && document.querySelector(".modal-bg").remove(); toast("Integração apagada"); route(); }
+    if (d) { if (!await ask("Apagar esta integração? Os envios param logo.")) return; await api("integration_delete", { id: Number(d.dataset.id) }); document.querySelector(".modal-bg") && document.querySelector(".modal-bg").remove(); toast("Integração apagada"); route(); }
   });
   async function pageTracking() {
     const [prods, st, log] = await Promise.all([api("products"), api("settings"), api("capi_log")]);
@@ -1732,7 +1751,7 @@
       }
       else if (d.ctoggle) {
         const on = d.st === "ACTIVE", to = on ? "PAUSED" : "ACTIVE", row = camp.data.rows.find((x) => x.id === d.ctoggle);
-        if (!confirm(`${on ? "Pausar" : "Ativar"} "${row ? row.name : d.ctoggle}" na Meta?${on ? "" : " Volta a gastar orçamento."}`)) return;
+        if (!await ask(`${on ? "Pausar" : "Ativar"} "${row ? row.name : d.ctoggle}" na Meta?${on ? "" : " Volta a gastar orçamento."}`)) return;
         t.disabled = true;
         await api("campaign_status", { id: d.ctoggle, status: to });
         if (row) row.status = to;
@@ -2066,7 +2085,7 @@
     bg.addEventListener("click", async (e) => {
       if (e.target === bg || e.target.closest('[data-act="close"]')) return bg.remove();
       const g = e.target.closest("[data-grant-del]");
-      if (g && confirm("Remover este acesso?")) { await api("grant_del", { id: Number(g.dataset.grantDel) }); bg.remove(); studentsSheet(pid); }
+      if (g && await ask("Remover este acesso?")) { await api("grant_del", { id: Number(g.dataset.grantDel) }); bg.remove(); studentsSheet(pid); }
     });
     bg.querySelector("#grantForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2360,21 +2379,21 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
       else if (d.cmod) moduleModal(findMod(d.cmod));
       else if (d.clesAdd) lessonModal({}, Number(d.clesAdd));
       else if (d.cles) lessonModal(findLes(d.cles), Number(d.mod));
-      else if (d.act === "modDel") { if (confirm("Apagar este módulo e todas as aulas dele?")) { document.querySelector(".modal-bg").remove(); await courseCall("module_del", { id: Number(d.id) }); toast("Módulo apagado"); } }
-      else if (d.act === "lesDel") { if (confirm("Apagar esta aula?")) { document.querySelector(".modal-bg").remove(); await courseCall("lesson_del", { id: Number(d.id) }); toast("Aula apagada"); } }
+      else if (d.act === "modDel") { if (await ask("Apagar este módulo e todas as aulas dele?")) { document.querySelector(".modal-bg").remove(); await courseCall("module_del", { id: Number(d.id) }); toast("Módulo apagado"); } }
+      else if (d.act === "lesDel") { if (await ask("Apagar esta aula?")) { document.querySelector(".modal-bg").remove(); await courseCall("lesson_del", { id: Number(d.id) }); toast("Aula apagada"); } }
       else if (d.cmove) { const [kind, id, dir] = d.cmove.split(":"); t.disabled = true; await courseCall("move", { kind, id: Number(id), dir }); }
       else if (d.act === "courseEdit") courseModal();
       else if (d.act === "students") studentsSheet(Number(d.pid));
       else if (d.act === "newCoupon") couponModal();
       else if (d.coupon) couponModal(cache.coupons.find((c) => c.id === Number(d.coupon)));
-      else if (d.act === "delCoupon") { if (confirm("Apagar este cupão?")) { document.querySelector(".modal-bg").remove(); await api("coupon_delete", { id: Number(d.id) }); toast("Cupão apagado"); route(); } }
+      else if (d.act === "delCoupon") { if (await ask("Apagar este cupão?")) { document.querySelector(".modal-bg").remove(); await api("coupon_delete", { id: Number(d.id) }); toast("Cupão apagado"); route(); } }
       else if (d.act === "withdraw") withdrawModal();
       else if (d.openOrder) openOrder(d.openOrder);
       else if (d.prodApprove) { await api("plat_producer_save", { id: Number(d.prodApprove), status: "active", fee_pct: (cache.platProducers.producers.find((x) => x.id === Number(d.prodApprove)) || {}).fee_pct }); toast("Produtor aprovado"); route(); }
       else if (d.prodEdit) producerModal(cache.platProducers.producers.find((x) => x.id === Number(d.prodEdit)));
       else if (d.wd) {
         const [id, st] = d.wd.split(":");
-        const note = st === "paid" ? prompt("Confirmas que já transferiste? Podes escrever uma nota (ex.: n.º da transferência):", "") : prompt("Motivo da recusa (o valor volta ao saldo):", "");
+        const note = st === "paid" ? await askText("Confirmas que já transferiste este levantamento? Podes escrever uma nota (ex.: n.º da transferência).", "Nota (opcional)") : await askText("Recusar este levantamento? Escreve o motivo: o valor volta ao saldo do produtor.", "Motivo da recusa");
         if (note === null) return;
         await api("plat_withdrawal_status", { id: Number(id), status: st, note });
         toast(st === "paid" ? "Levantamento marcado como pago" : "Levantamento recusado"); route();
@@ -2383,7 +2402,7 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
     } catch (x) { toast(x.message, true); if (t.disabled !== undefined) t.disabled = false; }
   });
 
-  const quizPages = window.MidasQuizBuilder({ api, esc, kz, ic, toast, view, top, modal, uploadImage, imgPick });
+  const quizPages = window.MidasQuizBuilder({ api, esc, kz, ic, toast, ask, view, top, modal, uploadImage, imgPick });
 
   async function refreshMe() { try { ME = await api("me"); paintNav(); } catch (_) {} }
   async function boot() {
@@ -2548,13 +2567,13 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
       else if (d.act === "dupProduct") { const r = await api("product_duplicate", { id: Number(d.id) }); cache.products = null; toast("Produto duplicado. Está inativo até o reveres."); location.hash = "#/produtos/" + r.id; }
       else if (d.act === "reload") { cache = {}; route(); }
       else if (d.editProduct) location.hash = "#/produtos/" + d.editProduct;
-      else if (d.act === "delProduct") { if (confirm("Apagar este produto? Se já tiver vendas, fica apenas inativo.")) { const mb = document.querySelector(".modal-bg"); if (mb) mb.remove(); const r = await api("product_delete", { id: Number(d.id) }); cache.products = null; toast(r.archived ? "Produto desativado (tem vendas)" : "Produto apagado"); location.hash = "#/produtos"; route(); } }
+      else if (d.act === "delProduct") { if (await ask("Apagar este produto? Se já tiver vendas, fica apenas inativo.")) { const mb = document.querySelector(".modal-bg"); if (mb) mb.remove(); const r = await api("product_delete", { id: Number(d.id) }); cache.products = null; toast(r.archived ? "Produto desativado (tem vendas)" : "Produto apagado"); location.hash = "#/produtos"; route(); } }
       else if (d.act === "newCheckout") { if (!(cache.products || []).length) return toast("Cria um produto primeiro.", true); checkoutModal(); }
       else if (d.editCheckout) checkoutModal((cache.checkouts || []).find((c) => c.id === Number(d.editCheckout)));
-      else if (d.act === "delCheckout") { if (confirm("Apagar este checkout? O link deixa de funcionar.")) { document.querySelector(".modal-bg").remove(); await api("checkout_delete", { id: Number(d.id) }); toast("Checkout apagado"); route(); } }
+      else if (d.act === "delCheckout") { if (await ask("Apagar este checkout? O link deixa de funcionar.")) { document.querySelector(".modal-bg").remove(); await api("checkout_delete", { id: Number(d.id) }); toast("Checkout apagado"); route(); } }
       else if (d.act === "newHook") hookModal();
       else if (d.editHook) hookModal(cache.hooks.hooks.find((h) => h.id === Number(d.editHook)));
-      else if (d.delHook) { if (confirm("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
+      else if (d.delHook) { if (await ask("Apagar este webhook?")) { await api("webhook_delete", { id: Number(d.delHook) }); toast("Webhook apagado"); route(); } }
       else if (d.testHook) { t.disabled = true; const r = await api("webhook_test", { id: Number(d.testHook) }); toast("Resposta: " + r.status); route(); }
       else if (d.act === "metaTest") { t.disabled = true; const out = document.getElementById("metaTestOut"); out.textContent = "A testar…"; const r = await api("meta_test", {}); out.innerHTML = `${esc(r.capi)}<br>${esc(r.ads)}`; t.disabled = false; }
       else if (d.dl) { await downloadPlaque(d.dl); }
@@ -2563,11 +2582,11 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
         try { await api("password_change", { current: document.getElementById("pwCur").value, password: document.getElementById("pwNew").value }); toast("Palavra-passe alterada"); pageSettings(); }
         catch (x) { toast(x.message, true); }
       }
-      else if (d.act === "logoutAll") { if (confirm("Terminar a sessão em todos os dispositivos? Continuas com a sessão aberta neste.")) { await api("logout_all", {}); toast("Sessões terminadas nos outros dispositivos"); } }
+      else if (d.act === "logoutAll") { if (await ask("Terminar a sessão em todos os dispositivos? Continuas com a sessão aberta neste.")) { await api("logout_all", {}); toast("Sessões terminadas nos outros dispositivos"); } }
       else if (d.affApprove) { const a = cache.affiliates.affiliates.find((x) => x.id === Number(d.affApprove)); await api("affiliate_save", { ...a, status: "active" }); toast("Afiliado aprovado. Envia-lhe o painel pelo WhatsApp."); pageAffiliates(); }
-      else if (d.affPay) { if (confirm("Confirmas que já pagaste estas comissões ao afiliado?")) { const r = await api("affiliate_payout", { id: Number(d.affPay) }); toast(`${kz(r.total)} marcados como pagos`); pageAffiliates(); } }
+      else if (d.affPay) { if (await ask("Confirmas que já pagaste estas comissões ao afiliado?")) { const r = await api("affiliate_payout", { id: Number(d.affPay) }); toast(`${kz(r.total)} marcados como pagos`); pageAffiliates(); } }
       else if (d.affEdit) affiliateModal(cache.affiliates.affiliates.find((x) => x.id === Number(d.affEdit)));
-      else if (d.affDel) { if (confirm("Apagar este afiliado? As vendas dele ficam sem afiliado.")) { document.querySelector(".modal-bg").remove(); await api("affiliate_delete", { id: Number(d.affDel) }); toast("Afiliado apagado"); pageAffiliates(); } }
+      else if (d.affDel) { if (await ask("Apagar este afiliado? As vendas dele ficam sem afiliado.")) { document.querySelector(".modal-bg").remove(); await api("affiliate_delete", { id: Number(d.affDel) }); toast("Afiliado apagado"); pageAffiliates(); } }
       else if (d.bumpToggle) {
         const [cid, idx, to] = d.bumpToggle.split(":").map(Number);
         t.disabled = true;
