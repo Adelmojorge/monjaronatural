@@ -58,7 +58,7 @@
   };
   function md(src) {
     var lines = String(src || "").split("\n"), out = [], list = null;
-    function inline(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>"); }
+    function inline(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>").replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a class="btn green" href="$2" target="_blank" rel="noopener" style="margin:6px 0">$1</a>'); }
     function close() { if (list) { out.push("</" + list + ">"); list = null; } }
     lines.forEach(function (l) {
       var m;
@@ -75,7 +75,7 @@
   function thumb(l, mod) { return mod.banner_url || mod.cover_url || "/membros/img/hero.jpg"; }
   function allLessons() {
     var arr = [];
-    (S.data ? S.data.modules : []).forEach(function (m) { m.lessons.forEach(function (l) { arr.push({ l: l, m: m }); }); });
+    (S.data ? S.data.modules : []).forEach(function (m) { if (m.locked) return; m.lessons.forEach(function (l) { arr.push({ l: l, m: m }); }); });
     return arr;
   }
   function findLesson(id) { var r = null; allLessons().forEach(function (x) { if (x.l.id === id) r = x; }); return r; }
@@ -284,7 +284,7 @@
       (S.edit ? '<button class="edit" data-act="edit-lesson" data-id="' + l.id + '">✎ Editar</button>' : "") + "</div>";
   }
   function posterCard(m, n) {
-    return '<div class="poster" data-go="#/modulo/' + m.id + '">' + (n ? '<span class="big">' + n + "</span>" : "") +
+    return '<div class="poster' + (m.locked ? " locked" : "") + '" data-go="#/modulo/' + m.id + '">' + (m.locked ? '<span class="lockb">🔒 ' + (m.unlock_price ? kz(m.unlock_price) : "Extra") + "</span>" : "") + (n ? '<span class="big">' + n + "</span>" : "") +
       '<img loading="lazy" src="' + esc(m.cover_url || "/membros/img/hero.jpg") + '" alt="' + esc(m.title) + '"><div class="pp"><i style="width:' + modProg(m) + '%"></i></div>' +
       (S.edit ? '<button class="edit" data-act="edit-module" data-id="' + m.id + '">✎</button>' : "") + "</div>";
   }
@@ -303,13 +303,13 @@
     var html = '<div class="page"><div class="mhead" style="background-image:url(\'' + esc(m.banner_url || m.cover_url) + '\')"><div class="in">' +
       '<div class="mono g" style="font-size:12px;letter-spacing:.18em">' + esc(modTag(m)) + " · " + m.lessons.length + " AULAS · " + modProg(m) + "% CONCLUÍDO</div>" +
       "<h1>" + esc(m.title) + "</h1><p>" + esc(m.subtitle) + "</p>" +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap">' + (first ? '<a class="btn white" href="#/aula/' + first.id + '">' + I.play + " Ver aula</a>" : "") +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap">' + (m.locked ? '<a class="btn green" href="' + esc(m.unlock_url) + '" target="_blank" rel="noopener">🔓 Desbloquear' + (m.unlock_price ? " por " + kz(m.unlock_price) : "") + "</a>" : first ? '<a class="btn white" href="#/aula/' + first.id + '">' + I.play + " Ver aula</a>" : "") +
       (S.edit ? '<button class="btn sm" style="background:var(--gold);color:#1b1306" data-act="edit-module" data-id="' + m.id + '">✎ Editar módulo</button><button class="btn sm ghost" data-act="new-lesson" data-mod="' + m.id + '">+ Nova aula</button>' : "") +
       '</div></div></div><div class="eps">' +
       m.lessons.map(function (l, i) {
-        return '<div class="ep" data-go="#/aula/' + l.id + '"><div class="n">' + (i + 1) + '</div><div class="t" style="background-image:url(\'' + esc(thumb(l, m)) + '\')"><div class="pbar"><i style="width:' + (l.done ? 100 : 0) + '%"></i></div></div>' +
+        return '<div class="ep"' + (m.locked ? "" : ' data-go="#/aula/' + l.id + '"') + '><div class="n">' + (i + 1) + '</div><div class="t" style="background-image:url(\'' + esc(thumb(l, m)) + '\')"><div class="pbar"><i style="width:' + (l.done ? 100 : 0) + '%"></i></div></div>' +
           "<div><h3>" + esc(shortTitle(l.title)) + "</h3><p>" + esc(firstLine(l.body)) + "</p></div>" +
-          '<div class="r">' + (S.edit ? edMini("lesson", l.id) : l.done ? '<span class="pill g">Concluída</span>' : !l.has_video ? '<span class="pill">Vídeo em breve</span>' : esc(l.duration || "")) + "</div></div>";
+          '<div class="r">' + (m.locked && !S.edit ? '<span class="pill">🔒 Bloqueado</span>' : S.edit ? edMini("lesson", l.id) : l.done ? '<span class="pill g">Concluída</span>' : !l.has_video ? '<span class="pill">Vídeo em breve</span>' : esc(l.duration || "")) + "</div></div>";
       }).join("") + "</div></div>" + footer();
     mount(html, "mods");
   }
@@ -326,9 +326,9 @@
     var prev = all[idx - 1], next = all[idx + 1];
     var player = l.youtube_id
       ? playerHtml(m)
-      : '<div class="nov">' + LOGO.replace('width="26" height="26"', 'width="54" height="54"') + "<b>O vídeo desta aula chega em breve</b><span>Enquanto isso, lê o resumo e faz a tarefa da aula aqui em baixo.</span></div>";
+      : m.product_id ? '<div class="nov"><div style="font-size:46px">📄</div><b>Material para descarregar</b><span>Usa o botão aqui em baixo para abrir o PDF.</span></div>' : '<div class="nov">' + LOGO.replace('width="26" height="26"', 'width="54" height="54"') + "<b>O vídeo desta aula chega em breve</b><span>Enquanto isso, lê o resumo e faz a tarefa da aula aqui em baixo.</span></div>";
     var list = m.lessons.map(function (y, i) {
-      return '<a class="it ' + (y.id === id ? "on" : "") + '" href="#/aula/' + y.id + '"><span class="dot ' + (y.done ? "ok" : "") + '">' + (y.done ? I.check : i + 1) + "</span><span>" + esc(shortTitle(y.title)) + "</span>" + (y.has_video ? "" : "<em>em breve</em>") + "</a>";
+      return '<a class="it ' + (y.id === id ? "on" : "") + '" href="#/aula/' + y.id + '"><span class="dot ' + (y.done ? "ok" : "") + '">' + (y.done ? I.check : i + 1) + "</span><span>" + esc(shortTitle(y.title)) + "</span>" + (y.has_video || m.product_id ? "" : "<em>em breve</em>") + "</a>";
     }).join("");
     var html = '<div class="lesson"><div class="main-col">' + '<div class="player">' + player + "</div>" +
       '<div class="lbar"><div><div class="crumb">' + esc(m.title) + "</div><h1>" + esc(shortTitle(l.title)) + "</h1></div>" +

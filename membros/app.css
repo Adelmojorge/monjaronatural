@@ -361,3 +361,7 @@ footer.foot a{color:#a9b8b1;text-decoration:underline}
 .ask-r .btn.red{background:#C0392B;color:#fff}
 .ask-d p{margin:0 0 16px;font-weight:600;line-height:1.5}
 .ask-r{display:flex;gap:10px;justify-content:flex-end}
+
+/* módulos extra pagos (bloqueados) */
+.poster .lockb{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:rgba(4,8,6,.85);border:1px solid rgba(233,185,73,.6);color:#f1d58a;font-weight:800;font-size:13px;border-radius:999px;padding:7px 12px;white-space:nowrap}
+.ep:not([data-go]){cursor:default;opacity:.75}
