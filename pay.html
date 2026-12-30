@@ -12,9 +12,10 @@
   <meta property="og:url" content="https://usemidaspay.online/">
   <meta property="og:image" content="https://usemidaspay.online/midas/icon-512.png">
   <link rel="icon" type="image/png" href="/midas/favicon.png">
-  <link rel="preload" href="/midas/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/midas/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/midas/pub.css?v=2">
   <link rel="stylesheet" href="/midas/pay-ouro.css?v=4">
+  <link rel="stylesheet" href="/midas/pay-produto.css?v=1">
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +23,7 @@
       <a class="logo" href="/" aria-label="MidasPay"><img src="/midas/logo-dark.svg" alt="MidasPay" width="97" height="30"></a>
       <nav>
         <a class="l hide-m" href="#como">Como funciona</a>
-        <a class="l hide-m" href="#quiz">Quiz</a>
+        <a class="l hide-m" href="#painel">Painel</a>
         <a class="l hide-m" href="#taxas">Taxas</a>
         <a class="l hide-m" href="/mercado">Mercado</a>
         <a class="l hide-m" href="/aluno">Sou aluno</a>
@@ -32,62 +33,100 @@
     </div>
   </header>
 
-  <section class="hero2">
-    <div class="fog f1"></div><div class="fog f2"></div>
-    <div class="wrap">
-      <h1 class="t">Tudo o que <span class="g">tocas</span><br>vira <span class="g">venda</span></h1>
-      <div class="stage">
-        <p class="cap l">Do zero à primeira venda: checkout, área de membros e afiliados.</p>
-        <div class="orb" aria-hidden="true">
-          <img src="/midas/hand.webp" alt="" width="420" height="799">
-          <span class="coin c1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M14.6 9.3c-.5-.9-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9s1.1 1.6 2.6 2 2.6.9 2.6 2-1.1 1.9-2.6 1.9c-1.2 0-2.3-.5-2.7-1.4M12 6.3v1.7M12 16v1.7" fill="none" stroke="#3A2500" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="coin c2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M14.6 9.3c-.5-.9-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9s1.1 1.6 2.6 2 2.6.9 2.6 2-1.1 1.9-2.6 1.9c-1.2 0-2.3-.5-2.7-1.4M12 6.3v1.7M12 16v1.7" fill="none" stroke="#3A2500" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="coin c3"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M14.6 9.3c-.5-.9-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9s1.1 1.6 2.6 2 2.6.9 2.6 2-1.1 1.9-2.6 1.9c-1.2 0-2.3-.5-2.7-1.4M12 6.3v1.7M12 16v1.7" fill="none" stroke="#3A2500" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="coin c4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M14.6 9.3c-.5-.9-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9s1.1 1.6 2.6 2 2.6.9 2.6 2-1.1 1.9-2.6 1.9c-1.2 0-2.3-.5-2.7-1.4M12 6.3v1.7M12 16v1.7" fill="none" stroke="#3A2500" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="coin c5"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M14.6 9.3c-.5-.9-1.5-1.3-2.6-1.3-1.5 0-2.6.8-2.6 1.9s1.1 1.6 2.6 2 2.6.9 2.6 2-1.1 1.9-2.6 1.9c-1.2 0-2.3-.5-2.7-1.4M12 6.3v1.7M12 16v1.7" fill="none" stroke="#3A2500" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-        </div>
-        <p class="cap r">Pagamentos em Kwanzas, com o toque de Midas.</p>
+  <section class="hp">
+    <div class="wrap hp-top">
+      <div class="hp-txt">
+        <h1 class="t">Tudo o que <span class="g">tocas</span><br>vira <span class="g">venda</span></h1>
+        <p class="lead">Vende cursos, e-books e mentorias em Kwanzas. O cliente paga por Multicaixa, recebe o acesso no e‑mail e tu levantas para o teu IBAN.</p>
+        <div class="hp-cta"><a class="btn gold lg" href="/midas?criar=1">Começar a vender grátis</a><a class="btn lg" href="#painel">Ver por dentro</a></div>
+        <div class="trust"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sem mensalidade</span><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><em><span id="feeHero">8%</span> só quando vendes</em></span><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Multicaixa Express e ATM</span></div>
       </div>
-      <a class="btn gold" href="/midas?criar=1">Começar a vender grátis</a>
-      <div class="trust">
-        <span><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>Sem mensalidade</span>
-        <span><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>Produto online em 5 minutos</span>
-        <span><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>Multicaixa Express</span>
-      </div>
+      <div class="hp-hand" aria-hidden="true"><img src="/midas/hand.webp" alt="" width="420" height="799"></div>
     </div>
+    <div class="wrap hp-stage">
+      <picture class="screen"><source media="(max-width:760px)" srcset="/midas/home/m-painel.webp" width="720" height="1403"><img src="/midas/home/d-painel.webp" width="1760" height="1100" alt="Painel da MidasPay com a faturação de 30 dias, o saldo disponível e as últimas vendas" fetchpriority="high"></picture>
+      <p class="demo">Ecrãs reais da MidasPay, com dados de exemplo.</p>
+    </div>
+  </section>
+
+  <section class="links" aria-label="Integrações">
+    <div class="wrap"><span>Funciona com</span><b>Multicaixa Express</b><b>Pixel da Meta</b><b>TikTok</b><b>Google</b><b>Utmify</b><b>Webhooks</b></div>
   </section>
 
   <section class="block" id="como">
     <div class="wrap">
-      <h2 class="h2 center">Três passos até à primeira venda</h2>
-      <p class="sub center">Sem programador, sem site, sem complicação. A MidasPay trata do checkout, do pagamento e da entrega.</p>
-      <div class="steps3">
-        <div class="step"><b>Cria o produto</b><p>Nome, preço e tipo: curso, e-book, mentoria ou evento. O teu checkout fica pronto na hora.</p></div>
-        <div class="step"><b>Sobe o conteúdo</b><p>Organiza módulos e aulas com vídeos do YouTube, Vimeo ou Panda. Ou envia um link de acesso.</p></div>
-        <div class="step"><b>Partilha e recebe</b><p>Põe o link no Instagram, no WhatsApp e nos anúncios. Cada venda cai no teu saldo e levantas para o IBAN.</p></div>
-      </div>
-      <div class="cta-row"><a class="btn gold" href="/midas?criar=1">Criar conta grátis</a></div>
+      <h2 class="h2">Três passos até à primeira venda</h2>
+      <p class="sub">Não precisas de site nem de programador.</p>
+      <ol class="flow">
+        <li><div class="vig" aria-hidden="true"><small>Produto</small><strong>Fotografia com telemóvel</strong><div class="chips"><i class="on">Curso</i><i>E-book</i><i>Mentoria</i></div><div class="kv"><span>Preço</span><b>15.000 Kz</b></div></div>
+          <h3>Cria o produto</h3><p>Dás o nome, o preço e o tipo. O checkout fica pronto na hora.</p></li>
+        <li><div class="vig" aria-hidden="true"><small>Módulo 1</small><div class="les"><i></i>Boas-vindas<em>08:00</em></div><div class="les"><i></i>Enquadrar<em>12:30</em></div><div class="les"><i></i>O primeiro exercício<em>06:45</em></div></div>
+          <h3>Sobe o conteúdo</h3><p>Organizas módulos e aulas com vídeos do YouTube, Vimeo ou Panda. Também podes entregar só um link.</p></li>
+        <li><div class="vig" aria-hidden="true"><small>Link do checkout</small><div class="lnk">usemidaspay.online/c/<b>fotografia</b></div><div class="sale"><span><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>Venda paga</b><small>Fotografia com telemóvel</small></div><strong>+15.000 Kz</strong></div></div>
+          <h3>Partilha e recebe</h3><p>Pões o link no Instagram, no WhatsApp e nos anúncios. Cada venda paga entra no teu saldo.</p></li>
+      </ol>
     </div>
   </section>
 
-  <section class="block">
+  <section class="paper" id="checkout">
+    <div class="wrap ck">
+      <div class="ck-txt">
+        <h2 class="h2">Pagar em Kwanzas, sem complicar</h2>
+        <p class="sub">O cliente preenche três campos, recebe a referência e paga no Multicaixa Express ou no ATM. O acesso segue para o e‑mail dele.</p>
+        <ul class="pts">
+          <li><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4zM4 11h16"/></svg><div><b>Referência Multicaixa</b><p>Com os dados prontos a copiar e sem pedir cartão.</p></div></li>
+          <li><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><div><b>Order bump</b><p>O cliente junta outro produto com um toque, antes de pagar.</p></div></li>
+          <li><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17l6-6 4 4 5-7M15 8h5v5"/></svg><div><b>Segunda oferta depois da compra</b><p>Mostras um upsell. Se a pessoa recusar, podes mostrar uma oferta mais leve.</p></div></li>
+          <li><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6zM14 6v12"/></svg><div><b>Cupões e garantia à vista</b><p>Crias descontos com limite de usos e mostras os dias de garantia.</p></div></li>
+        </ul>
+      </div>
+      <div class="phone"><img src="/midas/home/checkout.webp" width="720" height="1809" loading="lazy" alt="Checkout da MidasPay no telemóvel, com order bump e botão para gerar a referência Multicaixa"></div>
+    </div>
+  </section>
+
+  <section class="block" id="painel">
     <div class="wrap">
-      <h2 class="h2 center">Tudo o que precisas para vender. Num só sítio.</h2>
-      <p class="sub center">As ferramentas das grandes plataformas, pensadas para quem vende em Angola.</p>
-      <div class="feats">
-        <div class="feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM1 2v2h2l3.6 7.6L5.2 14A2 2 0 0 0 7 17h12v-2H7.4a.3.3 0 0 1-.2-.4L8.1 13h7.5a2 2 0 0 0 1.7-1l3.6-6.5A1 1 0 0 0 20 4H5.2l-.9-2H1zm16 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></span><b>Checkout que converte</b><p>Multicaixa Express ou ATM, rápido no telemóvel, com order bump, cupões e garantia visível.</p></div>
-        <div class="feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18v12zM10 7.5v7l6-3.5-6-3.5z"/></svg></span><b>Área de membros</b><p>Os teus alunos entram com o e-mail da compra e veem as aulas, com progresso guardado.</p></div>
-        <div class="feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg></span><b>Afiliados e mercado</b><p>Abre o teu produto no Mercado MidasPay e deixa que outros vendam por ti, com comissão automática.</p></div>
-        <div class="feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4-6 6z"/></svg></span><b>Pagamento confirmado por nós</b><p>Verificamos cada pagamento e o acesso segue sozinho por e-mail.</p></div>
-        <div class="feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M3 13h2v8H3v-8zm4-6h2v14H7V7zm4 3h2v11h-2V10zm4-7h2v18h-2V3zm4 9h2v9h-2v-9z"/></svg></span><b>Pixel e campanhas</b><p>Pixel da Meta, API de Conversões, TikTok e Google. Vês que anúncio trouxe cada venda.</p></div>
-        <div class="feat"><span class="fi"><svg viewBox="0 0 24 24"><path d="M21 7.3V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2.3A2 2 0 0 0 22 15V9a2 2 0 0 0-1-1.7zM20 9v6h-7V9h7z"/></svg></span><b>Financeiro claro</b><p>Vês o bruto, a taxa e o líquido de cada venda. Levantas o saldo para o teu IBAN quando quiseres.</p></div>
+      <h2 class="h2">Sabes sempre quanto entrou e de onde veio</h2>
+      <p class="sub">Escolhe uma área e vê como é por dentro.</p>
+      <div class="tour">
+        <div class="tabs" role="tablist" aria-label="Áreas do painel">
+          <button role="tab" id="tab-vendas" data-tour="vendas" aria-controls="tourPanel" aria-selected="true"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6"/></svg>Vendas</button>
+          <button role="tab" id="tab-recuperacao" data-tour="recuperacao" aria-controls="tourPanel" aria-selected="false" tabindex="-1"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/></svg>Recuperação</button>
+          <button role="tab" id="tab-campanhas" data-tour="campanhas" aria-controls="tourPanel" aria-selected="false" tabindex="-1"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Campanhas</button>
+          <button role="tab" id="tab-financeiro" data-tour="financeiro" aria-controls="tourPanel" aria-selected="false" tabindex="-1"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l11-3v3M15 13h5"/></svg>Financeiro</button>
+        </div>
+        <div class="tour-v" id="tourPanel" role="tabpanel" aria-labelledby="tab-vendas" tabindex="0">
+          <p id="tourTxt">Vês quem comprou, o quê e em que estado está cada pagamento. Procuras por nome, telefone ou n.º do pedido.</p>
+          <picture class="screen"><source id="tourM" media="(max-width:760px)" srcset="/midas/home/m-vendas.webp" width="720" height="1403"><img id="tourD" src="/midas/home/d-vendas.webp" width="1760" height="1100" loading="lazy" alt="Lista de vendas na MidasPay"></picture>
+        </div>
       </div>
-      <div class="cta-row"><a class="btn gold" href="/midas?criar=1">Começar a vender</a></div>
     </div>
   </section>
 
-  <section class="block" id="quiz">
-    <div class="wrap qsec">
-      <div><h2 class="h2">Um quiz que leva cada pessoa à oferta certa</h2>
-        <p class="sub">Cria perguntas, recolhe o WhatsApp e mostra o produto que serve para cada resposta. Vês onde as pessoas param e quem clicou na oferta.</p>
-        <a class="btn gold" href="/midas?criar=1">Criar o meu quiz</a></div>
-      <img src="/midas/home/editor.webp?v=2" width="1236" height="774" loading="lazy" alt="Construtor de quiz da MidasPay, com as etapas à esquerda, a pergunta ao centro e a pré-visualização à direita">
+  <section class="block" id="crescer">
+    <div class="wrap">
+      <h2 class="h2">Depois da venda, a MidasPay continua a trabalhar</h2>
+      <div class="bento">
+        <article class="b-mem"><div><h3>Área de membros incluída</h3><p>Os teus alunos entram com o e‑mail da compra, veem as aulas e continuam onde pararam. Não pagas outra plataforma para isso.</p></div><div class="phone sm"><img src="/midas/home/aluno.webp" width="720" height="1403" loading="lazy" alt="Área do aluno no telemóvel, com o progresso do curso"></div></article>
+        <article class="b-aff"><h3>Afiliados que vendem por ti</h3><p>Abres o produto no Mercado MidasPay, defines a comissão e aprovas quem pode vender. A comissão sai sozinha de cada venda.</p>
+          <div class="split" aria-hidden="true"><div><span>Venda</span><b>15.000 Kz</b></div><div><span>Afiliado, 30%</span><b>4.500 Kz</b></div></div><a href="/mercado">Ver o Mercado</a></article>
+        <article class="b-quiz" id="quiz"><div><h3>Um quiz que leva cada pessoa à oferta certa</h3><p>Fazes perguntas, recolhes o WhatsApp e mostras o produto que serve para cada resposta. Vês onde as pessoas param.</p></div>
+          <img src="/midas/home/editor.webp?v=2" width="1236" height="774" loading="lazy" alt="Construtor de quiz da MidasPay"></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block jr" id="jornada">
+    <div class="wrap">
+      <h2 class="h2 center">Cada marco tem a sua placa</h2>
+      <p class="sub center">Dos primeiros 100 mil aos 25 milhões de Kwanzas. Desbloqueias a placa digital com o nome do teu negócio e guardas a imagem para partilhar.</p>
+    </div>
+    <div class="plq" tabindex="0" role="group" aria-label="Placas da Jornada de Midas">
+      <img src="/midas/home/placa-1.webp" width="480" height="640" loading="lazy" alt="A Pulseira de Ouro, 100 mil Kz">
+      <img src="/midas/home/placa-2.webp" width="480" height="640" loading="lazy" alt="A Placa do Primeiro Milhão, 1 milhão Kz">
+      <img src="/midas/home/placa-3.webp" width="480" height="640" loading="lazy" alt="O Ramo de Carvalho Dourado, 5 milhões Kz">
+      <img src="/midas/home/placa-4.webp" width="480" height="640" loading="lazy" alt="A Coroa da Frígia, 10 milhões Kz">
+      <img src="/midas/home/placa-5.webp" width="480" height="640" loading="lazy" alt="As Areias do Pactolo, 25 milhões Kz">
     </div>
   </section>
 
@@ -95,8 +134,8 @@
     <div class="wrap">
       <div class="pricing">
         <div class="price-card">
-          <span class="kicker">Taxa única</span>
-          <div style="margin-top:18px"><span class="big foil" id="fee">8%</span></div>
+          <h2 class="price-h">Uma taxa por venda. Mais nada.</h2>
+          <div><span class="big foil" id="fee">8%</span></div>
           <p style="color:#C9BDA3;margin:8px 0 0" id="feeTxt">por venda aprovada. Só pagas quando vendes.</p>
           <ul>
             <li><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>Sem mensalidade nem custo de adesão</li>
@@ -112,9 +151,10 @@
           <input id="pr" type="range" min="1000" max="200000" step="500" value="15000">
           <label for="qt" style="margin-top:16px">Vendas por mês: <span id="qtv">40</span></label>
           <input id="qt" type="range" min="1" max="500" step="1" value="40">
+          <div class="tk"><div><span>Por cada venda</span><b id="tkP">—</b></div><div><span>Taxa MidasPay (<span id="tkPct">8%</span>)</span><b id="tkF">—</b></div><div class="t"><span>Fica para ti</span><b id="tkN">—</b></div></div>
           <div class="out">
-            <div><small>Faturação</small><strong id="gross">—</strong></div>
-            <div class="you"><small>Recebes</small><strong id="net">—</strong></div>
+            <div><small>Faturação por mês</small><strong id="gross">—</strong></div>
+            <div class="you"><small>Recebes por mês</small><strong id="net">—</strong></div>
           </div>
           <p class="muted" style="font-size:13px;margin:12px 0 0">Valores sem comissões de afiliados. A taxa já inclui o processamento do pagamento.</p>
         </div>
@@ -126,12 +166,12 @@
     <div class="wrap">
       <h2 class="h2 center">Perguntas frequentes</h2>
       <div class="faq" style="margin-top:26px">
-        <details><summary>Como é que os meus clientes pagam?</summary><p>Por referência Multicaixa (Express ou ATM). O cliente gera a referência no checkout, paga e o acesso é enviado para o e-mail dele assim que o pagamento é confirmado.</p></details>
+        <details><summary>Como é que os meus clientes pagam?</summary><p>Por referência Multicaixa (Express ou ATM). O cliente gera a referência no checkout, paga e o acesso é enviado para o e‑mail dele assim que o pagamento é confirmado.</p></details>
         <details><summary>Quando recebo o dinheiro?</summary><p id="faqRel">Cada venda fica disponível no teu saldo 7 dias depois de paga (para cobrir a garantia). Depois pedes o levantamento no Financeiro e transferimos para o teu IBAN em até 2 dias úteis.</p></details>
         <details><summary>Que tipo de produtos posso vender?</summary><p>Cursos online, e-books, mentorias, comunidades, eventos e serviços. Não são permitidos produtos ilegais, enganosos ou que prometam resultados impossíveis.</p></details>
         <details><summary>Preciso de site ou de programador?</summary><p>Não. Recebes um link de checkout pronto para partilhar e uma área de membros onde os teus alunos assistem às aulas. Se já tens página de vendas, basta pôr lá o link.</p></details>
         <details><summary>Como funcionam os afiliados?</summary><p>Marca o produto como “No mercado” e define a comissão. Os afiliados pedem para vender, tu aprovas e cada um recebe o seu link. A comissão é descontada automaticamente de cada venda e paga pela MidasPay.</p></details>
-        <details><summary>Os meus alunos já compraram noutra plataforma. Consigo dar-lhes acesso?</summary><p>Sim. Na área de membros, em “Alunos”, dás acesso manual por e-mail e eles recebem um código para entrar.</p></details>
+        <details><summary>Os meus alunos já compraram noutra plataforma. Consigo dar-lhes acesso?</summary><p>Sim. Na área de membros, em “Alunos”, dás acesso manual por e‑mail e eles recebem um código para entrar.</p></details>
       </div>
     </div>
   </section>
@@ -139,8 +179,9 @@
   <section class="block" style="padding-top:0">
     <div class="wrap">
       <div class="final">
+        <img class="fin-e" src="/midas/emblem.webp" alt="" width="66" height="88">
         <h2 class="h2">O teu conhecimento vale ouro.</h2>
-        <p class="sub" style="color:#C9BDA3;margin:0 auto 26px">Cria a conta em 1 minuto e põe o primeiro produto à venda ainda hoje.</p>
+        <p class="sub" style="color:#C9BDA3;margin:0 auto 26px" id="finTxt">Cria a conta em 1 minuto e põe o primeiro produto à venda ainda hoje.</p>
         <a class="btn gold lg" href="/midas?criar=1">Começar a vender grátis</a>
       </div>
     </div>
@@ -153,6 +194,6 @@
       <span><a href="/mercado">Mercado</a><a href="/aluno">Área do aluno</a><a href="/midas">Entrar</a><a href="/termos">Termos</a><a href="/privacidade">Privacidade</a><a id="wa" hidden target="_blank" rel="noopener">Suporte</a></span>
     </div>
   </footer>
-  <script src="/midas/pay.js?v=1"></script>
+  <script src="/midas/pay.js?v=2"></script>
 </body>
 </html>
