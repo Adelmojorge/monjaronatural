@@ -395,6 +395,7 @@ footer.foot a{color:#a9b8b1;text-decoration:underline}
   /* cabeçalho do módulo: imagem em cima, texto em baixo */
   .mhead{display:block;min-height:0;padding:calc(56vw - 16px) 16px 18px;background-size:100% auto!important;background-position:top center!important;background-repeat:no-repeat!important;background-color:var(--bg2)!important;border:1px solid var(--line)}
   .mhead::after{background:linear-gradient(180deg,rgba(4,8,6,0) 0,rgba(4,8,6,0) calc(56vw - 90px),var(--bg2) calc(56vw - 18px))}
+  .mhead .in{z-index:2}
   .mhead h1{font-size:26px}
   .mhead p{font-size:14.5px;margin:6px 0 14px}
   .mhead .btn{padding:11px 16px;font-size:14px}
@@ -408,6 +409,8 @@ footer.foot a{color:#a9b8b1;text-decoration:underline}
   .tbl td .btn{margin:6px 6px 0 0}
   .tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
   .tabs button{flex:0 0 auto}
+  .tabs{scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
   .panel{padding:16px}
   /* produtos em lista */
   .pgrid{grid-template-columns:1fr;gap:12px}
