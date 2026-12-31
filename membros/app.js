@@ -604,7 +604,8 @@
       el.innerHTML = '<div class="panel"><h2>Alunos com conta (' + j.members.length + ")</h2>" + (j.members.length ? '<div style="overflow:auto"><table class="tbl"><tr><th>Aluno</th><th>Progresso</th><th>Comunidade</th><th>Último acesso</th><th></th></tr>' +
         j.members.map(function (m) {
           return "<tr><td><b>" + esc(m.name) + "</b><br><span style=\"color:var(--mut)\">" + esc(m.email) + "</span></td><td>" + m.done + "/" + j.lessons_total + "</td><td>" + (m.community ? '<span class="pill g">Sim</span>' : '<span class="pill">Não</span>') + "</td><td>" + (m.last_login ? new Date(m.last_login).toLocaleString("pt-PT") : "—") + "</td><td>" +
-            '<button class="btn sm ghost" data-act="block" data-id="' + m.id + '" data-v="' + (m.blocked ? 0 : 1) + '">' + (m.blocked ? "Desbloquear" : "Bloquear") + "</button></td></tr>";
+            '<button class="btn sm ghost" data-act="block" data-id="' + m.id + '" data-v="' + (m.blocked ? 0 : 1) + '">' + (m.blocked ? "Desbloquear" : "Bloquear") + "</button> " +
+            '<button class="btn sm ghost" data-act="pwlink" data-email="' + esc(m.email) + '">Nova palavra-passe</button> <button class="btn sm ghost" data-act="member-del" data-id="' + m.id + '" data-name="' + esc(m.name) + '" style="color:#ff9d9d">Apagar</button></td></tr>';
         }).join("") + "</table></div>" : '<p style="color:var(--mut)">Ainda nenhum aluno criou conta.</p>') + "</div>" +
         '<div class="panel"><h2>Compraram mas ainda não criaram conta (' + pending.length + ")</h2>" + (pending.length ? '<table class="tbl"><tr><th>Cliente</th><th>Pedido</th><th></th></tr>' + pending.map(function (b) {
           var link = site + "/criar-conta?email=" + encodeURIComponent(b.email) + "&pedido=" + encodeURIComponent(b.order_id);
@@ -735,6 +736,12 @@
     else if (a === "gtab") { G.tab = t.dataset.tab; pageAdmin(); }
     else if (a === "copy") { var txt = t.dataset.text; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copiado"); }, function () { prompt("Copia:", txt); }); }
     else if (a === "grant-del") api("grant_del", { id: id }).then(function () { return api("members"); }).then(function (j) { G.data = j; renderAdminTab(); });
+    else if (a === "member-del") { ask("Apagar a conta de " + (t.dataset.name || "este aluno") + " para sempre? O progresso e os acessos manuais são apagados. Se tiver uma compra paga, pode voltar a criar conta.", function () { api("member_del", { id: id }).then(function () { toast("Aluno apagado"); return api("members"); }).then(function (j) { G.data = j; renderAdminTab(); }).catch(function (er) { toast(er.message, true); }); }); }
+    else if (a === "pwlink") api("grant", { email: t.dataset.email, what: "curso", note: "Nova palavra-passe" }).then(function (r) {
+      var link = location.origin + "/inicio?email=" + encodeURIComponent(r.email) + "&pedido=" + encodeURIComponent(r.code) + "#/recuperar";
+      var msg = "Olá! Usa este link para escolheres uma nova palavra-passe na área de membros do Código Drop: " + link;
+      modal('<div class="dlg"><button class="x" data-act="close">×</button><div class="bd"><h2>Link para nova palavra-passe</h2><p style="color:var(--mut);margin:8px 0 14px">Envia este link a ' + esc(r.email) + '. Ao abrir, o e-mail e o código já vêm preenchidos: só tem de escolher a palavra-passe nova.</p><div class="note mono" style="word-break:break-all">' + esc(link) + '</div><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm green" data-act="copy" data-text="' + esc(link) + '">Copiar link</button><a class="btn sm ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">Enviar pelo WhatsApp</a></div></div></div>');
+    }).catch(function (er) { toast(er.message, true); });
     else if (a === "block") api("member_block", { id: id, blocked: t.dataset.v === "1" }).then(function () { return api("members"); }).then(function (j) { G.data = j; renderAdminTab(); });
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeModal(); });
