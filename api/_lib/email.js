@@ -170,13 +170,13 @@ ${row("Entidade", esc(entity))}${row("Referência", esc(reference))}${row("Valor
   return { subject: `Recebemos o teu pedido ${order.id}: falta só o pagamento`, html, fromName: brand, fromAddr: B && B.from };
 }
 
-export function recoveryEmail({ site, order, productName, link, entity, reference }) {
+export function recoveryEmail({ site, order, productName, link, entity, reference, brand = null }) {
   const html = layout(site, `
 <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">${esc(order.customer_name.split(" ")[0])}, o teu pedido ainda está à tua espera</h1>
 <p style="margin:0 0 18px;font-size:15px;color:#4a453d">Começaste o pedido de <b>${esc(productName)}</b> mas o pagamento ainda não foi concluído.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 ${row("Entidade", esc(entity))}${row("Referência", esc(reference))}${row("Valor", esc(kz(order.total)))}
 </table>
-<p style="margin:22px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Concluir o meu pedido</a></p>`);
-  return { subject: `O teu pedido de ${productName} está à tua espera`, html };
+<p style="margin:22px 0 0"><a href="${esc(link)}" style="display:inline-block;${btn(brand, true)};text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">Concluir o meu pedido</a></p>`, brand);
+  return { subject: `O teu pedido de ${productName} está à tua espera`, html, fromName: brand ? brand.name : undefined, fromAddr: brand && brand.from };
 }

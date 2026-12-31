@@ -194,6 +194,8 @@ async function isMentor(m) {
 /* ---------------- equipa ---------------- */
 // admin = administrador da área de membros · suporte = cuida da comunidade · grupo = admin do grupo (como no WhatsApp)
 const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Único e-mail que os alunos recebem da área de membros
+const MB_FROM = "membros@codedropstudio.online";
 const ROLES = { admin: "Administrador", suporte: "Suporte", grupo: "Admin do grupo" };
 async function roleOf(m) {
   if (!m) return "";
@@ -582,7 +584,7 @@ export default wrap(async (req, res) => {
 <p style="font-size:15px;line-height:1.6;color:#444">O Adelmo Jorge adicionou-te à área de membros do Código Drop como <b>${esc(ROLES[role])}</b>.</p>
 <p style="font-size:15px;line-height:1.6;color:#444">${active ? "Entra com o teu e-mail e a tua palavra-passe de sempre." : `Cria a tua palavra-passe com este e-mail (<b>${esc(email)}</b>) e o código <b>${esc(code)}</b>.`}</p>
 <p style="margin:22px 0"><a href="${esc(link)}" style="background:#06cf9c;color:#03140c;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:10px;display:inline-block">${active ? "Entrar na área de membros" : "Criar a minha conta"}</a></p></div>`;
-      mail = await sendEmail({ to: email, subject: "Foste adicionado à equipa do Código Drop", html, fromName: "Código Drop" }).catch((e) => ({ error: e.message }));
+      mail = await sendEmail({ to: email, subject: "Foste adicionado à equipa do Código Drop", html, fromName: "Código Drop", fromAddr: MB_FROM }).catch((e) => ({ error: e.message }));
     }
     return send(res, 200, { ok: true, id: m.id, code, link, active, email_sent: !!(mail && (mail.id || mail.ok)) && !mail.skipped });
   }
@@ -665,7 +667,7 @@ export default wrap(async (req, res) => {
     if (!products.length) return fail(res, 404, "Produto do curso não encontrado.");
     const now = new Date().toISOString();
     const order = { id: "MD-EXEMPLO", token: rid(18), customer_name: clean(b.name, 80) || "Adelmo Jorge", customer_email: to, customer_phone: "", total: products[0].price, items: [{ product_id: pid, name: products[0].name, price: products[0].price, bump: false }], status: "paid", created_at: now, paid_at: now };
-    const r = await sendEmail({ to, ...accessEmail({ site: "https://checkout.codedropstudio.online", order, products, brand: { from: "vendas@codedropstudio.online", name: "Código Drop", logo: "https://membros.codedropstudio.online/membros/img/email-logo-codedrop.png", color: "#040806", accent: "#48F1AC", ink: "#04130c" } }) });
+    const r = await sendEmail({ to, ...accessEmail({ site: "https://checkout.codedropstudio.online", order, products, brand: { from: MB_FROM, name: "Código Drop", logo: "https://membros.codedropstudio.online/membros/img/email-logo-codedrop.png", color: "#040806", accent: "#48F1AC", ink: "#04130c" } }) });
     if (r && r.skipped) return fail(res, 400, "O envio de e-mails não está configurado.");
     if (r && r.ok === false) return fail(res, 502, r.error || "O e-mail não foi enviado.");
     return send(res, 200, { ok: true });

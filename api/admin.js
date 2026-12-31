@@ -6,7 +6,7 @@ import { passwordOk, passwordStrength, clientIp, sha256 } from "./_lib/auth.js";
 import { currentProducer, producerCookie, checkLogin, setPassword, bumpSession, publicProducer } from "./_lib/account.js";
 import { hashPassword } from "./_lib/auth.js";
 import { fire, testHook, EVENTS } from "./_lib/hooks.js";
-import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail } from "./_lib/email.js";
+import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail, brandFromCheckout } from "./_lib/email.js";
 import { capi, adAccountInfo, insights, entityStatus, setEntityStatus, utmParts } from "./_lib/meta.js";
 const dstr = (d) => d.toISOString().slice(0, 10);
 import { markPaid, finance, syncProxyPay, deliverAccess } from "./_lib/orders.js";
@@ -577,12 +577,12 @@ export default wrap(async (req, res) => {
   if (a === "recovery_email" && M === "POST") {
     if (!process.env.RESEND_API_KEY) return fail(res, 400, "Configura o RESEND_API_KEY para enviar e-mails.");
     const b = await readJson(req);
-    const o = await one(`SELECT o.*, p.name AS product_name, c.slug AS checkout_slug, c.config->>'domain' AS checkout_domain FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id=$1 AND o.producer_id=$2`, [b.id, P]);
+    const o = await one(`SELECT o.*, p.name AS product_name, c.slug AS checkout_slug, c.config->>'domain' AS checkout_domain, c.config AS checkout_config FROM orders o LEFT JOIN products p ON p.id=o.product_id LEFT JOIN checkouts c ON c.id=o.checkout_id WHERE o.id=$1 AND o.producer_id=$2`, [b.id, P]);
     if (!o || !isEmail(o.customer_email)) return fail(res, 400, "Este pedido não tem e-mail válido.");
     const site = siteUrl(req);
     const link = `${checkoutBase(req, o.checkout_domain)}/c/${o.checkout_slug}?o=${o.id}&t=${o.token}`;
     await q(`UPDATE orders SET recovery_count = recovery_count + 1, recovered_at = now(), status = CASE WHEN status='expired' THEN 'pending' ELSE status END, expires_at = GREATEST(expires_at, now() + interval '24 hours') WHERE id=$1`, [o.id]);
-    const r = await sendEmail({ to: o.customer_email, ...recoveryEmail({ site, order: o, productName: o.product_name || "o teu produto", link, entity: o.pay_entity || G.entity, reference: o.pay_ref || G.reference }) });
+    const r = await sendEmail({ to: o.customer_email, ...recoveryEmail({ site, order: o, productName: o.product_name || "o teu produto", link, entity: o.pay_entity || G.entity, reference: o.pay_ref || G.reference, brand: brandFromCheckout(o.checkout_config) }) });
     if (!r.ok) return fail(res, 502, resendHelp(r.error, o.customer_email));
     return send(res, 200, { ok: true });
   }
