@@ -6,6 +6,7 @@ import { clientIp, hashPassword, passwordOk } from "./_lib/auth.js";
 import { send, fail, readJson, readRaw, query, rid, clean, isEmail, safeUrl, wrap } from "./_lib/util.js";
 import { SEED } from "./_lib/membros-seed.js";
 import { sendEmail, accessEmail } from "./_lib/email.js";
+import { handleChat } from "./_lib/mchat.js";
 
 const COURSE = "codigo-drop";
 const MEMBER_COOKIE = "mb_s";
@@ -378,48 +379,13 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true, member: publicMember(m) });
   }
 
-  /* ----- comunidade (chat) ----- */
-  if (a === "chat") {
+  /* ----- comunidade (chat de grupo ao estilo WhatsApp) ----- */
+  if (a === "chat" || a.startsWith("chat_")) {
     const c = await getCourse();
     const cfg = c.config || {};
     const allowed = admin || (member && (await hasAccess(member.email, cfg.community_product_id)));
     if (!allowed) return fail(res, 402, "A comunidade é um acesso à parte.");
-    if (req.method === "GET") {
-      const after = Number(qs.after) || 0;
-      const rows = after
-        ? await q(`SELECT x.id, x.member_id, x.is_admin, x.name, x.body, x.deleted, x.created_at, mm.avatar_url FROM m_messages x LEFT JOIN m_members mm ON mm.id = x.member_id AND NOT x.is_admin WHERE x.course_id = $1 AND x.id > $2 ORDER BY x.id LIMIT 200`, [c.id, after])
-        : (await q(`SELECT x.id, x.member_id, x.is_admin, x.name, x.body, x.deleted, x.created_at, mm.avatar_url FROM m_messages x LEFT JOIN m_members mm ON mm.id = x.member_id AND NOT x.is_admin WHERE x.course_id = $1 ORDER BY x.id DESC LIMIT 150`, [c.id])).reverse();
-      const adminAv = (await getSettings()).mb_admin_avatar || "";
-      const deletedRecent = after ? (await q(`SELECT id FROM m_messages WHERE course_id = $1 AND deleted AND id <= $2 AND created_at > now() - interval '2 days'`, [c.id, after])).map((r) => Number(r.id)) : [];
-      const members = await one(`SELECT COUNT(*)::int AS n FROM m_members`);
-      return send(res, 200, {
-        me: member ? member.id : 0, admin,
-        members: members ? members.n : 0,
-        deleted: deletedRecent,
-        messages: rows.map((r) => ({ id: Number(r.id), mine: !!((member && !r.is_admin && r.member_id === member.id) || (admin && r.is_admin)), member_id: r.member_id, admin: r.is_admin, name: r.name, avatar: r.is_admin ? adminAv : r.avatar_url || "", body: r.deleted ? "" : r.body, deleted: r.deleted, at: r.created_at })),
-      });
-    }
-    if (req.method === "POST") {
-      const key = "mb_chat:" + (member ? member.id : "admin");
-      if (await limited(key, 20, 60)) return fail(res, 429, "Estás a enviar mensagens muito depressa. Espera um pouco.");
-      await hit(key);
-      const b = await readJson(req);
-      const body = String(b.body || "").replace(/\r/g, "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, 1500);
-      if (!body) return fail(res, 400, "Escreve uma mensagem.");
-      const asAdmin = admin && (b.as_admin !== false || !member);
-      const name = asAdmin ? "Adelmo Jorge" : member.name;
-      const [r] = await q(`INSERT INTO m_messages (course_id, member_id, is_admin, name, body) VALUES ($1,$2,$3,$4,$5) RETURNING id, created_at`,
-        [c.id, asAdmin ? null : member.id, asAdmin, name, body]);
-      return send(res, 200, { ok: true, id: Number(r.id), at: r.created_at });
-    }
-  }
-
-  if (a === "chat_del" && req.method === "POST") {
-    const b = await readJson(req);
-    const id = Number(b.id) || 0;
-    if (admin) await q(`UPDATE m_messages SET deleted = true WHERE id = $1`, [id]);
-    else await q(`UPDATE m_messages SET deleted = true WHERE id = $1 AND member_id = $2 AND NOT is_admin`, [id, member.id]);
-    return send(res, 200, { ok: true });
+    return handleChat(a, req, res, { member, admin, course: c, qs });
   }
 
   /* ----- produtos extra (order bumps, upsells e outros do Código Drop) ----- */

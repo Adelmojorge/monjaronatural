@@ -551,57 +551,14 @@
   function colorFor(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length]; }
   function pageCommunity() {
     if (!S.data.community) return pagePaywall();
-    mount('<div class="wa"><div class="box"><div class="head"><div class="gi">' + LOGO + '</div><div style="flex:1;min-width:0"><b>Comunidade Código Drop</b><small id="wa-sub">a carregar…</small></div></div>' +
-      '<div class="msgs" id="msgs"><div class="sys"><span>🔒 Só os alunos da comunidade veem estas mensagens. Sê respeitoso e ajuda quem está a começar.</span></div></div>' +
-      '<form class="foot" id="waf"><textarea id="wat" rows="1" placeholder="Escreve uma mensagem" maxlength="1500"></textarea><button class="send" type="submit" aria-label="Enviar">' + I.send + "</button></form></div></div>", "com");
-    S.chat = { last: 0, timer: null, list: [] };
-    var ta = document.getElementById("wat");
-    ta.addEventListener("input", function () { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; });
-    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); document.getElementById("waf").requestSubmit(); } });
-    document.getElementById("waf").onsubmit = function (e) {
-      e.preventDefault();
-      var body = ta.value.trim(); if (!body) return;
-      ta.value = ""; ta.style.height = "auto";
-      api("chat", { body: body }).then(function () { pollChat(true); }).catch(function (er) { toast(er.message, true); ta.value = body; });
-    };
-    pollChat(true);
+    mount('<div id="wa-root"></div>', "com");
+    if (!window.CDChat) { document.getElementById("wa-root").innerHTML = '<div class="empty">A comunidade não carregou. Atualiza a página.</div>'; return; }
+    window.CDChat.mount(document.getElementById("wa-root"), {
+      api: api, esc: esc, toast: toast, ask: ask, LOGO: LOGO, colorFor: colorFor, avatarHtml: avatarHtml,
+      onLost: function () { S.data.community = false; route(); },
+    });
   }
-  function pollChat(scroll) {
-    clearTimeout(S.chat.timer);
-    if (!document.getElementById("msgs")) return;
-    api("chat", undefined, { qs: S.chat.last ? "&after=" + S.chat.last : "" }).then(function (j) {
-      var box = document.getElementById("msgs"); if (!box) return;
-      var near = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-      (j.deleted || []).forEach(function (id) { var el = box.querySelector('[data-mid="' + id + '"] .b'); if (el && !el.classList.contains("del")) { el.className = "b del"; el.textContent = "🚫 Mensagem apagada"; } });
-      j.messages.forEach(function (m) { if (m.id > S.chat.last) { S.chat.last = m.id; appendMsg(box, m, j.admin); } });
-      var sub = document.getElementById("wa-sub"); if (sub) sub.textContent = j.members + " alunos na área de membros";
-      if (!box.querySelector(".m") && !box.querySelector(".empty")) box.insertAdjacentHTML("beforeend", '<div class="empty">Ainda não há mensagens. Sê o primeiro a dizer olá 👋</div>');
-      if (scroll || near) box.scrollTop = box.scrollHeight;
-    }).catch(function (er) { if (er.status === 402) { S.data.community = false; route(); } })
-      .then(function () { S.chat.timer = setTimeout(function () { if (!document.hidden) pollChat(false); else pollChat(false); }, document.hidden ? 15000 : 3000); });
-  }
-  function stopChat() { clearTimeout(S.chat && S.chat.timer); }
-  function dayLabel(d) {
-    var t = new Date(); t.setHours(0, 0, 0, 0); var x = new Date(d); x.setHours(0, 0, 0, 0);
-    var diff = Math.round((t - x) / 86400000);
-    if (diff === 0) return "Hoje"; if (diff === 1) return "Ontem";
-    return x.toLocaleDateString("pt-PT", { day: "numeric", month: "long", year: x.getFullYear() !== t.getFullYear() ? "numeric" : undefined });
-  }
-  function appendMsg(box, m, isAdmin) {
-    var em = box.querySelector(".empty"); if (em) em.remove();
-    var d = new Date(m.at), dl = dayLabel(m.at);
-    if (box.dataset.day !== dl) { box.insertAdjacentHTML("beforeend", '<div class="day"><span>' + esc(dl) + "</span></div>"); box.dataset.day = dl; box.dataset.who = ""; }
-    var who = (m.admin ? "admin" : "m" + m.member_id);
-    var first = box.dataset.who !== who; box.dataset.who = who;
-    var tm = d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-    var name = !m.mine && first ? '<span class="n" style="color:' + (m.admin ? "#48F1AC" : colorFor(m.name)) + '">' + esc(m.name) + (m.admin ? '<span class="badge">MENTOR</span>' : "") + "</span>" : "";
-    var canDel = !m.deleted && (m.mine || isAdmin);
-    var b = m.deleted ? '<div class="b del">🚫 Mensagem apagada</div>'
-      : '<div class="b">' + name + linkify(esc(m.body)) + '<span class="tm">' + tm + "</span>" + (canDel ? '<button class="x" data-act="msg-del" data-id="' + m.id + '" title="Apagar">×</button>' : "") + "</div>";
-    var av = !m.mine ? (first ? avatarHtml(m.avatar, m.name, "av sm") : '<span class="av sm ghost"></span>') : "";
-    box.insertAdjacentHTML("beforeend", '<div class="m ' + (m.mine ? "out " : "") + (first ? "first" : "") + '" data-mid="' + m.id + '">' + av + b + "</div>");
-  }
-  function linkify(s) { return s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow" style="color:#53bdeb;text-decoration:underline">$1</a>'); }
+  function stopChat() { if (window.CDChat) window.CDChat.stop(); }
   function pagePaywall() {
     var price = S.data.course.community_price ? kz(S.data.course.community_price) : "";
     mount('<div class="pay"><div><span class="mono g" style="font-size:12px;letter-spacing:.2em">' + I.lock + " ACESSO À PARTE</span>" +
@@ -791,7 +748,6 @@
         route();
       });
     }
-    else if (a === "msg-del") { ask("Apagar esta mensagem?", function () { api("chat_del", { id: id }).then(function () { var el = document.querySelector('[data-mid="' + id + '"] .b'); if (el) { el.className = "b del"; el.textContent = "🚫 Mensagem apagada"; } }); }); }
     else if (a === "recheck") load().then(function () { if (S.data.community) { toast("Acesso à comunidade ativo 🎉"); } else toast("Ainda não vemos o pagamento confirmado. Tenta daqui a pouco.", true); route(); });
     else if (a === "gtab") { G.tab = t.dataset.tab; pageAdmin(); }
     else if (a === "copy") { var txt = t.dataset.text; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copiado"); }, function () { prompt("Copia:", txt); }); }
