@@ -698,6 +698,47 @@ export default wrap(async (req, res) => {
     await setSettings({ mb_admin_avatar: url });
     return send(res, 200, { ok: true, avatar: url });
   }
+  // Lembrete para quem pagou o curso e ainda não criou conta (link da área de membros oficial)
+  if (a === "remind_pending" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    const c = await getCourse();
+    const cfg = c.config || {};
+    const pid = Number(cfg.product_id) || 0;
+    const buyers = await q(`SELECT DISTINCT ON (lower(customer_email)) lower(customer_email) AS email, customer_name AS name, id AS order_id
+      FROM orders WHERE status = 'paid' AND customer_email <> '' AND (product_id = $1 OR items @> $2::text::jsonb)
+      ORDER BY lower(customer_email), paid_at DESC`, [pid, JSON.stringify([{ product_id: pid }])]);
+    const have = new Set((await q(`SELECT email FROM m_members`)).map((r) => String(r.email).toLowerCase()));
+    const pending = buyers.filter((x) => !have.has(x.email) && isEmail(x.email));
+    const site = "https://membros.codedropstudio.online";
+    const e = (t) => String(t || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+    const build = (x) => {
+      const first = String(x.name || "").trim().split(/\s+/)[0] || "Olá";
+      const link = site + "/criar-conta?email=" + encodeURIComponent(x.email) + "&pedido=" + encodeURIComponent(x.order_id);
+      const wa = cfg.support_whatsapp ? "https://wa.me/" + cfg.support_whatsapp : "";
+      const subject = first + ", o teu acesso ao Código Drop está à tua espera";
+      const html = `<div style="background:#040806;padding:28px 12px;font-family:Arial,Helvetica,sans-serif"><div style="max-width:520px;margin:0 auto;background:#0c1611;border:1px solid #1d2e26;border-radius:16px;padding:28px 24px;color:#EEF5F1">` +
+        `<div style="font-weight:800;font-size:18px;margin-bottom:22px">CÓDIGO <span style="color:#48F1AC">DROP</span></div>` +
+        `<p style="font-size:16px;margin:0 0 14px">Olá ${e(first)},</p>` +
+        `<p style="font-size:15px;line-height:1.6;color:#c9d6cf;margin:0 0 14px">O teu pagamento do <b style="color:#fff">Código Drop</b> foi confirmado, mas ainda não criaste a tua conta na área de membros. É lá que estão todas as aulas.</p>` +
+        `<p style="font-size:15px;line-height:1.6;color:#c9d6cf;margin:0 0 22px">Leva menos de 1 minuto: o teu e-mail e o n.º do pedido (<b style="color:#fff">${e(x.order_id)}</b>) já vão preenchidos. Só tens de escrever o teu nome e escolher uma palavra-passe.</p>` +
+        `<p style="text-align:center;margin:0 0 22px"><a href="${e(link)}" style="display:inline-block;background:#48F1AC;color:#03140c;text-decoration:none;font-weight:800;font-size:16px;padding:15px 26px;border-radius:12px">Criar a minha conta</a></p>` +
+        `<p style="font-size:14px;line-height:1.6;color:#97aaa1;margin:0 0 10px">Depois disso, entras sempre em <a href="${site}" style="color:#48F1AC">membros.codedropstudio.online</a> com o teu e-mail e a tua palavra-passe. Também podes instalar a área de membros como app no telemóvel.</p>` +
+        (wa ? `<p style="font-size:14px;line-height:1.6;color:#97aaa1;margin:0 0 10px">Alguma dúvida? <a href="${e(wa)}" style="color:#48F1AC">Fala connosco no WhatsApp</a>.</p>` : "") +
+        `<p style="font-size:15px;margin:22px 0 0">Até já,<br><b>Adelmo Jorge</b> · Código Drop</p></div></div>`;
+      const text = `Olá ${first},\n\nO teu pagamento do Código Drop foi confirmado, mas ainda não criaste a tua conta na área de membros.\n\nCria a tua conta aqui (o e-mail e o n.º do pedido ${x.order_id} já vão preenchidos):\n${link}\n\nDepois entras sempre em membros.codedropstudio.online.\n\nAté já,\nAdelmo Jorge · Código Drop`;
+      return { subject, html, text };
+    };
+    if (b.dry) return send(res, 200, { count: pending.length, preview: pending.length ? build(pending[0]) : null, to: pending.map((x) => x.email) });
+    const results = [];
+    for (const x of pending) {
+      const m = build(x);
+      let r;
+      try { r = await sendEmail({ to: x.email, ...m, fromName: "Código Drop" }); } catch (err) { r = { ok: false, error: err.message }; }
+      results.push({ email: x.email, ok: !!(r && r.ok !== false && !r.skipped), error: r && (r.error || (r.skipped ? "envio de e-mails não configurado" : "")) });
+    }
+    return send(res, 200, { count: pending.length, sent: results.filter((r) => r.ok).length, results });
+  }
   if (a === "upload" && req.method === "POST") {
     await needAdmin(req);
     const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
