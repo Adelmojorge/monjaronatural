@@ -55,6 +55,12 @@ const checkoutBase = (req, domain) => (domain ? "https://" + domain : siteUrl(re
 function cleanCheckoutConfig(cfg = {}) {
   return {
     domain: cleanHost(cfg.domain),
+    // Marca nos e-mails ao cliente (em vez da MidasPay)
+    brand: clean(cfg.brand, 60),
+    brand_logo: safeUrl(cfg.brand_logo),
+    brand_color: /^#[0-9a-f]{6}$/i.test(cfg.brand_color || "") ? cfg.brand_color : "",
+    brand_accent: /^#[0-9a-f]{6}$/i.test(cfg.brand_accent || "") ? cfg.brand_accent : "",
+    brand_ink: /^#[0-9a-f]{6}$/i.test(cfg.brand_ink || "") ? cfg.brand_ink : "",
     title: clean(cfg.title, 120),
     subtitle: clean(cfg.subtitle, 220),
     banner_url: safeUrl(cfg.banner_url),

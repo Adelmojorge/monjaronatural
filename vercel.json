@@ -192,12 +192,24 @@
     {
       "source": "/entrar",
       "destination": "/midas",
-      "permanent": false
+      "permanent": false,
+      "missing": [
+        {
+          "type": "host",
+          "value": "membros.codedropstudio.online"
+        }
+      ]
     },
     {
       "source": "/criar-conta",
       "destination": "/midas?criar=1",
-      "permanent": false
+      "permanent": false,
+      "missing": [
+        {
+          "type": "host",
+          "value": "membros.codedropstudio.online"
+        }
+      ]
     },
     {
       "source": "/",

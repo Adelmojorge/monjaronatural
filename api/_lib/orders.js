@@ -2,7 +2,7 @@
 import { q, one, getSettings, producerSettings } from "./db.js";
 import { siteUrl } from "./util.js";
 import { fire } from "./hooks.js";
-import { sendEmail, accessEmail, approvedEmail } from "./email.js";
+import { sendEmail, accessEmail, approvedEmail, brandFromCheckout } from "./email.js";
 import { capi, orderCustom } from "./meta.js";
 import { listPayments, ackPayment, ppEnabled } from "./proxypay.js";
 import { sendAccessWhatsApp } from "./whatsapp.js";
@@ -14,10 +14,12 @@ export async function deliverAccess(site, order) {
   const useful = products.filter((p) => p.delivery === "area" || p.delivery_url || p.delivery_note);
   if (!useful.length) return;
   // E-mail e WhatsApp em paralelo: se um falhar, o outro segue na mesma. Cada envio fica registado no pedido.
+  const ck = order.checkout_id ? await one(`SELECT config FROM checkouts WHERE id = $1`, [order.checkout_id]).catch(() => null) : null;
+  const brand = brandFromCheckout(ck && ck.config);
   const log = (channel, to, ok, detail) => q(`INSERT INTO delivery_log (order_id, channel, to_addr, ok, detail) VALUES ($1,$2,$3,$4,$5)`, [order.id, channel, to || "", !!ok, String(detail || "").slice(0, 300)]).catch(() => {});
   const [em, wa] = await Promise.all([
     order.customer_email
-      ? sendEmail({ to: order.customer_email, ...accessEmail({ site, order, products: useful }) }).then((r) => (r.skipped ? { ok: false, error: "envio de e-mails não configurado" } : r)).catch((e) => ({ ok: false, error: e.message }))
+      ? sendEmail({ to: order.customer_email, ...accessEmail({ site, order, products: useful, brand }) }).then((r) => (r.skipped ? { ok: false, error: "envio de e-mails não configurado" } : r)).catch((e) => ({ ok: false, error: e.message }))
       : Promise.resolve({ ok: false, error: "o cliente não deixou e-mail" }),
     sendAccessWhatsApp(site, order, useful).catch((e) => ({ ok: false, status: "erro · " + e.message })),
   ]);

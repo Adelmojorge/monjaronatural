@@ -1331,6 +1331,8 @@
       <label class="f"><span>Enviar o cliente para</span><input class="in" name="redirect_url" value="${esc(cfg.redirect_url || "")}" placeholder="Ex.: /upsell"><small>Página de upsell ou de obrigado. Vazio = fica no checkout.</small></label>
       <div class="sect" style="margin-top:16px">Domínio do checkout</div>
       <label class="f"><span>Domínio próprio (opcional)</span><input class="in mono" name="domain" value="${esc(cfg.domain || "")}" placeholder="Ex.: checkout.amarca.com"><small>Os links de recuperação de vendas (WhatsApp e e-mail) e o link para partilhar usam este domínio. Tem de estar ligado ao projeto na Vercel. Vazio = domínio da MidasPay.</small></label>
+      <label class="f"><span>Marca nos e-mails ao cliente (opcional)</span><input class="in" name="brand" value="${esc(cfg.brand || "")}" placeholder="Ex.: Código Drop"><small>Os e-mails de pedido e de acesso saem com esta marca em vez da MidasPay.</small></label>
+      <label class="f"><span>Logótipo dos e-mails (opcional)</span><input class="in mono" name="brand_logo" value="${esc(cfg.brand_logo || "")}" placeholder="https://…/logo.png"><small>Imagem PNG com 40 px de altura (ou 80 px para ecrãs nítidos), em fundo escuro.</small></label>
       <label class="check"><input type="checkbox" name="active" ${c.active !== false ? "checked" : ""}> Checkout ativo</label>
     `, async (f) => {
       const bumps = [...f.querySelectorAll("[data-bump]")].map((d) => ({
@@ -1341,7 +1343,8 @@
       await api("checkout_save", { id: c.id, slug: f.slug.value, product_id: Number(f.product_id.value), active: f.active.checked, config: {
         banner_url: f.banner_url.value, title: f.title.value, subtitle: f.subtitle.value, cta_text: f.cta_text.value, guarantee_days: Number(f.guarantee_days.value),
         footer_note: f.footer_note.value, ask_email: f.ask_email.checked, redirect_url: f.redirect_url.value, bumps, badges: cfg.badges || [],
-        upsell_product_id: cfg.upsell_product_id || 0, downsell_product_id: cfg.downsell_product_id || 0, coupons: cfg.coupons, accent: cfg.accent, domain: f.domain.value } });
+        upsell_product_id: cfg.upsell_product_id || 0, downsell_product_id: cfg.downsell_product_id || 0, coupons: cfg.coupons, accent: cfg.accent, domain: f.domain.value,
+        brand: f.brand.value, brand_logo: f.brand_logo.value, brand_color: cfg.brand_color || "", brand_accent: cfg.brand_accent || "", brand_ink: cfg.brand_ink || "" } });
       toast("Checkout guardado");
       route();
     }, c.id ? `<button type="button" class="btn red" data-act="delCheckout" data-id="${c.id}">Apagar</button>` : "");

@@ -39,14 +39,20 @@ export async function sendEmail({ to, subject, html, text, fromName }) {
   return r;
 }
 
-function layout(site, inner) {
+// brand: { name, logo, color } — quando o checkout tem marca própria, o e-mail sai com a marca do produtor e não com a da MidasPay
+function layout(site, inner, brand) {
+  const head = brand && brand.name
+    ? (brand.logo ? `<img src="${esc(brand.logo)}" height="40" alt="${esc(brand.name)}" style="display:block;border:0;height:40px;width:auto">` : `<span style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:.02em">${esc(brand.name)}</span>`)
+    : `<img src="${site}/midas/email-logo.png" width="160" height="40" alt="MidasPay" style="display:block;border:0">`;
+  const bg = brand && brand.name ? (brand.color || "#040806") : "#1C1712";
+  const foot = brand && brand.name ? `Enviado por ${esc(brand.name)}` : "Enviado pela MidasPay · plataforma de vendas";
   return `<!doctype html><html><body style="margin:0;background:#EFEEEA;font-family:Manrope,Segoe UI,Arial,sans-serif;color:#1C1712">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EFEEEA;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:18px;overflow:hidden">
-<tr><td style="background:#1C1712;padding:22px 26px"><img src="${site}/midas/email-logo.png" width="160" height="40" alt="MidasPay" style="display:block;border:0"></td></tr>
+<tr><td style="background:${bg};padding:22px 26px">${head}</td></tr>
 <tr><td style="padding:28px 26px 30px">${inner}</td></tr>
 </table>
-<p style="font-size:11px;color:#8a8478;margin:14px 0 0">Enviado pela MidasPay · plataforma de vendas</p>
+<p style="font-size:11px;color:#8a8478;margin:14px 0 0">${foot}</p>
 </td></tr></table></body></html>`;
 }
 
@@ -87,24 +93,30 @@ function withProof(url, order) {
   if (!/\/criar-conta(\?|$)/.test(url) || !order.customer_email) return url;
   return url + (url.includes("?") ? "&" : "?") + "email=" + encodeURIComponent(order.customer_email) + "&pedido=" + encodeURIComponent(order.id);
 }
+export function brandFromCheckout(cfg) {
+  cfg = cfg || {};
+  if (!cfg.brand) return null;
+  return { name: String(cfg.brand).slice(0, 60), logo: cfg.brand_logo || "", color: cfg.brand_color || "#040806", accent: cfg.brand_accent || "#48F1AC", ink: cfg.brand_ink || "#04130c" };
+}
+const btn = (brand, gold) => brand ? `background:${brand.accent};color:${brand.ink}` : gold ? "background:#C9962B;color:#1C1712" : "background:#1C1712;color:#F2D27A";
 export const brandOf = (name) => String(name || "").split(/\s+[—·|-]\s+/)[0].trim().slice(0, 60);
-export function accessEmail({ site, order, products }) {
+export function accessEmail({ site, order, products, brand = null }) {
   const area = products.some((p) => p.delivery === "area");
   const blocks = products.map((p) => `
 <div style="border:1px solid #eee;border-radius:14px;padding:16px;margin:0 0 12px">
 <p style="margin:0 0 6px;font-weight:800;font-size:16px">${esc(p.name)}</p>
 ${p.delivery_note ? `<p style="margin:0 0 10px;font-size:14px;color:#4a453d;white-space:pre-line">${esc(p.delivery_note)}</p>` : ""}
-${p.delivery === "area" ? `<a href="${site}/aluno?e=${encodeURIComponent(order.customer_email)}&o=${esc(order.id)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Entrar na área de membros</a>`
-  : p.delivery_url ? `<a href="${esc(withProof(p.delivery_url, order))}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Aceder agora</a>` : ""}
+${p.delivery === "area" ? `<a href="${site}/aluno?e=${encodeURIComponent(order.customer_email)}&o=${esc(order.id)}" style="display:inline-block;${btn(brand)};text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Entrar na área de membros</a>`
+  : p.delivery_url ? `<a href="${esc(withProof(p.delivery_url, order))}" style="display:inline-block;${btn(brand)};text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">${/\/criar-conta(\?|$)/.test(p.delivery_url) ? "Criar a minha conta" : "Aceder agora"}</a>` : ""}
 </div>`).join("");
   const html = layout(site, `
 <p style="margin:0 0 6px;font-size:13px;color:#1F8A4C;font-weight:800">Pagamento confirmado</p>
 <h1 style="margin:0 0 12px;font-size:26px;line-height:1.2">Olá ${esc(order.customer_name.split(" ")[0])}, o teu acesso está pronto</h1>
 <p style="margin:0 0 20px;font-size:15px;color:#4a453d">Confirmámos o pagamento do pedido <b>${esc(order.id)}</b> (${esc(kz(order.total))}). Guarda este número: é pedido para criares a tua conta.</p>
 ${blocks}
-${area ? `<p style="margin:14px 0 0;font-size:13px;color:#6b655b;line-height:1.6">Na primeira entrada na área de membros, cria a tua palavra-passe com este e-mail (<b>${esc(order.customer_email)}</b>) e o n.º do pedido <b>${esc(order.id)}</b>. Depois entras sempre em ${esc(site)}/aluno.</p>` : ""}`);
-  const brand = brandOf(products[0] && products[0].name);
-  return { subject: `✅ O teu acesso${brand ? " ao " + brand : ""} está pronto (pedido ${order.id})`, html, fromName: brand };
+${area ? `<p style="margin:14px 0 0;font-size:13px;color:#6b655b;line-height:1.6">Na primeira entrada na área de membros, cria a tua palavra-passe com este e-mail (<b>${esc(order.customer_email)}</b>) e o n.º do pedido <b>${esc(order.id)}</b>. Depois entras sempre em ${esc(site)}/aluno.</p>` : ""}`, brand);
+  const bn = (brand && brand.name) || brandOf(products[0] && products[0].name);
+  return { subject: `✅ O teu acesso${bn ? " ao " + bn : ""} está pronto (pedido ${order.id})`, html, fromName: bn };
 }
 
 // Para o produtor: venda aprovada (pagamento confirmado)
@@ -134,11 +146,11 @@ export function welcomeEmail({ site, name }) {
 }
 
 // Para o cliente, logo depois de fazer o pedido: o que comprou e como pagar
-export function orderReceivedEmail({ site, order, link, entity, reference, auto, hours }) {
+export function orderReceivedEmail({ site, order, link, entity, reference, auto, hours, brand: B = null }) {
   const items = (order.items || []).map((i) => `<tr><td style="padding:6px 0;font-size:14px;color:#1C1712">${esc(i.name)}</td><td style="padding:6px 0;font-size:14px;text-align:right;white-space:nowrap">${esc(kz(i.price))}</td></tr>`).join("");
-  const brand = brandOf((order.items || [])[0] && order.items[0].name);
+  const brand = (B && B.name) || brandOf((order.items || [])[0] && order.items[0].name);
   const html = layout(site, `
-<p style="margin:0 0 6px;font-size:13px;color:#C9962B;font-weight:800">Pedido recebido</p>
+<p style="margin:0 0 6px;font-size:13px;color:${B ? "#0E7A58" : "#C9962B"};font-weight:800">Pedido recebido</p>
 <h1 style="margin:0 0 12px;font-size:25px;line-height:1.25">Olá ${esc(order.customer_name.split(" ")[0])}, recebemos o teu pedido</h1>
 <p style="margin:0 0 18px;font-size:15px;color:#4a453d">Pedido <b>${esc(order.id)}</b>. Falta só o pagamento: assim que for confirmado, recebes o acesso neste e-mail.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee;border-bottom:1px solid #eee;margin:0 0 18px">${items}
@@ -149,7 +161,7 @@ ${order.discount ? `<tr><td style="padding:6px 0;font-size:14px;color:#1F8A4C">D
 ${row("Entidade", esc(entity))}${row("Referência", esc(reference))}${row("Valor", esc(kz(order.total)))}
 </table>
 <p style="margin:12px 0 0;font-size:13.5px;color:#4a453d;line-height:1.6">No Multicaixa Express ou no ATM, escolhe <b>Pagamentos → Pagamento por referência</b> e usa os dados acima.${auto ? " O pagamento é confirmado automaticamente." : " Depois de pagar, envia o comprovativo na página do pedido."}${hours ? ` A referência é válida durante ${hours} horas.` : ""}</p>
-<p style="margin:20px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">${auto ? "Ver o meu pedido" : "Enviar o comprovativo"}</a></p>`);
+<p style="margin:20px 0 0"><a href="${esc(link)}" style="display:inline-block;${btn(B, true)};text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">${auto ? "Ver o meu pedido" : "Enviar o comprovativo"}</a></p>`, B);
   return { subject: `Recebemos o teu pedido ${order.id}: falta só o pagamento`, html, fromName: brand };
 }
 

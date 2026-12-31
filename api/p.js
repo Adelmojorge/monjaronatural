@@ -5,7 +5,7 @@ import { capi, money, orderCustom, utmParts } from "./_lib/meta.js";
 import { send, fail, readJson, readRaw, query, siteUrl, orderId, rid, clean, normPhone, isEmail, wrap } from "./_lib/util.js";
 import { fire } from "./_lib/hooks.js";
 import { browserPixels } from "./_lib/integrations.js";
-import { sendEmail, saleEmail, orderReceivedEmail } from "./_lib/email.js";
+import { sendEmail, saleEmail, orderReceivedEmail, brandFromCheckout } from "./_lib/email.js";
 import { ppEnabled, createReference, validSignature } from "./_lib/proxypay.js";
 import { quizPublic } from "./_lib/quiz.js";
 import { applyProxyPayment, syncProxyPay } from "./_lib/orders.js";
@@ -176,7 +176,7 @@ export default wrap(async (req, res) => {
     if (cp.id) await q(`UPDATE coupons SET uses = uses + 1 WHERE id = $1`, [cp.id]);
     const base = r.cfg.domain ? "https://" + r.cfg.domain : siteUrl(req);
     await Promise.all([
-      email ? sendEmail({ to: email, ...orderReceivedEmail({ site: siteUrl(req), order: o, link: `${base}/c/${c.slug}?o=${o.id}&t=${o.token}`, entity: o.pay_entity || s.entity, reference: o.pay_ref || s.reference, auto: o.pay_method === "proxypay", hours }) })
+      email ? sendEmail({ to: email, ...orderReceivedEmail({ site: siteUrl(req), order: o, link: `${base}/c/${c.slug}?o=${o.id}&t=${o.token}`, entity: o.pay_entity || s.entity, reference: o.pay_ref || s.reference, auto: o.pay_method === "proxypay", hours, brand: brandFromCheckout(c.config) }) })
         .then((x) => q(`INSERT INTO delivery_log (order_id, channel, to_addr, ok, detail) VALUES ($1,'pedido',$2,$3,$4)`, [o.id, email, !!x.ok, x.ok ? "pedido recebido" : x.error || "não enviado"])).catch(() => {}) : null,
       fire("order.created", o),
       capi({ event: "GerouReferencia", eventId: "ref_" + o.id, order: o, tracking, customData: orderCustom(o, s), url: tracking.url, settings: s }),
