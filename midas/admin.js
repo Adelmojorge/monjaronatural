@@ -1345,7 +1345,7 @@
         banner_url: f.banner_url.value, title: f.title.value, subtitle: f.subtitle.value, cta_text: f.cta_text.value, guarantee_days: Number(f.guarantee_days.value),
         footer_note: f.footer_note.value, ask_email: f.ask_email.checked, redirect_url: f.redirect_url.value, bumps, badges: cfg.badges || [],
         upsell_product_id: cfg.upsell_product_id || 0, downsell_product_id: cfg.downsell_product_id || 0, coupons: cfg.coupons, accent: cfg.accent, domain: f.domain.value,
-        brand: f.brand.value, brand_logo: f.brand_logo.value, brand_from: f.brand_from.value, brand_color: cfg.brand_color || "", brand_accent: cfg.brand_accent || "", brand_ink: cfg.brand_ink || "" } });
+        brand: f.brand.value, brand_logo: f.brand_logo.value, brand_from: f.brand_from.value, brand_banner: cfg.brand_banner || "", brand_site: cfg.brand_site || "", brand_support: cfg.brand_support || "", brand_color: cfg.brand_color || "", brand_accent: cfg.brand_accent || "", brand_ink: cfg.brand_ink || "" } });
       toast("Checkout guardado");
       route();
     }, c.id ? `<button type="button" class="btn red" data-act="delCheckout" data-id="${c.id}">Apagar</button>` : "");

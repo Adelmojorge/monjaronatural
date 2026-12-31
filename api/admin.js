@@ -58,6 +58,9 @@ function cleanCheckoutConfig(cfg = {}) {
     // Marca nos e-mails ao cliente (em vez da MidasPay)
     brand: clean(cfg.brand, 60),
     brand_logo: safeUrl(cfg.brand_logo),
+    brand_banner: safeUrl(cfg.brand_banner),
+    brand_site: safeUrl(cfg.brand_site),
+    brand_support: safeUrl(cfg.brand_support),
     brand_from: /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(String(cfg.brand_from || "").trim()) ? String(cfg.brand_from).trim().slice(0, 120) : "",
     brand_color: /^#[0-9a-f]{6}$/i.test(cfg.brand_color || "") ? cfg.brand_color : "",
     brand_accent: /^#[0-9a-f]{6}$/i.test(cfg.brand_accent || "") ? cfg.brand_accent : "",
