@@ -465,9 +465,11 @@ export default wrap(async (req, res) => {
     const vals = [title, clean(b.subtitle, 200), safeUrl(b.cover_url), safeUrl(b.banner_url), b.mentor_lock === "1" || b.mentor_lock === true];
     if (b.id) {
       await q(`UPDATE m_modules SET title=$1, subtitle=$2, cover_url=$3, banner_url=$4, mentor_lock=$5 WHERE id=$6 AND course_id=$7`, [...vals, Number(b.id), c.id]);
+      if ("product_id" in b) await q(`UPDATE m_modules SET product_id=$1, unlock_url=$2, unlock_price=$3 WHERE id=$4 AND course_id=$5`, [Math.max(0, Number(b.product_id) || 0), safeUrl(b.unlock_url), Math.max(0, Math.round(Number(b.unlock_price) || 0)), Number(b.id), c.id]);
     } else {
       const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_modules WHERE course_id=$1`, [c.id]);
-      await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url, mentor_lock) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [c.id, mx.p + 1, ...vals]);
+      await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url, mentor_lock, product_id, unlock_url, unlock_price) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [c.id, mx.p + 1, ...vals, Math.max(0, Number(b.product_id) || 0), safeUrl(b.unlock_url), Math.max(0, Math.round(Number(b.unlock_price) || 0))]);
     }
     return send(res, 200, await courseView(member, true));
   }
