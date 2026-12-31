@@ -423,3 +423,101 @@ footer.foot a{color:#a9b8b1;text-decoration:underline}
   .pcard .pact .btn{padding:9px 10px;font-size:13px}
   .dlg{max-height:calc(100vh - 24px);overflow:auto}
 }
+
+/* ---------- foto de perfil ---------- */
+.avatar.has{padding:0;overflow:hidden;background:var(--card2)}
+.avatar img,.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--g),#178a5d);color:#03140c;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-size:14px;overflow:hidden}
+.av.has{background:var(--card2)}
+.av.xl{width:84px;height:84px;font-size:32px}
+.av.sm{width:30px;height:30px;font-size:12.5px;margin:6px 8px 0 0;align-self:flex-start}
+.av.sm.ghost{background:none}
+.wa .m.out .av{display:none}
+.avrow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{padding:10px 14px;border-radius:10px;border:1px solid var(--line);font-weight:700;font-size:14px}
+.seg button.on{border-color:var(--g);background:var(--gd);color:var(--g)}
+@media (max-width:700px){.av.sm{width:26px;height:26px;margin-right:6px}}
+
+/* ---------- modo claro ---------- */
+html[data-theme=light]{
+  --bg:#F4F7F5;--bg2:#FFFFFF;--card:#FFFFFF;--card2:#E9F0EC;--line:rgba(12,32,22,.11);--line2:rgba(14,159,110,.4);
+  --g:#0E9F6E;--g2:#0B8A5F;--gd:#DDF5EA;--txt:#0F1C16;--mut:#5A6B63;--red:#D92D20;
+  --wa-bg:#EFEAE2;--wa-in:#FFFFFF;--wa-out:#D9FDD3;--wa-head:#F0F2F5;color-scheme:light;
+}
+html[data-theme=light] .btn.green,html[data-theme=light] .side .it .dot.ok,html[data-theme=light] .wa .b .n .badge,html[data-theme=light] .av:not(.has),html[data-theme=light] .avatar:not(.has){color:#fff}
+html[data-theme=light] .btn.green:hover{background:#0B8A5F}
+html[data-theme=light] .btn.white{background:#0F1C16;color:#fff}
+html[data-theme=light] .btn.white:hover{background:#24352d}
+html[data-theme=light] .btn.grey{background:rgba(15,28,22,.08);color:var(--txt)}
+html[data-theme=light] .btn.grey:hover{background:rgba(15,28,22,.14)}
+html[data-theme=light] .icon-btn{border-color:rgba(15,28,22,.3);background:rgba(255,255,255,.8)}
+html[data-theme=light] .nav{background:linear-gradient(180deg,rgba(244,247,245,.96) 10%,rgba(244,247,245,0))}
+html[data-theme=light] .nav.solid{background:rgba(255,255,255,.97)}
+html[data-theme=light] .nav .links{color:var(--txt)}
+html[data-theme=light] .menu .drop{background:#fff;box-shadow:0 20px 50px rgba(12,32,22,.16)}
+html[data-theme=light] .menu .drop a,html[data-theme=light] .menu .drop button{color:var(--txt)}
+html[data-theme=light] .menu .drop a:hover,html[data-theme=light] .menu .drop button:hover{background:rgba(12,32,22,.05);color:var(--txt)}
+html[data-theme=light] .menu .drop .who b{color:var(--txt)}
+html[data-theme=light] .hero .bg::after{background:linear-gradient(77deg,rgba(244,247,245,.96) 0,rgba(244,247,245,.72) 40%,rgba(244,247,245,0) 72%),linear-gradient(0deg,var(--bg) 0,rgba(244,247,245,0) 34%)}
+html[data-theme=light] .hero h1 b{text-shadow:none}
+html[data-theme=light] .hero p{color:#22322b;text-shadow:none}
+html[data-theme=light] .hero .meta,html[data-theme=light] .hero .next{color:#3d4d46}
+html[data-theme=light] .hero .meta .tag{border-color:rgba(15,28,22,.35)}
+html[data-theme=light] .arrow{background:rgba(255,255,255,.75);color:var(--txt)}
+html[data-theme=light] .arrow:hover{background:rgba(255,255,255,.92)}
+html[data-theme=light] .card{box-shadow:0 1px 0 var(--line),0 6px 18px rgba(12,32,22,.06)}
+html[data-theme=light] .card:hover,html[data-theme=light] .poster:hover{box-shadow:0 18px 40px rgba(12,32,22,.18),0 0 0 1px var(--line2)}
+html[data-theme=light] .card .pbar,html[data-theme=light] .poster .pp{background:rgba(12,32,22,.12)}
+html[data-theme=light] .top10 .poster .big{-webkit-text-stroke-color:rgba(14,159,110,.6)}
+html[data-theme=light] .mhead::after{background:linear-gradient(77deg,rgba(244,247,245,.97) 0,rgba(244,247,245,.7) 50%,rgba(244,247,245,.1) 100%)}
+html[data-theme=light] .mhead p{color:#3d4d46}
+html[data-theme=light] .ep .t .pbar{background:rgba(12,32,22,.15)}
+html[data-theme=light] .prose{color:#26362f}
+html[data-theme=light] .prose h2,html[data-theme=light] .prose strong{color:var(--txt)}
+html[data-theme=light] .prose blockquote{background:rgba(14,159,110,.07)}
+html[data-theme=light] .side .sh .prog{background:rgba(12,32,22,.1)}
+html[data-theme=light] .side .it:hover{background:rgba(12,32,22,.03)}
+html[data-theme=light] .side .it.on{background:rgba(14,159,110,.09)}
+html[data-theme=light] .side .it .dot{border-color:rgba(12,32,22,.25)}
+html[data-theme=light] .page .field label,html[data-theme=light] .dlg .field label{color:var(--mut)}
+html[data-theme=light] .page .field input,html[data-theme=light] .page .field textarea,html[data-theme=light] .page .field select,
+html[data-theme=light] .dlg .field input,html[data-theme=light] .dlg .field textarea,html[data-theme=light] .dlg .field select{background:#fff;border-color:rgba(12,32,22,.18);color:var(--txt)}
+html[data-theme=light] .page .field input:focus,html[data-theme=light] .dlg .field input:focus,html[data-theme=light] .page .field textarea:focus,html[data-theme=light] .dlg .field textarea:focus{background:#fff;border-color:var(--g)}
+html[data-theme=light] .page .err,html[data-theme=light] .dlg .err{color:#B42318;background:rgba(217,45,32,.08)}
+html[data-theme=light] .page .note,html[data-theme=light] .dlg .note{color:#14553d}
+html[data-theme=light] .wa{background:#D9DDE0}
+html[data-theme=light] .wa .box,html[data-theme=light] .wa .head,html[data-theme=light] .mock{border-color:rgba(12,32,22,.1)}
+html[data-theme=light] .wa .head small,html[data-theme=light] .wa .b.del,html[data-theme=light] .wa .empty{color:#667781}
+html[data-theme=light] .wa .msgs{background-image:radial-gradient(rgba(12,32,22,.05) 1px,transparent 1px)}
+html[data-theme=light] .wa .day span{background:#fff;color:#54656f}
+html[data-theme=light] .wa .b{color:#111b21}
+html[data-theme=light] .wa .b .tm{color:rgba(17,27,33,.5)}
+html[data-theme=light] .wa .b .x{background:rgba(0,0,0,.08);color:#54656f}
+html[data-theme=light] .wa .foot textarea{background:#fff;color:#111b21}
+html[data-theme=light] .wa .sys span{background:#FFF5C4;color:#54460f}
+html[data-theme=light] .pay li{color:#26362f}
+html[data-theme=light] .mock{box-shadow:0 30px 80px rgba(12,32,22,.2)}
+html[data-theme=light] #modal .dlg,html[data-theme=light] .ask-d{background:#fff;color:var(--txt);box-shadow:0 30px 90px rgba(12,32,22,.25)}
+html[data-theme=light] #modal .dlg .x{background:rgba(12,32,22,.06);color:var(--txt)}
+html[data-theme=light] .promo .art{background:linear-gradient(0deg,#fff 0,rgba(255,255,255,0) 60%),url(/membros/img/comunidade.jpg) center/cover}
+html[data-theme=light] .promo p{color:#3d4d46}
+html[data-theme=light] .promo .feat div{color:#26362f}
+html[data-theme=light] .promo .later:hover{color:var(--txt)}
+html[data-theme=light] .ask-r .btn{background:rgba(12,32,22,.07);color:var(--txt)}
+html[data-theme=light] .ask-r .btn.red{background:#C0392B;color:#fff}
+html[data-theme=light] .pill{background:rgba(12,32,22,.06)}
+html[data-theme=light] .pill.r{color:#B42318}
+html[data-theme=light] .tabs button.on{background:var(--txt);color:#fff;border-color:var(--txt)}
+html[data-theme=light] #toast div{background:#0F1C16;color:#fff}
+html[data-theme=light] footer.foot{color:#6b7c74}
+html[data-theme=light] footer.foot a{color:#3d4d46}
+html[data-theme=light] .mobnav{background:rgba(255,255,255,.98)}
+html[data-theme=light] .mobnav a{color:#6b7c74}
+html[data-theme=light] .mobnav a.on{color:var(--txt)}
+html[data-theme=light] .pcard .pimg{background-color:#E9F0EC}
+html[data-theme=light] .pcard .pnote{color:#3d4d46;background:rgba(12,32,22,.04)}
+html[data-theme=light] .poster img{background:#E9F0EC}
+html[data-theme=light] .mhead{background-color:#E9F0EC}
+html[data-theme=light] .player,html[data-theme=light] .vp,html[data-theme=light] .poster .lockb,html[data-theme=light] .ed-bar{color:#EEF5F1;--txt:#EEF5F1;--mut:#93A69D}
+html[data-theme=light] .auth{color:#EEF5F1;--txt:#EEF5F1;--mut:#93A69D;--line:rgba(255,255,255,.08)}

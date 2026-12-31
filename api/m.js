@@ -67,6 +67,8 @@ async function setup() {
       await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS mentor_lock BOOLEAN NOT NULL DEFAULT false`);
       await q(`ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS mentor_lock BOOLEAN NOT NULL DEFAULT false`);
     }
+    const av = await q(`SELECT 1 FROM information_schema.columns WHERE table_name = 'm_members' AND column_name = 'avatar_url'`);
+    if (!av.length) await q(`ALTER TABLE m_members ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT ''`);
     await seed();
     await ensureKit();
   })().catch((e) => { ready = null; throw e; });
@@ -219,7 +221,7 @@ function ytId(input) {
 }
 
 function publicMember(m) {
-  return m ? { id: m.id, name: m.name, email: m.email } : null;
+  return m ? { id: m.id, name: m.name, email: m.email, avatar: m.avatar_url || "" } : null;
 }
 
 async function courseView(member, admin) {
@@ -269,7 +271,8 @@ export default wrap(async (req, res) => {
     const member = await currentMember(req);
     const admin = await isAdmin(req);
     if (!member && !admin) return send(res, 200, { member: null, admin: false });
-    return send(res, 200, { member: publicMember(member), ...(await courseView(member, admin)) });
+    const g = admin ? await getSettings() : null;
+    return send(res, 200, { member: publicMember(member), admin_avatar: g ? g.mb_admin_avatar || "" : "", ...(await courseView(member, admin)) });
   }
 
   if ((a === "signup" || a === "reset") && req.method === "POST") {
@@ -384,15 +387,16 @@ export default wrap(async (req, res) => {
     if (req.method === "GET") {
       const after = Number(qs.after) || 0;
       const rows = after
-        ? await q(`SELECT id, member_id, is_admin, name, body, deleted, created_at FROM m_messages WHERE course_id = $1 AND id > $2 ORDER BY id LIMIT 200`, [c.id, after])
-        : (await q(`SELECT id, member_id, is_admin, name, body, deleted, created_at FROM m_messages WHERE course_id = $1 ORDER BY id DESC LIMIT 150`, [c.id])).reverse();
+        ? await q(`SELECT x.id, x.member_id, x.is_admin, x.name, x.body, x.deleted, x.created_at, mm.avatar_url FROM m_messages x LEFT JOIN m_members mm ON mm.id = x.member_id AND NOT x.is_admin WHERE x.course_id = $1 AND x.id > $2 ORDER BY x.id LIMIT 200`, [c.id, after])
+        : (await q(`SELECT x.id, x.member_id, x.is_admin, x.name, x.body, x.deleted, x.created_at, mm.avatar_url FROM m_messages x LEFT JOIN m_members mm ON mm.id = x.member_id AND NOT x.is_admin WHERE x.course_id = $1 ORDER BY x.id DESC LIMIT 150`, [c.id])).reverse();
+      const adminAv = (await getSettings()).mb_admin_avatar || "";
       const deletedRecent = after ? (await q(`SELECT id FROM m_messages WHERE course_id = $1 AND deleted AND id <= $2 AND created_at > now() - interval '2 days'`, [c.id, after])).map((r) => Number(r.id)) : [];
       const members = await one(`SELECT COUNT(*)::int AS n FROM m_members`);
       return send(res, 200, {
         me: member ? member.id : 0, admin,
         members: members ? members.n : 0,
         deleted: deletedRecent,
-        messages: rows.map((r) => ({ id: Number(r.id), mine: !!((member && !r.is_admin && r.member_id === member.id) || (admin && r.is_admin)), member_id: r.member_id, admin: r.is_admin, name: r.name, body: r.deleted ? "" : r.body, deleted: r.deleted, at: r.created_at })),
+        messages: rows.map((r) => ({ id: Number(r.id), mine: !!((member && !r.is_admin && r.member_id === member.id) || (admin && r.is_admin)), member_id: r.member_id, admin: r.is_admin, name: r.name, avatar: r.is_admin ? adminAv : r.avatar_url || "", body: r.deleted ? "" : r.body, deleted: r.deleted, at: r.created_at })),
       });
     }
     if (req.method === "POST") {
@@ -611,6 +615,32 @@ export default wrap(async (req, res) => {
     if (r && r.skipped) return fail(res, 400, "O envio de e-mails não está configurado.");
     if (r && r.ok === false) return fail(res, 502, r.error || "O e-mail não foi enviado.");
     return send(res, 200, { ok: true });
+  }
+  // Foto de perfil (aluno, ou o mentor quando entra como administrador). Corpo = imagem já reduzida no navegador.
+  if (a === "avatar" && req.method === "POST") {
+    const member = await currentMember(req);
+    const admin = !member && (await isAdmin(req));
+    if (!member && !admin) return fail(res, 401, "Entra na tua conta.");
+    if (await limited("mb_avatar:" + (member ? member.id : "admin"), 20, 3600)) return fail(res, 429, "Muitas mudanças de foto seguidas. Espera um pouco.");
+    await hit("mb_avatar:" + (member ? member.id : "admin"));
+    const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    let url = "";
+    if (mime !== "application/json") {
+      if (!IMG_TYPES[mime]) return fail(res, 415, "Envia uma imagem JPG, PNG ou WebP.");
+      const data = await readRaw(req);
+      if (data.length < 100) return fail(res, 400, "Imagem vazia.");
+      if (data.length > 600 * 1024) return fail(res, 413, "A foto é demasiado grande. Escolhe outra.");
+      const id = "pub_" + rid(12);
+      await q(`INSERT INTO files (id, mime, data, size) VALUES ($1,$2,$3,$4)`, [id, mime, data.toString("base64"), data.length]);
+      url = "/api/p?a=file&id=" + id;
+    }
+    // Apaga a foto anterior para não acumular ficheiros
+    const old = member ? member.avatar_url : (await getSettings()).mb_admin_avatar;
+    const oldId = String(old || "").match(/id=(pub_[\w-]+)/);
+    if (oldId) await q(`DELETE FROM files WHERE id = $1`, [oldId[1]]).catch(() => {});
+    if (member) { const [m] = await q(`UPDATE m_members SET avatar_url = $1 WHERE id = $2 RETURNING *`, [url, member.id]); return send(res, 200, { ok: true, avatar: url, member: publicMember(m) }); }
+    await setSettings({ mb_admin_avatar: url });
+    return send(res, 200, { ok: true, avatar: url });
   }
   if (a === "upload" && req.method === "POST") {
     await needAdmin(req);

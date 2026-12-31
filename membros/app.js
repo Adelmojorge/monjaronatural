@@ -86,10 +86,55 @@
   function shortTitle(t) { return String(t).replace(/^(Aula|Módulo)\s+\d+\s*[—–-]\s*/i, ""); }
   function modTag(m) { var x = String(m.title).match(/^Módulo\s+(\d+)/i); return x ? "M" + x[1] : (m.title.split(/[\s—–-]/)[0] || "").toUpperCase(); }
 
+  /* ---------------- aparência (claro / escuro) ---------------- */
+  function themePref() { try { return localStorage.getItem("cd_theme") || "dark"; } catch (e) { return "dark"; } }
+  function applyTheme(p) {
+    var t = p === "auto" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : p;
+    document.documentElement.setAttribute("data-theme", t);
+    var mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute("content", t === "light" ? "#F4F7F5" : "#040806");
+  }
+  function setTheme(p) { try { localStorage.setItem("cd_theme", p); } catch (e) {} applyTheme(p); }
+  applyTheme(themePref());
+  try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () { if (themePref() === "auto") applyTheme("auto"); }); } catch (e) {}
+  function isLight() { return document.documentElement.getAttribute("data-theme") === "light"; }
+
+  /* ---------------- foto de perfil ---------------- */
+  function myAvatar() { return S.me ? S.me.avatar || "" : S.realAdmin ? S.adminAvatar || "" : ""; }
+  function avatarHtml(url, name, cls) {
+    return url ? '<span class="' + (cls || "av") + ' has"><img src="' + esc(url) + '" alt=""></span>' : '<span class="' + (cls || "av") + '">' + esc(((name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>";
+  }
+  // Reduz a foto no navegador (quadrado 320×320, JPEG) antes de enviar
+  function shrinkPhoto(file) {
+    return new Promise(function (ok, bad) {
+      if (!/^image\//.test(file.type)) return bad(new Error("Escolhe uma imagem (JPG, PNG ou WebP)."));
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas"); c.width = c.height = 320;
+        c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 320, 320);
+        URL.revokeObjectURL(u);
+        c.toBlob(function (b) { b ? ok(b) : bad(new Error("Não foi possível ler a foto.")); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); bad(new Error("Não foi possível abrir esta imagem.")); };
+      img.src = u;
+    });
+  }
+  function pickAvatar() {
+    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      toast("A enviar a foto…");
+      shrinkPhoto(f).then(function (b) { return api("avatar", b, { raw: true, type: "image/jpeg" }); }).then(function (j) {
+        if (S.me) S.me = j.member || S.me; else S.adminAvatar = j.avatar;
+        toast("Foto atualizada"); route();
+      }).catch(function (er) { toast(er.message, true); });
+    };
+    inp.click();
+  }
+
   /* ---------------- dados ---------------- */
   function load() {
     return api("me").then(function (j) {
-      S.me = j.member; S.realAdmin = !!j.admin;
+      S.me = j.member; S.realAdmin = !!j.admin; S.adminAvatar = j.admin_avatar || "";
       if (!S.realAdmin) S.preview = false;
       S.admin = S.realAdmin && !S.preview;
       S.data = j.course ? j : null;
@@ -112,9 +157,10 @@
       '<a href="#/comunidade" class="' + (active === "com" ? "on" : "") + '">Comunidade' + comLock + "</a>" +
       (S.admin ? '<a href="#/gestao" class="' + (active === "admin" ? "on" : "") + '">Gestão</a>' : "") + "</nav>" +
       '<div class="right">' + (S.admin ? '<button class="btn sm ' + (S.edit ? "green" : "ghost") + '" data-act="toggle-edit">' + (S.edit ? "✎ A editar" : "✎ Editar") + "</button>" : "") +
-      '<div class="menu" id="menu"><button class="avatar" data-act="menu" aria-label="Conta">' + esc(ini) + "</button>" +
+      '<div class="menu" id="menu"><button class="avatar' + (myAvatar() ? " has" : "") + '" data-act="menu" aria-label="Conta">' + (myAvatar() ? '<img src="' + esc(myAvatar()) + '" alt="">' : esc(ini)) + "</button>" +
       '<div class="drop"><div class="who"><b>' + esc(who) + "</b>" + esc(S.me ? S.me.email : "Modo administrador") + "</div>" +
-      (S.me ? '<a href="#/conta">' + I.user + " A minha conta</a>" : "") +
+      '<a href="#/conta">' + I.user + (S.me ? " A minha conta" : " Foto e aparência") + "</a>" +
+      '<button data-act="theme">' + (isLight() ? "🌙 Modo escuro" : "☀️ Modo claro") + "</button>" +
       '<a href="#/comunidade">' + I.chat + " Comunidade</a>" +
       (S.data && S.data.course.support_whatsapp ? '<a href="https://wa.me/' + esc(S.data.course.support_whatsapp) + '" target="_blank" rel="noopener">💬 Suporte no WhatsApp</a>' : "") +
       (S.admin ? '<button data-act="preview-on">👁 Ver como aluno</button>' : "") + (S.preview ? '<button data-act="preview-off">✎ Voltar a administrador</button>' : "") +
@@ -374,7 +420,7 @@
       (next ? '<a class="btn sm green" href="#/aula/' + next.l.id + '">Próxima ›</a>' : "") +
       (S.edit ? '<button class="btn sm" style="background:var(--gold);color:#1b1306" data-act="edit-lesson" data-id="' + l.id + '">✎ Editar aula</button>' : "") + "</div></div>" +
       (l.body ? '<div class="prose">' + md(l.body) + "</div>" : "") +
-      '<div class="prose" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div><b style="color:#fff">Tens dúvidas sobre esta aula?</b><div style="color:var(--mut);font-size:13.5px">Pergunta na comunidade: eu e os outros alunos respondemos.</div></div><a class="btn sm green" href="#/comunidade">' + I.chat + " Ir à comunidade</a></div>" +
+      '<div class="prose" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div><b style="color:var(--txt)">Tens dúvidas sobre esta aula?</b><div style="color:var(--mut);font-size:13.5px">Pergunta na comunidade: eu e os outros alunos respondemos.</div></div><a class="btn sm green" href="#/comunidade">' + I.chat + " Ir à comunidade</a></div>" +
       '</div><aside class="side"><div class="sh"><small>' + esc(modTag(m)) + " · " + m.lessons.length + " aulas</small><b>" + esc(m.title) + '</b><div class="prog"><i style="width:' + modProg(m) + '%"></i></div></div>' +
       '<div class="mod-sel"><select id="modsel">' + S.data.modules.map(function (mm) { return '<option value="' + mm.id + '"' + (mm.id === m.id ? " selected" : "") + ">" + esc(mm.title) + "</option>"; }).join("") + "</select></div>" +
       '<div class="list">' + list + "</div></aside></div>";
@@ -552,7 +598,8 @@
     var canDel = !m.deleted && (m.mine || isAdmin);
     var b = m.deleted ? '<div class="b del">🚫 Mensagem apagada</div>'
       : '<div class="b">' + name + linkify(esc(m.body)) + '<span class="tm">' + tm + "</span>" + (canDel ? '<button class="x" data-act="msg-del" data-id="' + m.id + '" title="Apagar">×</button>' : "") + "</div>";
-    box.insertAdjacentHTML("beforeend", '<div class="m ' + (m.mine ? "out " : "") + (first ? "first" : "") + '" data-mid="' + m.id + '">' + b + "</div>");
+    var av = !m.mine ? (first ? avatarHtml(m.avatar, m.name, "av sm") : '<span class="av sm ghost"></span>') : "";
+    box.insertAdjacentHTML("beforeend", '<div class="m ' + (m.mine ? "out " : "") + (first ? "first" : "") + '" data-mid="' + m.id + '">' + av + b + "</div>");
   }
   function linkify(s) { return s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener nofollow" style="color:#53bdeb;text-decoration:underline">$1</a>'); }
   function pagePaywall() {
@@ -568,11 +615,20 @@
   }
 
   /* ---------------- conta ---------------- */
+  function looksPanel() {
+    var p = themePref();
+    return '<div class="panel"><h2>Foto de perfil</h2><div class="avrow">' + avatarHtml(myAvatar(), S.me ? S.me.name : "Mentor", "av xl") +
+      '<div><p style="color:var(--mut);font-size:13.5px;margin-bottom:10px">Aparece no menu e nas tuas mensagens da comunidade.</p><button class="btn sm green" data-act="avatar-pick">' + (myAvatar() ? "Mudar foto" : "Escolher foto") + "</button>" +
+      (myAvatar() ? ' <button class="btn sm ghost" data-act="avatar-del">Remover</button>' : "") + "</div></div></div>" +
+      '<div class="panel"><h2>Aparência</h2><div class="seg">' + [["dark", "🌙 Escuro"], ["light", "☀️ Claro"], ["auto", "⚙️ Igual ao telemóvel"]].map(function (o) {
+        return '<button data-act="theme-set" data-v="' + o[0] + '" class="' + (p === o[0] ? "on" : "") + '">' + o[1] + "</button>"; }).join("") + "</div></div>";
+  }
   function pageAccount() {
-    if (!S.me) return go(S.admin ? "#/gestao" : "#/");
+    if (!S.me && S.realAdmin) { mount('<div class="page" style="max-width:720px"><h1 style="font-size:30px;margin-bottom:18px">Foto e aparência</h1>' + looksPanel() + "</div>" + footer(), "admin"); return; }
+    if (!S.me) return go("#/");
     var t = totals();
-    mount('<div class="page" style="max-width:720px"><h1 style="font-size:30px;margin-bottom:18px">A minha conta</h1>' +
-      '<div class="panel"><h2>O teu progresso</h2><div style="font-size:34px;font-weight:800" class="g">' + t.p + '%</div><div style="color:var(--mut)">' + t.d + " de " + t.n + ' aulas concluídas</div><div style="height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:10px"><i style="display:block;height:100%;width:' + t.p + '%;background:var(--g);border-radius:3px"></i></div></div>' +
+    mount('<div class="page" style="max-width:720px"><h1 style="font-size:30px;margin-bottom:18px">A minha conta</h1>' + looksPanel() +
+      '<div class="panel"><h2>O teu progresso</h2><div style="font-size:34px;font-weight:800" class="g">' + t.p + '%</div><div style="color:var(--mut)">' + t.d + " de " + t.n + ' aulas concluídas</div><div style="height:6px;border-radius:3px;background:var(--line);margin-top:10px"><i style="display:block;height:100%;width:' + t.p + '%;background:var(--g);border-radius:3px"></i></div></div>' +
       '<div class="panel"><h2>Perfil</h2><div id="err"></div><form id="f"><div class="field"><label>Nome</label><input name="name" value="' + esc(S.me.name) + '"></div><div class="field"><label>E-mail</label><input value="' + esc(S.me.email) + '" disabled></div>' +
       '<div class="grid2"><div class="field"><label>Palavra-passe atual</label><input name="password" type="password" autocomplete="current-password"></div><div class="field"><label>Nova palavra-passe</label><input name="new_password" type="password" autocomplete="new-password" minlength="8"></div></div>' +
       '<button class="btn green" type="submit">Guardar</button></form></div>' +
@@ -709,6 +765,10 @@
     if (a === "close") closeModal();
     else if (a === "menu") menu.classList.toggle("open");
     else if (a === "install") { if (menu) menu.classList.remove("open"); installApp(); }
+    else if (a === "theme") { setTheme(isLight() ? "dark" : "light"); route(); }
+    else if (a === "theme-set") { setTheme(t.dataset.v); route(); }
+    else if (a === "avatar-pick") pickAvatar();
+    else if (a === "avatar-del") api("avatar", {}).then(function (j) { if (S.me) S.me = j.member || S.me; else S.adminAvatar = ""; toast("Foto removida"); route(); }).catch(function (er) { toast(er.message, true); });
     else if (a === "logout") api("logout", {}).then(function () { S.me = null; S.admin = false; S.data = null; try { sessionStorage.removeItem("cd_promo"); } catch (er) {} go("#/entrar"); });
     else if (a === "preview-on") { S.preview = true; try { localStorage.setItem("cd_preview", "1"); sessionStorage.removeItem("cd_promo"); } catch (er) {} load().then(function () { go("#/"); maybePromo(true); }); }
     else if (a === "preview-off") { S.preview = false; try { localStorage.setItem("cd_preview", "0"); } catch (er) {} load().then(function () { go("#/"); }); }
