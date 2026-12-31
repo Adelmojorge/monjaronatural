@@ -253,6 +253,7 @@ export async function handleChat(a, req, res, { member, owner, role, mentors, co
     if ("name" in b) { const n = cleanText(b.name, 60); if (n.length < 2) return fail(res, 400, "O nome do grupo é curto demais."); if (n !== groupOf(g, cfg).name) { patch.mb_group_name = n; msgs.push(`mudou o nome do grupo para «${n}»`); } }
     if ("desc" in b) { const d = cleanText(b.desc, 500); if (d !== groupOf(g, cfg).desc) { patch.mb_group_desc = d; msgs.push("mudou a descrição do grupo"); } }
     if (b.photo === "") { patch.mb_group_photo = ""; msgs.push("repôs a foto do grupo"); }
+    else if (/^\/membros\/img\/grupo-[abc]\.svg$/.test(String(b.photo || ""))) { patch.mb_group_photo = b.photo; msgs.push("mudou a foto do grupo"); }
     if (Object.keys(patch).length) await setSettings(patch);
     for (const t of msgs) await sys(`${myName.split(" ")[0]} ${t}`);
     return send(res, 200, { ok: true, group: groupOf({ ...g, ...patch }, cfg) });

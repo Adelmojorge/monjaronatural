@@ -422,7 +422,7 @@
       var media = (X.media || []).slice(0, 12);
       var gr = X.group || {};
       sheet("Informação do grupo", '<div class="gi-top"><div class="gi big"><img src="' + c.esc(gr.photo || "/membros/img/grupo.svg") + '" alt="">' + (X.admin ? '<button type="button" class="cam" data-act="wa-gphoto" aria-label="Mudar a foto do grupo">📷</button>' : "") + "</div><h3>" + c.esc(gr.name || "Comunidade") + "</h3><small>Grupo · " + ps.length + " participantes · " + on + " online</small><p>" + c.esc(gr.desc || "") + "</p>" +
-        (X.admin ? '<button type="button" class="btn sm ghost" data-act="wa-gedit" style="margin-top:12px">✏️ Editar nome e descrição</button>' : "") + "</div>" +
+        (X.admin ? '<button type="button" class="btn sm ghost" data-act="wa-gedit" style="margin-top:12px">✏️ Editar foto, nome e descrição</button>' : "") + "</div>" +
         (media.length ? '<div class="sh-t">Fotos</div><div class="gmed">' + media.map(function (m) { return '<button type="button" data-act="wa-img" data-src="' + c.esc(m.file) + '"><img src="' + c.esc(m.file) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") +
         '<div class="sh-t">' + ps.length + " participantes</div>" + ps.map(function (p) {
           var can = canTouch(p);
@@ -436,7 +436,8 @@
     var c = X.ctx, gr = X.group || {};
     closeMenu();
     sheet("Editar grupo", '<form id="wa-gf" style="padding:14px 20px"><div class="field"><label>Nome do grupo</label><input name="name" maxlength="60" value="' + c.esc(gr.name || "") + '"></div><div class="field"><label>Descrição</label><textarea name="desc" rows="4" maxlength="500">' + c.esc(gr.desc || "") + '</textarea></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn green" type="submit">Guardar</button>' + (/api\/p/.test(gr.photo || "") ? '<button type="button" class="btn ghost" data-act="wa-gphoto-reset">Repor a foto original</button>' : "") + "</div></form>");
+      '<div class="field"><label>Foto do grupo</label><div class="gpre">' + ["a", "b", "c"].map(function (k) { var u = "/membros/img/grupo-" + k + ".svg"; var on = (gr.photo || "") === u || (k === "a" && /grupo\.svg$/.test(gr.photo || "")); return '<button type="button" data-act="wa-gpreset" data-u="' + u + '" class="' + (on ? "on" : "") + '" aria-label="Capa ' + k.toUpperCase() + '"><img src="' + u + '" alt=""></button>'; }).join("") + '<button type="button" data-act="wa-gphoto" class="up">📷<small>A tua foto</small></button></div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn green" type="submit">Guardar</button></div></form>');
     document.getElementById("wa-gf").onsubmit = function (e) {
       e.preventDefault();
       c.api("chat_group", { name: e.target.name.value, desc: e.target.desc.value }).then(function (r) { X.group = r.group; groupHead(r.group); c.toast("Grupo atualizado"); closeMenu(); poll(false); }).catch(function (er) { c.toast(er.message, true); });
@@ -530,6 +531,7 @@
     else if (a === "wa-close") closeMenu();
     else if (a === "wa-person") personMenu(id);
     else if (a === "wa-gedit") editGroup();
+    else if (a === "wa-gpreset") X.ctx.api("chat_group", { photo: t.dataset.u }).then(function (r) { X.group = r.group; groupHead(r.group); X.ctx.toast("Foto do grupo atualizada"); poll(false); editGroup(); }).catch(function (er) { X.ctx.toast(er.message, true); });
     else if (a === "wa-gphoto") groupPhoto();
     else if (a === "wa-gphoto-reset") X.ctx.api("chat_group", { photo: "" }).then(function (r) { X.group = r.group; groupHead(r.group); closeMenu(); X.ctx.toast("Foto original reposta"); poll(false); }).catch(function (er) { X.ctx.toast(er.message, true); });
     else if (a === "wa-setrole") setRole(id, t.dataset.role);

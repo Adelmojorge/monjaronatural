@@ -705,3 +705,10 @@ html[data-theme=light] .wa-menu button.pp:hover,html[data-theme=light] .wa-menu 
 .wa-menu .gi-top .cam{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;background:#00a884;font-size:16px;display:flex;align-items:center;justify-content:center;border:3px solid #233138}
 html[data-theme=light] .wa-menu .gi-top .cam{border-color:#fff}
 .wa-menu #wa-gf textarea{width:100%;resize:vertical}
+.gpre{display:flex;gap:10px;flex-wrap:wrap}
+.gpre button{width:64px;height:64px;border-radius:50%;padding:0;overflow:hidden;border:3px solid transparent;background:#0f5c46}
+.gpre button img{width:100%;height:100%;display:block}
+.gpre button.on{border-color:#06cf9c}
+.gpre button.up{background:rgba(255,255,255,.06);border:2px dashed rgba(255,255,255,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;color:inherit}
+.gpre button.up small{font-size:10px;margin-top:2px}
+html[data-theme=light] .gpre button.up{background:rgba(11,20,26,.04);border-color:rgba(11,20,26,.2)}
