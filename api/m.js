@@ -574,6 +574,16 @@ export default wrap(async (req, res) => {
     await q(`UPDATE m_members SET blocked = $1 WHERE id = $2`, [!!b.blocked, Number(b.id) || 0]);
     return send(res, 200, { ok: true });
   }
+  if (a === "member_del" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    const m = await one(`SELECT id, email FROM m_members WHERE id = $1`, [Number(b.id) || 0]);
+    if (!m) return fail(res, 404, "Aluno não encontrado.");
+    if (member && member.id === m.id) return fail(res, 400, "Não podes apagar a tua própria conta.");
+    await q(`DELETE FROM m_grants WHERE email = $1`, [String(m.email).toLowerCase()]);
+    await q(`DELETE FROM m_members WHERE id = $1`, [m.id]);
+    return send(res, 200, { ok: true });
+  }
   if (a === "upload" && req.method === "POST") {
     await needAdmin(req);
     const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
