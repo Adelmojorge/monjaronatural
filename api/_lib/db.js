@@ -107,6 +107,7 @@ const DEFAULT_SETTINGS = {
   signup_review: false,
   platform_whatsapp: "",
   // WhatsApp oficial da plataforma (Cloud API): envio automático dos acessos
+  email_from: "",
   wa_on: false,
   wa_phone_id: "",
   wa_token: "",

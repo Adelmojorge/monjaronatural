@@ -1,32 +1,42 @@
 // Envio de e-mails via Resend (https://resend.com). Sem RESEND_API_KEY, não envia e não falha.
 import { kz } from "./util.js";
+import { getSettings } from "./db.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-export async function sendEmail({ to, subject, html, text, fromName }) {
-  const key = process.env.RESEND_API_KEY;
-  if (!key || !to) return { skipped: true };
-  let from = process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>";
-  // Nome de quem envia = a marca que o cliente comprou (ex.: «Código Drop»), com o mesmo endereço verificado
-  if (fromName) { const addr = (from.match(/<([^>]+)>/) || [, from])[1]; from = `${String(fromName).replace(/[<>"\r\n]/g, "").slice(0, 60)} <${addr}>`; }
+// Remetente: o definido no painel (Plataforma) tem prioridade; senão o EMAIL_FROM da Vercel.
+const withName = (from, name) => { if (!name) return from; const addr = (from.match(/<([^>]+)>/) || [, from])[1]; return `${String(name).replace(/[<>"\r\n]/g, "").slice(0, 60)} <${addr}>`; };
+async function postResend(key, payload) {
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: Array.isArray(to) ? to : [to], subject, html, text }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(8000),
     });
-    if (!r.ok) {
-      const body = await r.text();
-      console.error("Resend", r.status, body);
-      let msg = ""; try { msg = JSON.parse(body).message || ""; } catch (_) {}
-      return { ok: false, error: msg };
-    }
-    return { ok: true };
+    if (r.ok) return { ok: true };
+    const body = await r.text();
+    console.error("Resend", r.status, body);
+    let msg = ""; try { msg = JSON.parse(body).message || ""; } catch (_) {}
+    return { ok: false, error: msg, status: r.status };
   } catch (e) {
     console.error("Resend", e.message);
-    return { ok: false };
+    return { ok: false, error: e.message };
   }
+}
+export async function sendEmail({ to, subject, html, text, fromName }) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key || !to) return { skipped: true };
+  const envFrom = process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>";
+  let panel = "";
+  try { panel = String((await getSettings()).email_from || "").trim(); } catch (_) {}
+  const base = panel || envFrom;
+  const payload = { to: Array.isArray(to) ? to : [to], subject, html, text };
+  // Nome de quem envia = a marca que o cliente comprou (ex.: «Código Drop»), com o mesmo endereço verificado
+  const r = await postResend(key, { ...payload, from: withName(base, fromName) });
+  // Se o domínio do painel deixar de estar verificado, tenta com o remetente antigo para o cliente não ficar sem e-mail
+  if (!r.ok && panel && panel !== envFrom && (r.status === 403 || r.status === 422)) return postResend(key, { ...payload, from: withName(envFrom, fromName) });
+  return r;
 }
 
 function layout(site, inner) {

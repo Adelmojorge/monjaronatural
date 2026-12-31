@@ -2303,6 +2303,11 @@
           : `<p class="small" style="margin:0 0 8px">Com a ProxyPay (EMIS), cada cliente recebe uma <b>referência Multicaixa única</b> e a venda é <b>confirmada automaticamente</b>, sem comprovativos.</p>
             <ol class="small" style="margin:0 0 10px;padding-left:18px"><li>Cria conta em proxypay.co.ao e pede a chave da API.</li><li>Na Vercel → Settings → Environment Variables, adiciona <code>PROXYPAY_API_KEY</code> e <code>PROXYPAY_ENTITY</code> (para testar: <code>PROXYPAY_SANDBOX=1</code>).</li><li>Na ProxyPay, define o callback: <code>${esc(g.site)}/api/p?a=proxypay</code></li><li>Faz Redeploy. Pronto.</li></ol>`}
         </section>
+        <section class="card" style="grid-column:1/-1"><h2>${ic("mail")} Remetente dos e-mails</h2>
+          <p class="small" style="margin:0 0 10px">Endereço de onde saem os e-mails aos clientes (acessos, recuperação de vendas) e aos produtores. O domínio tem de estar verificado na Resend. Nos e-mails de acesso, o nome mostrado é o da marca comprada (ex.: «Código Drop»).</p>
+          <label class="f"><span>Remetente</span><input class="in mono" name="email_from" value="${esc(g.email_from || "")}" placeholder="MidasPay <vendas@usemidaspay.online>"><small>Vazio = o remetente configurado na Vercel.</small></label>
+          <button type="button" class="btn sm" data-act="mailTest">Enviar e-mail de teste</button>
+        </section>
         <section class="card ${g.wa_on ? "" : "setup"}" style="grid-column:1/-1"><h2>${ic("wa")} Acessos pelo WhatsApp oficial</h2>
           <p class="small" style="margin:0 0 10px">Quando uma venda é paga, o cliente recebe os acessos no WhatsApp, a partir do número oficial da MidasPay, além do e-mail. Funciona pela API oficial da Meta (WhatsApp Business Platform), com um modelo de mensagem aprovado.</p>
           <label class="check"><input type="checkbox" name="wa_on" ${g.wa_on ? "checked" : ""}> Enviar os acessos pelo WhatsApp em cada venda paga</label>
@@ -2326,6 +2331,11 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
         </section>
         <div class="savebar"><button class="btn gold" type="submit">Guardar</button></div>
       </form>`;
+      document.querySelector('[data-act="mailTest"]').addEventListener("click", async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try { await api("test_email", {}); toast("E-mail de teste enviado para o teu e-mail de notificações."); }
+        catch (x) { toast(x.message, true); } finally { b.disabled = false; }
+      });
       document.querySelector('[data-act="waTest"]').addEventListener("click", async (e) => {
         const b = e.currentTarget; b.disabled = true;
         try { const r = await api("plat_wa_test", { to: document.getElementById("waTo").value }); toast(r.ok ? "Mensagem enviada. Vê o teu WhatsApp." : r.status, !r.ok); }
@@ -2338,7 +2348,7 @@ Guarda esta mensagem para voltares sempre que precisares.</pre></details>
           await api("plat_settings_save", { platform_fee_pct: Number(f.platform_fee_pct.value), platform_fee_fixed: Number(f.platform_fee_fixed.value), release_days: Number(f.release_days.value),
             withdraw_min: Number(f.withdraw_min.value), withdraw_fee: Number(f.withdraw_fee.value), signup_open: f.signup_open.checked, signup_review: f.signup_review.checked,
             platform_whatsapp: f.platform_whatsapp.value, entity: f.entity.value, reference: f.reference.value, reference_hours: Number(f.reference_hours.value),
-            wa_on: f.wa_on.checked, wa_phone_id: f.wa_phone_id.value, wa_template: f.wa_template.value, wa_lang: f.wa_lang.value, wa_token: f.wa_token.value });
+            email_from: f.email_from.value, wa_on: f.wa_on.checked, wa_phone_id: f.wa_phone_id.value, wa_template: f.wa_template.value, wa_lang: f.wa_lang.value, wa_token: f.wa_token.value });
           f.wa_token.value = "";
           toast("Plataforma atualizada");
         } catch (x) { toast(x.message, true); }

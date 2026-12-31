@@ -262,7 +262,7 @@ export default wrap(async (req, res) => {
     return send(res, 200, {
       db, owner: OWNER,
       pw_strength: P === 1 ? (G.admin_pw_hash ? Number(G.admin_pw_score) || 0 : passwordStrength()) : 5,
-      resend: !!process.env.RESEND_API_KEY, email_from: process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>",
+      resend: !!process.env.RESEND_API_KEY, email_from: G.email_from || process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>",
       notify_email: S0.notify_email || "", site: siteUrl(req), proxypay: ppEnabled(), proxypay_entity: ppEnabled() ? ppEntity() : "",
       proxypay_sandbox: !!process.env.PROXYPAY_SANDBOX,
     });
@@ -1155,7 +1155,7 @@ export default wrap(async (req, res) => {
     return send(res, 200, w);
   }
   if (a === "plat_settings") {
-    const keys = ["platform_fee_pct", "platform_fee_fixed", "release_days", "withdraw_min", "withdraw_fee", "signup_open", "signup_review", "platform_whatsapp", "entity", "reference", "reference_hours", "notify_email",
+    const keys = ["platform_fee_pct", "platform_fee_fixed", "release_days", "withdraw_min", "withdraw_fee", "signup_open", "signup_review", "platform_whatsapp", "entity", "reference", "reference_hours", "notify_email", "email_from",
       "wa_on", "wa_phone_id", "wa_template", "wa_lang", "wa_last"];
     return send(res, 200, { ...Object.fromEntries(keys.map((k) => [k, G[k]])), wa_token_set: !!G.wa_token, proxypay: ppEnabled(), proxypay_entity: ppEntity(), proxypay_sandbox: !!process.env.PROXYPAY_SANDBOX, site: siteUrl(req) });
   }
@@ -1173,6 +1173,11 @@ export default wrap(async (req, res) => {
     if ("entity" in b) patch.entity = clean(b.entity, 10).replace(/\D/g, "");
     if ("reference" in b) patch.reference = clean(b.reference, 20).replace(/\D/g, "");
     if ("reference_hours" in b) patch.reference_hours = Math.max(1, Math.min(168, Number(b.reference_hours) || 24));
+    if ("email_from" in b) {
+      const v = String(b.email_from || "").trim().replace(/[\r\n]/g, "").slice(0, 120);
+      if (v && !/^([^<>@]{1,60}\s)?<?[^\s@<>]+@[a-z0-9-]+(\.[a-z0-9-]+)+>?$/i.test(v)) return fail(res, 400, "Remetente inválido. Exemplo: MidasPay <vendas@usemidaspay.online>");
+      patch.email_from = v;
+    }
     if ("wa_on" in b) patch.wa_on = !!b.wa_on;
     if ("wa_phone_id" in b) patch.wa_phone_id = String(b.wa_phone_id || "").replace(/\D/g, "").slice(0, 25);
     if ("wa_template" in b) patch.wa_template = String(b.wa_template || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 60) || "acesso_liberado";
