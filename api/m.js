@@ -5,6 +5,7 @@ import { q, one, getSettings, setSettings, limited, hit, clearHits } from "./_li
 import { clientIp, hashPassword, passwordOk } from "./_lib/auth.js";
 import { send, fail, readJson, readRaw, query, rid, clean, isEmail, safeUrl, wrap } from "./_lib/util.js";
 import { SEED } from "./_lib/membros-seed.js";
+import { sendEmail, accessEmail } from "./_lib/email.js";
 
 const COURSE = "codigo-drop";
 const MEMBER_COOKIE = "mb_s";
@@ -582,6 +583,23 @@ export default wrap(async (req, res) => {
     if (member && member.id === m.id) return fail(res, 400, "Não podes apagar a tua própria conta.");
     await q(`DELETE FROM m_grants WHERE email = $1`, [String(m.email).toLowerCase()]);
     await q(`DELETE FROM m_members WHERE id = $1`, [m.id]);
+    return send(res, 200, { ok: true });
+  }
+  // Pré-visualização: envia o e-mail de acesso que o aluno recebe após pagar (pedido fictício, nada fica gravado)
+  if (a === "preview_access_email" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    const to = clean(b.to, 160).toLowerCase();
+    if (!isEmail(to)) return fail(res, 400, "E-mail inválido.");
+    const c = await getCourse();
+    const pid = Number((c.config || {}).product_id) || 0;
+    const products = await q(`SELECT id, name, price, delivery, delivery_url, delivery_note FROM products WHERE id = $1`, [pid]);
+    if (!products.length) return fail(res, 404, "Produto do curso não encontrado.");
+    const now = new Date().toISOString();
+    const order = { id: "MD-EXEMPLO", token: rid(18), customer_name: clean(b.name, 80) || "Adelmo Jorge", customer_email: to, customer_phone: "", total: products[0].price, items: [{ product_id: pid, name: products[0].name, price: products[0].price, bump: false }], status: "paid", created_at: now, paid_at: now };
+    const r = await sendEmail({ to, ...accessEmail({ site: "https://checkout.codedropstudio.online", order, products }) });
+    if (r && r.skipped) return fail(res, 400, "O envio de e-mails não está configurado.");
+    if (r && r.ok === false) return fail(res, 502, r.error || "O e-mail não foi enviado.");
     return send(res, 200, { ok: true });
   }
   if (a === "upload" && req.method === "POST") {
