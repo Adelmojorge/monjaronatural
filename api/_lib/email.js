@@ -24,7 +24,7 @@ async function postResend(key, payload) {
     return { ok: false, error: e.message };
   }
 }
-export async function sendEmail({ to, subject, html, text, fromName }) {
+export async function sendEmail({ to, subject, html, text, fromName, fromAddr }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !to) return { skipped: true };
   const envFrom = process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>";
@@ -32,6 +32,11 @@ export async function sendEmail({ to, subject, html, text, fromName }) {
   try { panel = String((await getSettings()).email_from || "").trim(); } catch (_) {}
   const base = panel || envFrom;
   const payload = { to: Array.isArray(to) ? to : [to], subject, html, text };
+  // Marca com domínio próprio verificado na Resend (ex.: vendas@codedropstudio.online)
+  if (fromAddr && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(fromAddr)) {
+    const rb = await postResend(key, { ...payload, from: withName(fromAddr, fromName) });
+    if (rb.ok || !(rb.status === 403 || rb.status === 422)) return rb;
+  }
   // Nome de quem envia = a marca que o cliente comprou (ex.: «Código Drop»), com o mesmo endereço verificado
   const r = await postResend(key, { ...payload, from: withName(base, fromName) });
   // Se o domínio do painel deixar de estar verificado, tenta com o remetente antigo para o cliente não ficar sem e-mail
@@ -96,7 +101,7 @@ function withProof(url, order) {
 export function brandFromCheckout(cfg) {
   cfg = cfg || {};
   if (!cfg.brand) return null;
-  return { name: String(cfg.brand).slice(0, 60), logo: cfg.brand_logo || "", color: cfg.brand_color || "#040806", accent: cfg.brand_accent || "#48F1AC", ink: cfg.brand_ink || "#04130c" };
+  return { from: cfg.brand_from || "", name: String(cfg.brand).slice(0, 60), logo: cfg.brand_logo || "", color: cfg.brand_color || "#040806", accent: cfg.brand_accent || "#48F1AC", ink: cfg.brand_ink || "#04130c" };
 }
 const btn = (brand, gold) => brand ? `background:${brand.accent};color:${brand.ink}` : gold ? "background:#C9962B;color:#1C1712" : "background:#1C1712;color:#F2D27A";
 export const brandOf = (name) => String(name || "").split(/\s+[—·|-]\s+/)[0].trim().slice(0, 60);
@@ -116,7 +121,7 @@ ${p.delivery === "area" ? `<a href="${site}/aluno?e=${encodeURIComponent(order.c
 ${blocks}
 ${area ? `<p style="margin:14px 0 0;font-size:13px;color:#6b655b;line-height:1.6">Na primeira entrada na área de membros, cria a tua palavra-passe com este e-mail (<b>${esc(order.customer_email)}</b>) e o n.º do pedido <b>${esc(order.id)}</b>. Depois entras sempre em ${esc(site)}/aluno.</p>` : ""}`, brand);
   const bn = (brand && brand.name) || brandOf(products[0] && products[0].name);
-  return { subject: `✅ O teu acesso${bn ? " ao " + bn : ""} está pronto (pedido ${order.id})`, html, fromName: bn };
+  return { subject: `✅ O teu acesso${bn ? " ao " + bn : ""} está pronto (pedido ${order.id})`, html, fromName: bn, fromAddr: brand && brand.from };
 }
 
 // Para o produtor: venda aprovada (pagamento confirmado)
@@ -162,7 +167,7 @@ ${row("Entidade", esc(entity))}${row("Referência", esc(reference))}${row("Valor
 </table>
 <p style="margin:12px 0 0;font-size:13.5px;color:#4a453d;line-height:1.6">No Multicaixa Express ou no ATM, escolhe <b>Pagamentos → Pagamento por referência</b> e usa os dados acima.${auto ? " O pagamento é confirmado automaticamente." : " Depois de pagar, envia o comprovativo na página do pedido."}${hours ? ` A referência é válida durante ${hours} horas.` : ""}</p>
 <p style="margin:20px 0 0"><a href="${esc(link)}" style="display:inline-block;${btn(B, true)};text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">${auto ? "Ver o meu pedido" : "Enviar o comprovativo"}</a></p>`, B);
-  return { subject: `Recebemos o teu pedido ${order.id}: falta só o pagamento`, html, fromName: brand };
+  return { subject: `Recebemos o teu pedido ${order.id}: falta só o pagamento`, html, fromName: brand, fromAddr: B && B.from };
 }
 
 export function recoveryEmail({ site, order, productName, link, entity, reference }) {
