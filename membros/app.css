@@ -381,3 +381,42 @@ footer.foot a{color:#a9b8b1;text-decoration:underline}
 .pcard .pact{margin-top:auto;padding-top:6px}
 .pcard .pact .btn{width:100%;justify-content:center}
 .mobnav a{min-width:0;font-size:10.5px}
+
+/* ---------- telemóvel: ajustes de responsividade ---------- */
+@media (max-width:700px){
+  input,select,textarea{font-size:16px}
+  .mobnav{height:calc(60px + env(safe-area-inset-bottom))}
+  body.has-mobnav{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  body:has(.ed-bar){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  .ed-bar{left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));transform:none;justify-content:center;flex-wrap:wrap;gap:6px;padding:6px}
+  .ed-bar span{display:none}
+  .ed-bar .btn{padding:7px 11px;font-size:12.5px}
+  .wa ~ .ed-bar{display:none}
+  /* cabeçalho do módulo: imagem em cima, texto em baixo */
+  .mhead{display:block;min-height:0;padding:calc(56vw - 16px) 16px 18px;background-size:100% auto!important;background-position:top center!important;background-repeat:no-repeat!important;background-color:var(--bg2)!important;border:1px solid var(--line)}
+  .mhead::after{background:linear-gradient(180deg,rgba(4,8,6,0) 0,rgba(4,8,6,0) calc(56vw - 90px),var(--bg2) calc(56vw - 18px))}
+  .mhead h1{font-size:26px}
+  .mhead p{font-size:14.5px;margin:6px 0 14px}
+  .mhead .btn{padding:11px 16px;font-size:14px}
+  /* episódios bloqueados mostram o cadeado */
+  .ep:not([data-go]) .r{display:flex;grid-column:2;justify-content:flex-start}
+  /* tabelas da Gestão viram cartões */
+  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+  .tbl tr:first-child{display:none}
+  .tbl tr{padding:12px 0;border-bottom:1px solid var(--line)}
+  .tbl td{padding:3px 0;border:0}
+  .tbl td .btn{margin:6px 6px 0 0}
+  .tabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:0 0 auto}
+  .panel{padding:16px}
+  /* produtos em lista */
+  .pgrid{grid-template-columns:1fr;gap:12px}
+  .pcard{flex-direction:row}
+  .pcard .pimg{flex:0 0 116px;aspect-ratio:auto;min-height:132px}
+  .pcard .pimg .pill{left:6px;top:6px;font-size:10px;padding:2px 6px}
+  .pcard .pbd{padding:12px 12px 12px;gap:6px;min-width:0}
+  .pcard h3{font-size:15px}
+  .pcard p{font-size:12.5px;-webkit-line-clamp:2}
+  .pcard .pact .btn{padding:9px 10px;font-size:13px}
+  .dlg{max-height:calc(100vh - 24px);overflow:auto}
+}
