@@ -9,7 +9,7 @@ import { fire, testHook, EVENTS } from "./_lib/hooks.js";
 import { sendEmail, recoveryEmail, saleEmail, resetEmail, welcomeEmail } from "./_lib/email.js";
 import { capi, adAccountInfo, insights, entityStatus, setEntityStatus, utmParts } from "./_lib/meta.js";
 const dstr = (d) => d.toISOString().slice(0, 10);
-import { markPaid, finance, syncProxyPay } from "./_lib/orders.js";
+import { markPaid, finance, syncProxyPay, deliverAccess } from "./_lib/orders.js";
 import { saveImage, saveFile, moveOldImages, blobOn } from "./_lib/files.js";
 import { KINDS, utmifyPayload, sendUtmify } from "./_lib/integrations.js";
 import { sendTemplate, waPhone } from "./_lib/whatsapp.js";
@@ -497,7 +497,23 @@ export default wrap(async (req, res) => {
   };
   if (a === "order") {
     const o = await ownOrder(String(qs.id || ""));
-    return send(res, 200, { ...o, can_confirm: OWNER, mine: o.producer_id === P });
+    const deliveries = await q(`SELECT at, channel, to_addr, ok, detail FROM delivery_log WHERE order_id = $1 ORDER BY at DESC LIMIT 10`, [o.id]).catch(() => []);
+    return send(res, 200, { ...o, can_confirm: OWNER, mine: o.producer_id === P, deliveries });
+  }
+  if (a === "order_resend_access" && M === "POST") {
+    const b = await readJson(req);
+    const o = await ownOrder(String(b.id || ""));
+    if (o.status !== "paid") return fail(res, 409, "Só dá para reenviar o acesso de pedidos pagos.");
+    if (await limited("resend:" + o.id, 5, 3600)) return fail(res, 429, "Já reenviaste várias vezes este acesso. Espera um pouco.");
+    await hit("resend:" + o.id);
+    if (b.email !== undefined) {
+      const em = String(b.email || "").trim().toLowerCase();
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return fail(res, 400, "Esse e-mail não parece válido.");
+      if (em && em !== (o.customer_email || "").toLowerCase()) { await q(`UPDATE orders SET customer_email = $1 WHERE id = $2`, [em, o.id]); o.customer_email = em; }
+    }
+    const r = await deliverAccess(siteUrl(req), o);
+    if (!r) return fail(res, 400, "Os produtos deste pedido não têm acesso configurado (link, nota ou área de membros).");
+    return send(res, 200, { email: r.email.ok ? "enviado" : r.email.error || "falhou", whatsapp: r.whatsapp ? r.whatsapp.status : "WhatsApp desligado" });
   }
   if (a === "proof") {
     await ownOrder(String(qs.id || ""));
@@ -532,15 +548,6 @@ export default wrap(async (req, res) => {
     const b = await readJson(req);
     const o = await ownOrder(String(b.id || ""));
     await q(`UPDATE orders SET notes = $1 WHERE id = $2`, [clean(b.notes, 1000), o.id]);
-    return send(res, 200, { ok: true });
-  }
-  if (a === "order_resend" && M === "POST") {
-    const b = await readJson(req);
-    const o = await ownOrder(String(b.id || ""));
-    if (o.status !== "paid") return fail(res, 400, "Só se reenvia o acesso de vendas pagas.");
-    if (!process.env.RESEND_API_KEY) return fail(res, 400, "O envio de e-mails não está configurado.");
-    const { deliverAccess } = await import("./_lib/orders.js");
-    await deliverAccess(siteUrl(req), o);
     return send(res, 200, { ok: true });
   }
 

@@ -137,7 +137,7 @@ function DEFAULT_SETTINGS_RECOVERY() {
   return "Olá {nome}! 😊 Vi que começaste o pedido de *{produto}* ({valor}) mas o pagamento ainda não foi concluído. Para finalizar é só pagar por referência (Entidade {entidade} · Referência {referencia}) e enviar o comprovativo aqui: {link}";
 }
 
-const SCHEMA_V = 13;
+const SCHEMA_V = 14;
 async function migrate(run) {
   try {
     const r = await run(`SELECT value FROM settings WHERE key = 'schema_v'`);
@@ -211,6 +211,9 @@ async function migrate(run) {
        source TEXT NOT NULL DEFAULT '', campaign TEXT NOT NULL DEFAULT '', adset TEXT NOT NULL DEFAULT '', ad TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX IF NOT EXISTS visits_at_idx ON visits(at)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS visits_sid_page_day ON visits(sid, page, ((at AT TIME ZONE 'UTC')::date)) WHERE sid <> ''`,
+    `CREATE TABLE IF NOT EXISTS delivery_log (
+       id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), order_id TEXT NOT NULL, channel TEXT NOT NULL, to_addr TEXT NOT NULL DEFAULT '', ok BOOLEAN NOT NULL, detail TEXT NOT NULL DEFAULT '')`,
+    `CREATE INDEX IF NOT EXISTS delivery_log_order_idx ON delivery_log(order_id, at)`,
     `CREATE TABLE IF NOT EXISTS capi_log (
        id BIGSERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), event TEXT NOT NULL, order_id TEXT, ok BOOLEAN NOT NULL, detail TEXT NOT NULL DEFAULT '')`,
     `CREATE INDEX IF NOT EXISTS hits_key_idx ON hits(key, at)`,

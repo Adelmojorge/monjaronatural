@@ -879,15 +879,25 @@
           ${o.affiliate_name ? `<dt>Afiliado</dt><dd>${esc(o.affiliate_name)} · comissão ${kz(o.commission)}</dd>` : ""}
           ${utm ? `<dt>Origem</dt><dd class="small">${utm}</dd>` : ""}
         </dl></div>
+        ${o.status === "paid" ? `<div class="card"><h2>Entrega do acesso</h2>
+          ${(o.deliveries || []).length ? `<div class="dlog">${o.deliveries.map((d) => `<div class="${d.ok ? "ok" : "bad"}"><b>${d.channel === "email" ? "E-mail" : "WhatsApp"} ${d.ok ? "enviado" : "não enviado"}</b><span>${esc(d.to_addr || "")}${d.ok ? "" : " · " + esc(d.detail)} · ${fullDate(d.at)}</span></div>`).join("")}</div>`
+            : `<p class="muted small" style="margin:0 0 10px">Ainda não há registo de envio para este pedido (vendas aprovadas antes de 31/12 não ficaram registadas).</p>`}
+          <label class="f" style="margin-top:10px"><span>E-mail do cliente</span><input class="in" id="dlEmail" type="email" value="${esc(o.customer_email || "")}" placeholder="email@exemplo.com"><small>Se o cliente se enganou no e-mail, corrige aqui antes de reenviar.</small></label>
+          <button class="btn gold wide" data-act="resend2">${ic("mail")} Reenviar acesso (e-mail${o.customer_phone ? " e WhatsApp" : ""})</button></div>` : ""}
         <div class="card"><h2>Notas</h2><textarea class="in" id="notes" placeholder="Notas internas sobre este pedido">${esc(o.notes || "")}</textarea></div>
       </div></div>`;
     document.body.appendChild(bg);
     const close = () => { bg.remove(); if (location.hash.startsWith("#/vendas/")) history.replaceState(null, "", "#/vendas"); };
-    bg.querySelector('[data-act="resend"]') && bg.querySelector('[data-act="resend"]').addEventListener("click", async (e) => {
-      e.target.disabled = true;
-      try { await api("order_resend", { id: o.id }); toast("Acesso reenviado para " + o.customer_email); } catch (x) { toast(x.message, true); }
-      e.target.disabled = false;
-    });
+    bg.querySelectorAll('[data-act="resend"],[data-act="resend2"]').forEach((b) => b.addEventListener("click", async (e) => {
+      const btn = e.currentTarget, inp = bg.querySelector("#dlEmail");
+      btn.disabled = true;
+      try {
+        const r = await api("order_resend_access", { id: o.id, ...(inp ? { email: inp.value } : {}) });
+        const ok = r.email === "enviado";
+        toast(ok ? "Acesso reenviado para " + (inp ? inp.value : o.customer_email) : "E-mail não enviado: " + r.email, !ok);
+        bg.remove(); openOrder(o.id);
+      } catch (x) { toast(x.message, true); btn.disabled = false; }
+    }));
     bg.addEventListener("click", async (e) => {
       if (e.target === bg || e.target.closest('[data-act="close"]')) return close();
       const b = e.target.closest("[data-status]");

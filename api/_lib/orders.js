@@ -13,11 +13,17 @@ export async function deliverAccess(site, order) {
   const products = await q(`SELECT id, name, delivery, delivery_url, delivery_note FROM products WHERE id = ANY($1::int[])`, ["{" + ids.join(",") + "}"]);
   const useful = products.filter((p) => p.delivery === "area" || p.delivery_url || p.delivery_note);
   if (!useful.length) return;
-  // E-mail e WhatsApp em paralelo: se um falhar, o outro segue na mesma
-  await Promise.all([
-    order.customer_email ? sendEmail({ to: order.customer_email, ...accessEmail({ site, order, products: useful }) }).catch((e) => console.error("acesso e-mail", e.message)) : null,
-    sendAccessWhatsApp(site, order, useful).catch((e) => console.error("acesso whatsapp", e.message)),
+  // E-mail e WhatsApp em paralelo: se um falhar, o outro segue na mesma. Cada envio fica registado no pedido.
+  const log = (channel, to, ok, detail) => q(`INSERT INTO delivery_log (order_id, channel, to_addr, ok, detail) VALUES ($1,$2,$3,$4,$5)`, [order.id, channel, to || "", !!ok, String(detail || "").slice(0, 300)]).catch(() => {});
+  const [em, wa] = await Promise.all([
+    order.customer_email
+      ? sendEmail({ to: order.customer_email, ...accessEmail({ site, order, products: useful }) }).then((r) => (r.skipped ? { ok: false, error: "envio de e-mails não configurado" } : r)).catch((e) => ({ ok: false, error: e.message }))
+      : Promise.resolve({ ok: false, error: "o cliente não deixou e-mail" }),
+    sendAccessWhatsApp(site, order, useful).catch((e) => ({ ok: false, status: "erro · " + e.message })),
   ]);
+  await log("email", order.customer_email, em.ok, em.ok ? "enviado" : em.error || "falhou");
+  if (wa) await log("whatsapp", order.customer_phone, wa.ok, wa.status);
+  return { email: em, whatsapp: wa };
 }
 
 // Confirma um pedido (manual pelo dono ou automático pela ProxyPay). Idempotente.

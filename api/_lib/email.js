@@ -3,10 +3,12 @@ import { kz } from "./util.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, subject, html, text, fromName }) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !to) return { skipped: true };
-  const from = process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>";
+  let from = process.env.EMAIL_FROM || "MidasPay <onboarding@resend.dev>";
+  // Nome de quem envia = a marca que o cliente comprou (ex.: «Código Drop»), com o mesmo endereço verificado
+  if (fromName) { const addr = (from.match(/<([^>]+)>/) || [, from])[1]; from = `${String(fromName).replace(/[<>"\r\n]/g, "").slice(0, 60)} <${addr}>`; }
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -70,6 +72,12 @@ ${seller ? row("Produtor", esc(seller)) : ""}
   return { subject: `💰 Venda realizada: ${kz(order.total)} · ${productName}`, html, text: `Venda realizada\n${productName}\nValor: ${kz(order.total)}\nCliente: ${order.customer_name} (${order.customer_phone})\nPedido: ${order.id}` };
 }
 
+// Links para criar conta numa área de membros externa já levam o e-mail e o n.º do pedido preenchidos
+function withProof(url, order) {
+  if (!/\/criar-conta(\?|$)/.test(url) || !order.customer_email) return url;
+  return url + (url.includes("?") ? "&" : "?") + "email=" + encodeURIComponent(order.customer_email) + "&pedido=" + encodeURIComponent(order.id);
+}
+export const brandOf = (name) => String(name || "").split(/\s+[—·|-]\s+/)[0].trim().slice(0, 60);
 export function accessEmail({ site, order, products }) {
   const area = products.some((p) => p.delivery === "area");
   const blocks = products.map((p) => `
@@ -77,15 +85,16 @@ export function accessEmail({ site, order, products }) {
 <p style="margin:0 0 6px;font-weight:800;font-size:16px">${esc(p.name)}</p>
 ${p.delivery_note ? `<p style="margin:0 0 10px;font-size:14px;color:#4a453d;white-space:pre-line">${esc(p.delivery_note)}</p>` : ""}
 ${p.delivery === "area" ? `<a href="${site}/aluno?e=${encodeURIComponent(order.customer_email)}&o=${esc(order.id)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Entrar na área de membros</a>`
-  : p.delivery_url ? `<a href="${esc(p.delivery_url)}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Aceder agora</a>` : ""}
+  : p.delivery_url ? `<a href="${esc(withProof(p.delivery_url, order))}" style="display:inline-block;background:#1C1712;color:#F2D27A;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:11px">Aceder agora</a>` : ""}
 </div>`).join("");
   const html = layout(site, `
 <p style="margin:0 0 6px;font-size:13px;color:#1F8A4C;font-weight:800">Pagamento confirmado</p>
 <h1 style="margin:0 0 12px;font-size:26px;line-height:1.2">Olá ${esc(order.customer_name.split(" ")[0])}, o teu acesso está pronto</h1>
-<p style="margin:0 0 20px;font-size:15px;color:#4a453d">Confirmámos o pagamento do pedido <b>${esc(order.id)}</b> (${esc(kz(order.total))}).</p>
+<p style="margin:0 0 20px;font-size:15px;color:#4a453d">Confirmámos o pagamento do pedido <b>${esc(order.id)}</b> (${esc(kz(order.total))}). Guarda este número: é pedido para criares a tua conta.</p>
 ${blocks}
 ${area ? `<p style="margin:14px 0 0;font-size:13px;color:#6b655b;line-height:1.6">Na primeira entrada na área de membros, cria a tua palavra-passe com este e-mail (<b>${esc(order.customer_email)}</b>) e o n.º do pedido <b>${esc(order.id)}</b>. Depois entras sempre em ${esc(site)}/aluno.</p>` : ""}`);
-  return { subject: "✅ Pagamento confirmado: o teu acesso está pronto", html };
+  const brand = brandOf(products[0] && products[0].name);
+  return { subject: `✅ O teu acesso${brand ? " ao " + brand : ""} está pronto (pedido ${order.id})`, html, fromName: brand };
 }
 
 // Para o produtor: venda aprovada (pagamento confirmado)

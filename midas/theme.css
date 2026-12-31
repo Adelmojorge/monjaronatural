@@ -922,3 +922,10 @@ textarea.in{min-height:96px;resize:vertical;padding-top:12px;line-height:1.5}
 .ask-f .btn{min-width:120px;justify-content:center}
 .btn.danger{background:#B4342A;border-color:#B4342A;color:#fff}
 .btn.danger:hover{filter:brightness(1.08)}
+.dlog{display:grid;gap:8px}
+.dlog div{border-radius:12px;padding:10px 12px;display:grid;gap:2px;font-size:13.5px}
+.dlog .ok{background:rgba(52,199,123,.12)}
+.dlog .bad{background:rgba(255,122,110,.12)}
+.dlog b{font-size:14px}
+.dlog .ok b{color:#3DD68C}.dlog .bad b{color:#FF7A6E}
+.dlog span{color:var(--mut,#9a9183);word-break:break-word}
