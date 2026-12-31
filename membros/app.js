@@ -54,6 +54,7 @@
     send: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg>',
     home: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>',
     grid: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="7" height="6" rx="1"/><rect x="14" y="15" width="7" height="6" rx="1"/></svg>',
+    bag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
     user: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
   };
   function md(src) {
@@ -75,7 +76,7 @@
   function thumb(l, mod) { return mod.banner_url || mod.cover_url || "/membros/img/hero.jpg"; }
   function allLessons() {
     var arr = [];
-    (S.data ? S.data.modules : []).forEach(function (m) { if (m.locked) return; m.lessons.forEach(function (l) { arr.push({ l: l, m: m }); }); });
+    (S.data ? S.data.modules : []).forEach(function (m) { if (m.locked || m.mlock) return; m.lessons.forEach(function (l) { if (!l.mlock) arr.push({ l: l, m: m }); }); });
     return arr;
   }
   function findLesson(id) { var r = null; allLessons().forEach(function (x) { if (x.l.id === id) r = x; }); return r; }
@@ -92,7 +93,7 @@
       if (!S.realAdmin) S.preview = false;
       S.admin = S.realAdmin && !S.preview;
       S.data = j.course ? j : null;
-      if (S.data && S.preview) { S.data.community = false; S.data.admin = false; }
+      if (S.data && S.preview) { S.data.community = false; S.data.admin = false; S.data.modules.forEach(function (m) { if (m.mentor_lock) m.mlock = true; m.lessons.forEach(function (l) { if (l.mentor_lock || m.mentor_lock) { l.mlock = true; delete l.body; delete l.youtube_id; } }); }); }
       if (!S.admin) S.edit = false;
       return j;
     });
@@ -107,6 +108,7 @@
     return '<header class="nav" id="nav">' + logo() +
       '<nav class="links"><a href="#/" class="' + (active === "home" ? "on" : "") + '">Início</a>' +
       '<a href="#/modulos" class="' + (active === "mods" ? "on" : "") + '">Módulos</a>' +
+      '<a href="#/produtos" class="' + (active === "prod" ? "on" : "") + '">Produtos</a>' +
       '<a href="#/comunidade" class="' + (active === "com" ? "on" : "") + '">Comunidade' + comLock + "</a>" +
       (S.admin ? '<a href="#/gestao" class="' + (active === "admin" ? "on" : "") + '">Gestão</a>' : "") + "</nav>" +
       '<div class="right">' + (S.admin ? '<button class="btn sm ' + (S.edit ? "green" : "ghost") + '" data-act="toggle-edit">' + (S.edit ? "✎ A editar" : "✎ Editar") + "</button>" : "") +
@@ -116,9 +118,11 @@
       '<a href="#/comunidade">' + I.chat + " Comunidade</a>" +
       (S.data && S.data.course.support_whatsapp ? '<a href="https://wa.me/' + esc(S.data.course.support_whatsapp) + '" target="_blank" rel="noopener">💬 Suporte no WhatsApp</a>' : "") +
       (S.admin ? '<button data-act="preview-on">👁 Ver como aluno</button>' : "") + (S.preview ? '<button data-act="preview-off">✎ Voltar a administrador</button>' : "") +
+      '<button data-act="install">📲 Instalar a app</button>' +
       '<button data-act="logout">↩ Sair</button></div></div></div></header>' +
       '<nav class="mobnav"><a href="#/" class="' + (active === "home" ? "on" : "") + '">' + I.home + "Início</a>" +
       '<a href="#/modulos" class="' + (active === "mods" ? "on" : "") + '">' + I.grid + "Módulos</a>" +
+      '<a href="#/produtos" class="' + (active === "prod" ? "on" : "") + '">' + I.bag + "Produtos</a>" +
       '<a href="#/comunidade" class="' + (active === "com" ? "on" : "") + '">' + I.chat + "Comunidade</a>" +
       '<a href="' + (S.admin ? "#/gestao" : "#/conta") + '" class="' + (active === "me" || active === "admin" ? "on" : "") + '">' + I.user + (S.admin ? "Gestão" : "Conta") + "</a></nav>";
   }
@@ -284,9 +288,40 @@
       (S.edit ? '<button class="edit" data-act="edit-lesson" data-id="' + l.id + '">✎ Editar</button>' : "") + "</div>";
   }
   function posterCard(m, n) {
-    return '<div class="poster' + (m.locked ? " locked" : "") + '" data-go="#/modulo/' + m.id + '">' + (m.locked ? '<span class="lockb">🔒 ' + (m.unlock_price ? kz(m.unlock_price) : "Extra") + "</span>" : "") + (n ? '<span class="big">' + n + "</span>" : "") +
+    return '<div class="poster' + (m.locked || m.mlock ? " locked" : "") + '" data-go="#/modulo/' + m.id + '">' + (m.mlock ? '<span class="lockb">🔒 Bloqueado</span>' : S.admin && m.mentor_lock ? '<span class="lockb">🔒 Fechado aos alunos</span>' : m.locked ? '<span class="lockb">🔒 ' + (m.unlock_price ? kz(m.unlock_price) : "Extra") + "</span>" : "") + (n ? '<span class="big">' + n + "</span>" : "") +
       '<img loading="lazy" src="' + esc(m.cover_url || "/membros/img/hero.jpg") + '" alt="' + esc(m.title) + '"><div class="pp"><i style="width:' + modProg(m) + '%"></i></div>' +
       (S.edit ? '<button class="edit" data-act="edit-module" data-id="' + m.id + '">✎</button>' : "") + "</div>";
+  }
+
+  /* ---------------- produtos (order bumps, upsells e extras) ---------------- */
+  function pageProducts() {
+    mount('<div class="page"><h1 style="font-size:30px;margin-bottom:6px">Produtos</h1><p style="color:var(--mut);margin-bottom:20px;max-width:640px">Tudo o que complementa o Código Drop. O que já compraste abre aqui; o resto fica bloqueado até ao pagamento.</p><div id="pgrid" class="pgrid"><div class="spin"></div></div></div>' + footer(), "prod");
+    api("products").then(function (j) {
+      var el = document.getElementById("pgrid"); if (!el) return;
+      var list = (j.products || []).map(function (p) { if (S.preview) { p.owned = false; delete p.url; delete p.note; } return p; });
+      if (!list.length) { el.innerHTML = '<p style="color:var(--mut)">Ainda não há produtos extra.</p>'; return; }
+      el.innerHTML = list.map(function (p) {
+        var act = p.owned
+          ? (p.open ? '<a class="btn green" href="' + esc(p.open) + '">Abrir</a>' : p.url ? '<a class="btn green" href="' + esc(p.url) + '" target="_blank" rel="noopener">Aceder</a>' : '<span class="pill g">Comprado · o acesso foi enviado por e-mail</span>')
+          : (p.checkout ? '<a class="btn white" href="' + esc(p.checkout) + '" target="_blank" rel="noopener">' + I.lock + ' Desbloquear · ' + kz(p.price) + '</a>' : '<span class="pill">Indisponível de momento</span>');
+        var img = p.image_url ? ' style="background-image:url(' + JSON.stringify(String(p.image_url)).replace(/"/g, "&quot;") + ')"' : "";
+        return '<div class="pcard' + (p.owned ? "" : " locked") + '"><div class="pimg"' + img + '>' + (p.owned ? '<span class="pill g">✓ Tens acesso</span>' : '<span class="pill">🔒 Bloqueado</span>') + '</div>' +
+          '<div class="pbd"><h3>' + esc(p.name) + '</h3>' + (p.description ? '<p>' + esc(p.description) + '</p>' : "") + (p.owned && p.note ? '<div class="pnote">' + esc(p.note) + '</div>' : "") + '<div class="pact">' + act + '</div></div></div>';
+      }).join("");
+    }).catch(function (er) { var el = document.getElementById("pgrid"); if (el) el.innerHTML = '<div class="err">' + esc(er.message) + '</div>'; });
+  }
+
+  /* ---------------- app no telemóvel ---------------- */
+  var INSTALL = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); INSTALL = e; });
+  function installApp() {
+    if (INSTALL) { INSTALL.prompt(); INSTALL.userChoice.then(function () { INSTALL = null; }); return; }
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    var standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+    modal('<div class="dlg"><button class="x" data-act="close">×</button><div class="bd"><h2>📲 Instalar a app Código Drop</h2>' + (standalone ? '<p>Já estás a usar a app instalada. ✓</p>' : ios
+      ? '<ol style="margin:12px 0 0 18px;line-height:1.9"><li>Abre esta página no <b>Safari</b>.</li><li>Toca em <b>Partilhar</b> (o quadrado com a seta para cima).</li><li>Escolhe <b>Adicionar ao ecrã principal</b> e confirma.</li></ol>'
+      : '<ol style="margin:12px 0 0 18px;line-height:1.9"><li>Abre esta página no <b>Chrome</b>.</li><li>Toca nos <b>três pontos</b> (⋮) no canto de cima.</li><li>Escolhe <b>Instalar aplicação</b> ou <b>Adicionar ao ecrã principal</b>.</li></ol>') +
+      '<p style="color:var(--mut);margin-top:14px">A app abre direto na área de membros, sem a barra do navegador.</p></div></div>');
   }
 
   /* ---------------- módulos ---------------- */
@@ -299,17 +334,19 @@
   function pageModule(id) {
     var m = S.data.modules.filter(function (x) { return x.id === id; })[0];
     if (!m) return go("#/");
-    var first = m.lessons.filter(function (l) { return !l.done; })[0] || m.lessons[0];
+    var openL = m.lessons.filter(function (l) { return !l.mlock; });
+    var first = openL.filter(function (l) { return !l.done; })[0] || openL[0];
     var html = '<div class="page"><div class="mhead" style="background-image:url(\'' + esc(m.banner_url || m.cover_url) + '\')"><div class="in">' +
       '<div class="mono g" style="font-size:12px;letter-spacing:.18em">' + esc(modTag(m)) + " · " + m.lessons.length + " AULAS · " + modProg(m) + "% CONCLUÍDO</div>" +
       "<h1>" + esc(m.title) + "</h1><p>" + esc(m.subtitle) + "</p>" +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap">' + (m.locked ? '<a class="btn green" href="' + esc(m.unlock_url) + '" target="_blank" rel="noopener">🔓 Desbloquear' + (m.unlock_price ? " por " + kz(m.unlock_price) : "") + "</a>" : first ? '<a class="btn white" href="#/aula/' + first.id + '">' + I.play + " Ver aula</a>" : "") +
+      (S.admin && m.mentor_lock ? '<div class="pill" style="margin-bottom:12px">🔒 Este módulo está fechado para os alunos</div>' : "") +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap">' + (m.mlock ? '<span class="btn ghost" style="cursor:default">' + I.lock + ' Bloqueado pelo mentor</span>' : m.locked ? '<a class="btn green" href="' + esc(m.unlock_url) + '" target="_blank" rel="noopener">🔓 Desbloquear' + (m.unlock_price ? " por " + kz(m.unlock_price) : "") + "</a>" : first ? '<a class="btn white" href="#/aula/' + first.id + '">' + I.play + " Ver aula</a>" : "") +
       (S.edit ? '<button class="btn sm" style="background:var(--gold);color:#1b1306" data-act="edit-module" data-id="' + m.id + '">✎ Editar módulo</button><button class="btn sm ghost" data-act="new-lesson" data-mod="' + m.id + '">+ Nova aula</button>' : "") +
       '</div></div></div><div class="eps">' +
       m.lessons.map(function (l, i) {
-        return '<div class="ep"' + (m.locked ? "" : ' data-go="#/aula/' + l.id + '"') + '><div class="n">' + (i + 1) + '</div><div class="t" style="background-image:url(\'' + esc(thumb(l, m)) + '\')"><div class="pbar"><i style="width:' + (l.done ? 100 : 0) + '%"></i></div></div>' +
+        return '<div class="ep"' + (m.locked || m.mlock || l.mlock ? "" : ' data-go="#/aula/' + l.id + '"') + '><div class="n">' + (i + 1) + '</div><div class="t" style="background-image:url(\'' + esc(thumb(l, m)) + '\')"><div class="pbar"><i style="width:' + (l.done ? 100 : 0) + '%"></i></div></div>' +
           "<div><h3>" + esc(shortTitle(l.title)) + "</h3><p>" + esc(firstLine(l.body)) + "</p></div>" +
-          '<div class="r">' + (m.locked && !S.edit ? '<span class="pill">🔒 Bloqueado</span>' : S.edit ? edMini("lesson", l.id) : l.done ? '<span class="pill g">Concluída</span>' : !l.has_video ? '<span class="pill">Vídeo em breve</span>' : esc(l.duration || "")) + "</div></div>";
+          '<div class="r">' + (S.admin && (l.mentor_lock || m.mentor_lock) ? '<span class="pill" title="Fechada para os alunos" style="margin-right:6px">🔒</span>' : "") + ((m.mlock || l.mlock) && !S.admin ? '<span class="pill">🔒 Bloqueado pelo mentor</span>' : m.locked && !S.edit ? '<span class="pill">🔒 Bloqueado</span>' : S.edit ? edMini("lesson", l.id) : l.done ? '<span class="pill g">Concluída</span>' : !l.has_video ? '<span class="pill">Vídeo em breve</span>' : esc(l.duration || "")) + "</div></div>";
       }).join("") + "</div></div>" + footer();
     mount(html, "mods");
   }
@@ -328,7 +365,7 @@
       ? playerHtml(m)
       : m.product_id ? '<div class="nov"><div style="font-size:46px">📄</div><b>Material para descarregar</b><span>Usa o botão aqui em baixo para abrir o PDF.</span></div>' : '<div class="nov">' + LOGO.replace('width="26" height="26"', 'width="54" height="54"') + "<b>O vídeo desta aula chega em breve</b><span>Enquanto isso, lê o resumo e faz a tarefa da aula aqui em baixo.</span></div>";
     var list = m.lessons.map(function (y, i) {
-      return '<a class="it ' + (y.id === id ? "on" : "") + '" href="#/aula/' + y.id + '"><span class="dot ' + (y.done ? "ok" : "") + '">' + (y.done ? I.check : i + 1) + "</span><span>" + esc(shortTitle(y.title)) + "</span>" + (y.has_video || m.product_id ? "" : "<em>em breve</em>") + "</a>";
+      return (y.mlock ? '<span class="it" style="opacity:.55;cursor:default">' : '<a class="it ' + (y.id === id ? "on" : "") + '" href="#/aula/' + y.id + '">') + '<span class="dot ' + (y.done ? "ok" : "") + '">' + (y.done ? I.check : i + 1) + "</span><span>" + esc(shortTitle(y.title)) + "</span>" + (y.mlock ? "<em>🔒</em></span>" : (y.has_video || m.product_id ? "" : "<em>em breve</em>") + "</a>");
     }).join("");
     var html = '<div class="lesson"><div class="main-col">' + '<div class="player">' + player + "</div>" +
       '<div class="lbar"><div><div class="crumb">' + esc(m.title) + "</div><h1>" + esc(shortTitle(l.title)) + "</h1></div>" +
@@ -604,6 +641,7 @@
         '<div class="grid2"><div class="field"><label>Produto que dá acesso ao curso</label><select name="product_id">' + opts(c.product_id) + '</select></div><div class="field"><label>Produto que dá acesso à comunidade</label><select name="community_product_id">' + opts(c.community_product_id) + "</select></div>" +
         '<div class="field"><label>Checkout da comunidade</label><input name="community_checkout" value="' + esc(c.community_checkout) + '"><div class="hint">Ex.: /c/comunidade-codigo-drop</div></div><div class="field"><label>Preço mostrado (Kz)</label><input name="community_price" type="number" value="' + esc(c.community_price) + '"></div>' +
         '<div class="field"><label>WhatsApp de suporte</label><input name="support_whatsapp" value="' + esc(c.support_whatsapp) + '" placeholder="2449XXXXXXXX"></div></div>' +
+        '<div class="field"><label>E-mails dos mentores</label><input name="mentor_emails" value="' + esc(c.mentor_emails || "") + '" placeholder="email@exemplo.com"><div class="hint">Estas contas de aluno entram com poderes de mentor: editar, bloquear aulas e Gestão.</div></div>' +
         '<button class="btn green" type="submit">Guardar</button></form></div>';
       document.getElementById("sf").onsubmit = function (e) {
         e.preventDefault();
@@ -621,6 +659,7 @@
       '<div class="field"><label>Subtítulo</label><input name="subtitle" value="' + esc(m.subtitle) + '"></div>' +
       '<div class="field"><label>Capa vertical (2:3)</label><div style="display:flex;gap:8px"><input name="cover_url" value="' + esc(m.cover_url) + '" placeholder="URL ou envia uma imagem"><label class="btn sm ghost" style="cursor:pointer">Enviar<input type="file" accept="image/*" data-up="cover_url" hidden></label></div></div>' +
       '<div class="field"><label>Banner horizontal (16:9)</label><div style="display:flex;gap:8px"><input name="banner_url" value="' + esc(m.banner_url) + '" placeholder="URL ou envia uma imagem"><label class="btn sm ghost" style="cursor:pointer">Enviar<input type="file" accept="image/*" data-up="banner_url" hidden></label></div></div>' +
+      '<label class="field" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" name="mentor_lock" value="1"' + (m.mentor_lock ? " checked" : "") + ' style="width:auto;flex:0 0 auto"><span>🔒 Bloquear este módulo (os alunos veem, mas não abrem)</span></label>' +
       '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:6px"><button class="btn green" type="submit">Guardar</button>' + (id ? '<button class="btn sm ghost" type="button" data-act="del-module" data-id="' + id + '" style="color:#ff9d9d">Apagar módulo</button>' : "") + "</div></form></div></div>");
     bindUploads();
     document.getElementById("mf").onsubmit = function (e) {
@@ -637,6 +676,7 @@
       '<div class="field"><label>Link do vídeo no YouTube</label><input name="youtube" value="' + (l.youtube_id ? "https://youtu.be/" + esc(l.youtube_id) : "") + '" placeholder="https://youtu.be/..."><div class="hint">No YouTube, põe o vídeo como "Não listado". Deixa vazio para mostrar "Vídeo em breve".</div></div>' +
       '<div class="field"><label>Duração (opcional)</label><input name="duration" value="' + esc(l.duration) + '" placeholder="Ex.: 12 min"></div>' +
       '<div class="field"><label>Texto da aula</label><textarea name="body" rows="9" placeholder="## Objetivo&#10;...">' + esc(l.body) + '</textarea><div class="hint">Usa ## para títulos, - para listas e **negrito**.</div></div>' +
+      '<label class="field" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" name="mentor_lock" value="1"' + (l.mentor_lock ? " checked" : "") + ' style="width:auto;flex:0 0 auto"><span>🔒 Bloquear esta aula (os alunos veem, mas não abrem)</span></label>' +
       '<div style="display:flex;gap:8px;justify-content:space-between"><button class="btn green" type="submit">Guardar</button>' + (id ? '<button class="btn sm ghost" type="button" data-act="del-lesson" data-id="' + id + '" style="color:#ff9d9d">Apagar aula</button>' : "") + "</div></form></div></div>");
     document.getElementById("lf").onsubmit = function (e) {
       e.preventDefault();
@@ -667,6 +707,7 @@
     e.preventDefault();
     if (a === "close") closeModal();
     else if (a === "menu") menu.classList.toggle("open");
+    else if (a === "install") { if (menu) menu.classList.remove("open"); installApp(); }
     else if (a === "logout") api("logout", {}).then(function () { S.me = null; S.admin = false; S.data = null; try { sessionStorage.removeItem("cd_promo"); } catch (er) {} go("#/entrar"); });
     else if (a === "preview-on") { S.preview = true; try { localStorage.setItem("cd_preview", "1"); sessionStorage.removeItem("cd_promo"); } catch (er) {} load().then(function () { go("#/"); maybePromo(true); }); }
     else if (a === "preview-off") { S.preview = false; try { localStorage.setItem("cd_preview", "0"); } catch (er) {} load().then(function () { go("#/"); }); }
@@ -712,6 +753,7 @@
         '<button class="btn green" data-act="recheck">Verificar outra vez</button> <button class="btn ghost" data-act="logout">Sair</button></div>', "home");
     }
     var m;
+    if (h === "/produtos") return pageProducts();
     if (h === "/") return pageHome();
     if (h === "/modulos") return pageModules();
     if ((m = h.match(/^\/modulo\/(\d+)/))) return pageModule(Number(m[1]));
