@@ -24,7 +24,7 @@
     var esc = ctx.esc;
     X = { ctx: ctx, list: [], byId: {}, last: 0, first: 0, since: "", timer: null, me: "", admin: false, reply: null, edit: null, more: false, unreadMark: 0, newWhileUp: 0, hiddenNew: 0, title: document.title, people: null, typingAt: 0, rec: null, audio: null, lastRead: Number(localStorage.getItem("cd_lastread") || 0) };
     root.innerHTML = '<div class="wa wa2"><div class="box">' +
-      '<div class="head" data-act="wa-info" role="button" tabindex="0"><div class="gi">' + ctx.LOGO + '</div><div class="ht"><b>Comunidade Código Drop</b><small id="wa-sub">a carregar…</small></div><button class="hb" data-act="wa-info" aria-label="Informação do grupo">ⓘ</button></div>' +
+      '<div class="head" data-act="wa-info" role="button" tabindex="0"><div class="gi"><img id="wa-gp" src="/membros/img/grupo.svg" alt=""></div><div class="ht"><b id="wa-gn">Comunidade Código Drop</b><small id="wa-sub">a carregar…</small></div><button class="hb" data-act="wa-info" aria-label="Informação do grupo">ⓘ</button></div>' +
       '<button class="wa-pin" id="wa-pin" hidden data-act="wa-pin-go"></button>' +
       '<div class="msgs" id="msgs" aria-live="polite"><div class="wa-load" id="wa-more" hidden><button data-act="wa-more">Carregar mensagens anteriores</button></div>' +
       '<div class="sys"><span>🔒 Só os membros da comunidade veem estas mensagens. Sê respeitoso e ajuda quem está a começar.</span></div><div id="wa-list"></div></div>' +
@@ -106,7 +106,7 @@
     X.readDirty = false;
     c.api("chat", undefined, { qs: qs }).then(function (j) {
       if (!X) return;
-      X.me = j.me; X.admin = j.admin; X.since = j.now; X.group = j.group;
+      X.me = j.me; X.admin = !!j.mod; X.role = j.role || ""; X.manage = !!j.manage; X.since = j.now; X.group = j.group;
       var box = $("#msgs"), wasNear = nearBottom();
       if (first) { X.more = !!j.more; $("#wa-more").hidden = !X.more; }
       var fresh = j.messages.filter(function (m) { return !X.byId[m.id]; });
@@ -127,17 +127,28 @@
         else { X.newWhileUp += others; badge(); }
         if (document.hidden && others) { X.hiddenNew += others; document.title = "(" + X.hiddenNew + ") " + X.title; }
       }
-      head(j); pinBar(j.pinned);
+      head(j); pinBar(j.pinned); groupHead(j.group);
       if (!X.list.length && !$("#wa-list .empty")) $("#wa-list").innerHTML = '<div class="empty">Ainda não há mensagens. Sê o primeiro a dizer olá 👋</div>';
       markRead();
-    }).catch(function (er) { if (er.status === 402 && X) { X.ctx.onLost(); } })
-      .then(function () { if (X) X.timer = setTimeout(function () { poll(false); }, document.hidden ? 12000 : 2500); });
+    }).catch(function (er) {
+      if (!X) return;
+      if (er.status === 402) X.ctx.onLost();
+      if (er.status === 403) { X.removed = true; var sb = $("#wa-sub"); if (sb) sb.textContent = "Já não fazes parte deste grupo"; $("#wa-list").innerHTML = '<div class="empty">🚫 ' + X.ctx.esc(er.message) + "</div>"; $("#waf").hidden = true; }
+    })
+      
+      .then(function () { if (X && !X.removed) X.timer = setTimeout(function () { poll(false); }, document.hidden ? 12000 : 2500); });
   }
   function head(j) {
     var s = $("#wa-sub"); if (!s) return;
     var t = j.typing || [];
     if (t.length) { s.innerHTML = '<span class="typ">' + X.ctx.esc(t.slice(0, 2).join(", ") + (t.length > 2 ? " e mais " + (t.length - 2) : "") + (t.length > 1 ? " estão" : " está") + " a escrever…") + "</span>"; return; }
     s.textContent = (j.online > 1 ? j.online + " online" : "1 online") + " · toca aqui para ver o grupo";
+  }
+  function groupHead(gr) {
+    if (!gr) return;
+    var im = $("#wa-gp"), nm = $("#wa-gn");
+    if (im && im.getAttribute("src") !== gr.photo) im.src = gr.photo;
+    if (nm && nm.textContent !== gr.name) nm.textContent = gr.name;
   }
   function pinBar(p) {
     var b = $("#wa-pin"); if (!b) return;
@@ -146,7 +157,7 @@
     b.hidden = false; b.dataset.id = p.id;
     b.innerHTML = "<span>📌</span><div><b>" + X.ctx.esc(p.name) + "</b><small>" + X.ctx.esc(preview(p)) + "</small></div>";
   }
-  function preview(m) { return m.deleted ? "🚫 Mensagem apagada" : m.kind === "image" ? "📷 Foto" + (m.body ? ": " + m.body : "") : m.kind === "audio" ? "🎤 Mensagem de voz (" + dur(m.duration) + ")" : (m.body || "").slice(0, 140); }
+  function preview(m) { return m.kind === "sys" ? m.body : m.deleted ? "🚫 Mensagem apagada" : m.kind === "image" ? "📷 Foto" + (m.body ? ": " + m.body : "") : m.kind === "audio" ? "🎤 Mensagem de voz (" + dur(m.duration) + ")" : (m.body || "").slice(0, 140); }
   function dur(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
   function loadMore() {
@@ -173,6 +184,10 @@
     return x.toLocaleDateString("pt-PT", { day: "numeric", month: "long", year: x.getFullYear() !== t.getFullYear() ? "numeric" : undefined });
   }
   function who(m) { return m.admin ? "admin" : "m" + m.member_id; }
+  var BADGE = { dono: "MENTOR", admin: "ADMIN", suporte: "SUPORTE", grupo: "ADMIN" };
+  var ROLE_TAG = { dono: "Dono do grupo", admin: "Administrador", suporte: "Suporte", grupo: "Admin do grupo" };
+  var RANK = { dono: 4, admin: 3, suporte: 2, grupo: 1, "": 0 };
+  function badgeHtml(role) { return BADGE[role] ? '<span class="badge r-' + role + '">' + BADGE[role] + "</span>" : ""; }
   function renderAll() {
     var out = "", prev = null;
     X.list.forEach(function (m) { out += rowHtml(m, prev); prev = m; });
@@ -194,9 +209,10 @@
     var dl = dayLabel(m.at);
     if (!only && (!prev || dayLabel(prev.at) !== dl)) out += '<div class="day"><span>' + esc(dl) + "</span></div>";
     if (!only && X.unreadMark === m.id) out += '<div class="unread"><span>' + X.unreadN + (X.unreadN === 1 ? " mensagem não lida" : " mensagens não lidas") + "</span></div>";
-    var first = !prev || who(prev) !== who(m) || dayLabel(prev.at) !== dl || (new Date(m.at) - new Date(prev.at)) > 5 * 60000 || X.unreadMark === m.id;
+    if (m.kind === "sys") return out + '<div class="evt" data-mid="' + m.id + '"><span>' + esc(m.body) + "</span></div>";
+    var first = !prev || prev.kind === "sys" || who(prev) !== who(m) || dayLabel(prev.at) !== dl || (new Date(m.at) - new Date(prev.at)) > 5 * 60000 || X.unreadMark === m.id;
     var tm = new Date(m.at).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
-    var name = !m.mine && first ? '<span class="n" style="color:' + (m.admin ? "var(--g)" : c.colorFor(m.name)) + '">' + esc(m.name) + (m.admin ? '<span class="badge">MENTOR</span>' : "") + "</span>" : "";
+    var name = !m.mine && first ? '<span class="n" style="color:' + (m.admin ? "var(--g)" : c.colorFor(m.name)) + '">' + esc(m.name) + badgeHtml(m.role) + "</span>" : "";
     var ticks = m.mine && !m.deleted ? '<i class="tk' + (m.read_by ? " rd" : "") + '" title="' + (m.read_by ? "Lida por " + m.read_by : "Enviada") + '">✓✓</i>' : "";
     var meta = '<span class="tm">' + (m.edited && !m.deleted ? "editada · " : "") + tm + ticks + "</span>";
     var quote = m.reply && !m.deleted ? '<button type="button" class="q" data-act="wa-jump" data-id="' + m.reply.id + '"><b style="color:' + (m.reply.admin ? "var(--g)" : c.colorFor(m.reply.name)) + '">' + esc(m.reply.name) + "</b><span>" + esc(m.reply.body) + "</span></button>" : "";
@@ -340,7 +356,7 @@
   // Menções: escreve @ e escolhe a pessoa
   function people() {
     if (X.people) return Promise.resolve(X.people);
-    return X.ctx.api("chat_info").then(function (j) { X.people = j.people; X.media = j.media; return j.people; });
+    return X.ctx.api("chat_info").then(function (j) { X.people = j.people; X.media = j.media; X.removed_list = j.removed || []; return j.people; });
   }
   function mention() {
     var ta = $("#wat"), v = ta.value.slice(0, ta.selectionStart), m = v.match(/(^|\s)@([\p{L}]{0,20})$/u), box = $("#wa-ment");
@@ -356,7 +372,7 @@
 
   /* ---------- menus ---------- */
   function openMenu(id, row) {
-    var m = X.byId[id]; if (!m || m.deleted) return;
+    var m = X.byId[id]; if (!m || m.deleted || m.kind === "sys") return;
     if (navigator.vibrate) navigator.vibrate(10);
     closeMenu();
     var c = X.ctx, recent = Date.now() - new Date(m.at) < 15 * 60000;
@@ -400,14 +416,81 @@
   }
   function groupInfo() {
     var c = X.ctx;
-    X.people = null;
+    X.people = null; closeMenu();
     people().then(function (ps) {
       var on = ps.filter(function (p) { return p.online; }).length;
       var media = (X.media || []).slice(0, 12);
-      sheet("Informação do grupo", '<div class="gi-top"><div class="gi big">' + c.LOGO + "</div><h3>" + c.esc((X.group || {}).name || "Comunidade") + "</h3><small>Grupo · " + ps.length + " participantes · " + on + " online</small><p>" + c.esc((X.group || {}).desc || "") + "</p></div>" +
+      var gr = X.group || {};
+      sheet("Informação do grupo", '<div class="gi-top"><div class="gi big"><img src="' + c.esc(gr.photo || "/membros/img/grupo.svg") + '" alt="">' + (X.admin ? '<button type="button" class="cam" data-act="wa-gphoto" aria-label="Mudar a foto do grupo">📷</button>' : "") + "</div><h3>" + c.esc(gr.name || "Comunidade") + "</h3><small>Grupo · " + ps.length + " participantes · " + on + " online</small><p>" + c.esc(gr.desc || "") + "</p>" +
+        (X.admin ? '<button type="button" class="btn sm ghost" data-act="wa-gedit" style="margin-top:12px">✏️ Editar nome e descrição</button>' : "") + "</div>" +
         (media.length ? '<div class="sh-t">Fotos</div><div class="gmed">' + media.map(function (m) { return '<button type="button" data-act="wa-img" data-src="' + c.esc(m.file) + '"><img src="' + c.esc(m.file) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") +
-        '<div class="sh-t">' + ps.length + " participantes</div>" + ps.map(function (p) { return '<div class="pp">' + c.avatarHtml(p.avatar, p.name, "av") + (p.online ? '<i class="on"></i>' : "") + "<span>" + c.esc(p.name) + "</span>" + (p.admin ? '<em>Admin do grupo</em>' : "") + "</div>"; }).join(""));
+        '<div class="sh-t">' + ps.length + " participantes</div>" + ps.map(function (p) {
+          var can = canTouch(p);
+          return '<' + (can ? 'button type="button" data-act="wa-person" data-id="' + p.id + '"' : "div") + ' class="pp">' + c.avatarHtml(p.avatar, p.name, "av") + (p.online ? '<i class="on"></i>' : "") + "<span>" + c.esc(p.me ? "Tu" : p.name) + "</span>" + (ROLE_TAG[p.role] ? '<em class="r-' + p.role + '">' + ROLE_TAG[p.role] + "</em>" : "") + (can ? '<b class="more">⋮</b>' : "") + "</" + (can ? "button" : "div") + ">";
+        }).join("") +
+        ((X.removed_list || []).length ? '<div class="sh-t">Removidos do grupo</div>' + X.removed_list.map(function (p) { return '<div class="pp">' + c.avatarHtml(p.avatar, p.name, "av") + "<span>" + c.esc(p.name) + '</span><button type="button" class="btn sm ghost" data-act="wa-readd" data-id="' + p.id + '">Adicionar de volta</button></div>'; }).join("") : "") +
+        (X.manage ? '<p class="mut" style="font-size:13px">Para convidar pessoas da tua equipa (suporte, administradores) vai a Gestão → Equipa.</p>' : ""));
     }).catch(function (er) { c.toast(er.message, true); });
+  }
+  function editGroup() {
+    var c = X.ctx, gr = X.group || {};
+    closeMenu();
+    sheet("Editar grupo", '<form id="wa-gf" style="padding:14px 20px"><div class="field"><label>Nome do grupo</label><input name="name" maxlength="60" value="' + c.esc(gr.name || "") + '"></div><div class="field"><label>Descrição</label><textarea name="desc" rows="4" maxlength="500">' + c.esc(gr.desc || "") + '</textarea></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn green" type="submit">Guardar</button>' + (/api\/p/.test(gr.photo || "") ? '<button type="button" class="btn ghost" data-act="wa-gphoto-reset">Repor a foto original</button>' : "") + "</div></form>");
+    document.getElementById("wa-gf").onsubmit = function (e) {
+      e.preventDefault();
+      c.api("chat_group", { name: e.target.name.value, desc: e.target.desc.value }).then(function (r) { X.group = r.group; groupHead(r.group); c.toast("Grupo atualizado"); closeMenu(); poll(false); }).catch(function (er) { c.toast(er.message, true); });
+    };
+  }
+  function groupPhoto() {
+    var c = X.ctx, inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      squareShrink(f, 640).then(function (blob) {
+        return fetch("/api/m?a=chat_group_photo", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob, credentials: "same-origin" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Não foi possível mudar a foto."); return j; }); });
+      }).then(function (j) { X.group = Object.assign({}, X.group, { photo: j.photo }); groupHead(X.group); c.toast("Foto do grupo atualizada"); poll(false); groupInfo(); }).catch(function (er) { c.toast(er.message, true); });
+    };
+    inp.click();
+  }
+  // Corta ao centro em quadrado, como a foto de um grupo
+  function squareShrink(file, size) {
+    return new Promise(function (ok, bad) {
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var s0 = Math.min(img.naturalWidth, img.naturalHeight), k = Math.min(size, s0), cv = document.createElement("canvas");
+        cv.width = cv.height = k;
+        cv.getContext("2d").drawImage(img, (img.naturalWidth - s0) / 2, (img.naturalHeight - s0) / 2, s0, s0, 0, 0, k, k);
+        URL.revokeObjectURL(u); cv.toBlob(function (b) { b ? ok(b) : bad(new Error("Não foi possível ler a foto.")); }, "image/jpeg", 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); bad(new Error("Escolhe uma imagem.")); };
+      img.src = u;
+    });
+  }
+  function myRank() { return RANK[X.me === "admin" ? "dono" : X.role] || 0; }
+  function canTouch(p) { return X.admin && !p.me && p.role !== "dono" && (X.manage || p.role === "" || p.role === "grupo" || (RANK[p.role] || 0) < myRank()); }
+  function personMenu(id) {
+    var p = (X.people || []).filter(function (x) { return x.id === id; })[0]; if (!p) return;
+    var c = X.ctx, opts = [];
+    if (X.manage) {
+      if (p.role !== "grupo") opts.push(["grupo", "👑 Tornar admin do grupo"]);
+      if (p.role !== "suporte") opts.push(["suporte", "🛟 Tornar suporte"]);
+      if (X.me === "admin" && p.role !== "admin") opts.push(["admin", "⭐ Tornar administrador"]);
+      if (p.role) opts.push(["", "↩️ Tirar a função de " + ROLE_TAG[p.role].toLowerCase()]);
+    } else if (p.role === "") opts.push(["grupo", "👑 Tornar admin do grupo"]);
+    else if (p.role === "grupo") opts.push(["", "↩️ Remover como admin do grupo"]);
+    closeMenu();
+    sheet(p.name, '<div class="gi-top" style="padding:16px 20px 12px">' + c.avatarHtml(p.avatar, p.name, "av xl") + "<h3>" + c.esc(p.name) + "</h3><small>" + (ROLE_TAG[p.role] || "Participante") + "</small></div>" +
+      opts.map(function (o) { return '<button type="button" class="row" data-act="wa-setrole" data-id="' + id + '" data-role="' + o[0] + '">' + o[1] + "</button>"; }).join("") +
+      ((RANK[p.role] || 0) < myRank() ? '<button type="button" class="row red" data-act="wa-kick" data-id="' + id + '">🚫 Remover do grupo</button>' : ""));
+  }
+  function setRole(id, role) {
+    var c = X.ctx; closeMenu();
+    c.api("chat_role", { id: id, role: role }).then(function () { c.toast(role ? "Função atualizada" : "Função removida"); X.people = null; poll(false); groupInfo(); }).catch(function (er) { c.toast(er.message, true); });
+  }
+  function kick(id, back) {
+    var c = X.ctx, p = (X.people || []).concat(X.removed_list || []).filter(function (x) { return x.id === id; })[0] || { name: "esta pessoa" };
+    function go() { closeMenu(); c.api("chat_remove", { id: id, removed: !back }).then(function () { c.toast(back ? p.name + " voltou ao grupo" : p.name + " foi removido do grupo"); poll(false); groupInfo(); }).catch(function (er) { c.toast(er.message, true); }); }
+    if (back) go(); else c.ask("Remover " + p.name + " do grupo? Deixa de ver e de enviar mensagens até alguém o adicionar de volta.", go, "Sim, remover");
   }
   function lightbox(src) {
     var el = document.createElement("div"); el.className = "wa-lb";
@@ -445,6 +528,13 @@
     else if (a === "wa-rec-x") cancelRec();
     else if (a === "wa-rec-send") stopRec(true);
     else if (a === "wa-close") closeMenu();
+    else if (a === "wa-person") personMenu(id);
+    else if (a === "wa-gedit") editGroup();
+    else if (a === "wa-gphoto") groupPhoto();
+    else if (a === "wa-gphoto-reset") X.ctx.api("chat_group", { photo: "" }).then(function (r) { X.group = r.group; groupHead(r.group); closeMenu(); X.ctx.toast("Foto original reposta"); poll(false); }).catch(function (er) { X.ctx.toast(er.message, true); });
+    else if (a === "wa-setrole") setRole(id, t.dataset.role);
+    else if (a === "wa-kick") kick(id, false);
+    else if (a === "wa-readd") kick(id, true);
   }
   document.addEventListener("click", function (e) {
     if (!X) return;

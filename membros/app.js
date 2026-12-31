@@ -17,10 +17,10 @@
     clearTimeout(toast._t); toast._t = setTimeout(function () { t.innerHTML = ""; }, 3200);
   }
   // Confirmação dentro da página (as janelas nativas do navegador podem estar bloqueadas)
-  function ask(msg, yes) {
+  function ask(msg, yes, label) {
     var box = document.createElement("div");
     box.className = "ov ask-ov";
-    box.innerHTML = '<div class="dlg ask-d" role="alertdialog" aria-modal="true"><p>' + esc(msg) + '</p><div class="ask-r"><button type="button" class="btn" data-no>Voltar</button><button type="button" class="btn red" data-yes>Sim, apagar</button></div></div>';
+    box.innerHTML = '<div class="dlg ask-d" role="alertdialog" aria-modal="true"><p>' + esc(msg) + '</p><div class="ask-r"><button type="button" class="btn" data-no>Voltar</button><button type="button" class="btn red" data-yes>' + esc(label || "Sim, apagar") + '</button></div></div>';
     function end(ok) { box.remove(); document.removeEventListener("keydown", key, true); if (ok) yes(); }
     function key(e) { if (e.key === "Escape") { e.stopPropagation(); end(false); } }
     box.addEventListener("click", function (e) { e.stopPropagation(); if (e.target === box || e.target.closest("[data-no]")) end(false); else if (e.target.closest("[data-yes]")) end(true); });
@@ -604,7 +604,7 @@
   function pageAdmin() {
     if (!S.admin) return go("#/");
     mount('<div class="page"><h1 style="font-size:30px;margin-bottom:6px">Gestão da área de membros</h1><p style="color:var(--mut);margin-bottom:18px">Os alunos que pagam o Código Drop na MidasPay já têm acesso: criam a conta com o e-mail e o n.º do pedido.</p>' +
-      '<div class="tabs">' + [["alunos", "Alunos"], ["acessos", "Acessos manuais"], ["conteudo", "Conteúdo"], ["definicoes", "Definições"]].map(function (t) { return '<button data-act="gtab" data-tab="' + t[0] + '" class="' + (G.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="tabs">' + [["alunos", "Alunos"], ["equipa", "Equipa"], ["acessos", "Acessos manuais"], ["conteudo", "Conteúdo"], ["definicoes", "Definições"]].map(function (t) { return '<button data-act="gtab" data-tab="' + t[0] + '" class="' + (G.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div id="gbody"><div class="spin"></div></div></div>' + footer(), "admin");
     api("members").then(function (j) { G.data = j; renderAdminTab(); }).catch(function (er) { document.getElementById("gbody").innerHTML = '<div class="err">' + esc(er.message) + "</div>"; });
   }
@@ -616,7 +616,7 @@
       var pending = j.buyers.filter(function (b) { return !have[b.email]; });
       el.innerHTML = '<div class="panel"><h2>Alunos com conta (' + j.members.length + ")</h2>" + (j.members.length ? '<div style="overflow:auto"><table class="tbl"><tr><th>Aluno</th><th>Progresso</th><th>Comunidade</th><th>Último acesso</th><th></th></tr>' +
         j.members.map(function (m) {
-          return "<tr><td><b>" + esc(m.name) + "</b><br><span style=\"color:var(--mut)\">" + esc(m.email) + "</span></td><td>" + m.done + "/" + j.lessons_total + "</td><td>" + (m.community ? '<span class="pill g">Sim</span>' : '<span class="pill">Não</span>') + "</td><td>" + (m.last_login ? new Date(m.last_login).toLocaleString("pt-PT") : "—") + "</td><td>" +
+          return "<tr><td><b>" + esc(m.name) + "</b>" + (m.role ? ' <span class="pill g">' + ({ admin: "Administrador", suporte: "Suporte", grupo: "Admin do grupo" }[m.role] || "") + "</span>" : "") + (m.chat_banned ? ' <span class="pill">Removido do grupo</span>' : "") + "<br><span style=\"color:var(--mut)\">" + esc(m.email) + "</span></td><td>" + m.done + "/" + j.lessons_total + "</td><td>" + (m.community ? '<span class="pill g">Sim</span>' : '<span class="pill">Não</span>') + "</td><td>" + (m.last_login ? new Date(m.last_login).toLocaleString("pt-PT") : "—") + "</td><td>" +
             '<button class="btn sm ghost" data-act="block" data-id="' + m.id + '" data-v="' + (m.blocked ? 0 : 1) + '">' + (m.blocked ? "Desbloquear" : "Bloquear") + "</button> " +
             '<button class="btn sm ghost" data-act="pwlink" data-email="' + esc(m.email) + '">Nova palavra-passe</button> <button class="btn sm ghost" data-act="member-del" data-id="' + m.id + '" data-name="' + esc(m.name) + '" style="color:#ff9d9d">Apagar</button></td></tr>';
         }).join("") + "</table></div>" : '<p style="color:var(--mut)">Ainda nenhum aluno criou conta.</p>') + "</div>" +
@@ -640,6 +640,40 @@
           api("members").then(function (jj) { G.data = jj; });
         }).catch(function (er) { document.getElementById("err").innerHTML = '<div class="err">' + esc(er.message) + "</div>"; });
       };
+    } else if (G.tab === "equipa") {
+      el.innerHTML = '<div class="spin"></div>';
+      api("team").then(function (t) {
+        var R = t.roles, owner = !S.me;
+        var opts = function (cur) { return Object.keys(R).filter(function (k) { return owner || k !== "admin" || cur === "admin"; }).map(function (k) { return '<option value="' + k + '"' + (k === cur ? " selected" : "") + ">" + R[k] + "</option>"; }).join(""); };
+        el.innerHTML = '<div class="panel"><h2>Adicionar pessoa à equipa</h2>' +
+          '<div class="roles"><div><b>🛟 Suporte</b><span>Cuida da comunidade: modera o grupo, apaga e fixa mensagens, remove e promove participantes. Vê o curso completo para ajudar os alunos.</span></div>' +
+          '<div><b>👑 Admin do grupo</b><span>Como no WhatsApp: modera o grupo e pode tornar outros alunos admins do grupo. Também podes promover diretamente no chat (toca no nome do grupo → participante).</span></div>' +
+          (owner ? '<div><b>⭐ Administrador</b><span>Tudo o que tu fazes na área de membros: editar módulos e aulas, Gestão, equipa e comunidade. Só tu podes criar administradores.</span></div>' : "") + "</div>" +
+          '<div id="terr"></div><form id="tf" class="grid2"><div class="field"><label>Nome</label><input name="name" placeholder="Ex.: Maria Santos" autocomplete="off"></div><div class="field"><label>E-mail</label><input name="email" type="email" required placeholder="email@exemplo.com"></div>' +
+          '<div class="field"><label>Função</label><select name="role">' + opts("suporte") + '</select></div><div class="field"><label>&nbsp;</label><label class="chk"><input type="checkbox" name="send" checked> Enviar convite por e-mail</label></div>' +
+          '<div style="grid-column:1/-1"><button class="btn green" type="submit">Adicionar à equipa</button></div></form><div id="tout"></div></div>' +
+          '<div class="panel"><h2>A tua equipa (' + (t.team.length + 1) + ")</h2><table class=\"tbl\"><tr><th>Pessoa</th><th>Função</th><th>Estado</th><th></th></tr>" +
+          '<tr><td><b>Adelmo Jorge</b><br><span style="color:var(--mut)">Dono</span></td><td><span class="pill g">Dono</span></td><td>—</td><td></td></tr>' +
+          t.team.map(function (m) {
+            var lockd = m.via_mentor || (m.role === "admin" && !owner) || (S.me && S.me.id === m.id);
+            return "<tr><td><b>" + esc(m.name) + '</b><br><span style="color:var(--mut)">' + esc(m.email) + "</span></td><td>" +
+              (lockd ? '<span class="pill">' + esc(R[m.role] || m.role) + (m.via_mentor ? " (Definições)" : "") + "</span>" : '<select class="sel-role" data-id="' + m.id + '">' + opts(m.role) + "</select>") + "</td><td>" +
+              (m.active ? '<span class="pill g">Ativo</span>' + (m.last_login ? '<br><small style="color:var(--mut)">' + new Date(m.last_login).toLocaleDateString("pt-PT") + "</small>" : "") : '<span class="pill">Convite pendente</span>') + "</td><td>" +
+              (lockd ? "" : (!m.active ? '<button class="btn sm ghost" data-act="team-resend" data-email="' + esc(m.email) + '" data-role="' + m.role + '">Reenviar convite</button> ' : "") + '<button class="btn sm ghost" data-act="team-out" data-id="' + m.id + '" data-name="' + esc(m.name) + '" style="color:#ff9d9d">Tirar da equipa</button>') + "</td></tr>";
+          }).join("") + "</table></div>";
+        document.getElementById("tf").onsubmit = function (e) {
+          e.preventDefault();
+          var f = e.target, btn = f.querySelector("button[type=submit]"); btn.disabled = true;
+          api("team_add", { name: f.name.value, email: f.email.value, role: f.role.value, send: f.send.checked }).then(function (r) { G.teamOut = r; renderAdminTab(); }).catch(function (er) { btn.disabled = false; document.getElementById("terr").innerHTML = '<div class="err">' + esc(er.message) + "</div>"; });
+        };
+        if (G.teamOut) {
+          var r = G.teamOut; G.teamOut = null;
+          var msg = "Olá! Adicionei-te à equipa do Código Drop. " + (r.active ? "Entra aqui: " : "Cria a tua conta aqui: ") + r.link + (r.code ? " (código " + r.code + ")" : "");
+          document.getElementById("tout").innerHTML = '<div class="note" style="margin-top:12px">✅ Adicionado. ' + (r.email_sent ? "Enviámos o convite por e-mail." : "O e-mail não foi enviado: manda o link tu.") + (r.code ? " Código: <b class=\"mono\">" + esc(r.code) + "</b>" : "") +
+            '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm green" data-act="copy" data-text="' + esc(r.link) + '">Copiar link</button><a class="btn sm ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">Enviar pelo WhatsApp</a></div></div>';
+        }
+        el.querySelectorAll(".sel-role").forEach(function (sl) { sl.onchange = function () { api("team_role", { id: Number(sl.dataset.id), role: sl.value }).then(function () { toast("Função atualizada"); }).catch(function (er) { toast(er.message, true); renderAdminTab(); }); }; });
+      }).catch(function (er) { el.innerHTML = '<div class="err">' + esc(er.message) + "</div>"; });
     } else if (G.tab === "conteudo") {
       el.innerHTML = '<div class="panel"><h2>Conteúdo do curso</h2><p style="color:var(--mut);margin-bottom:14px">Liga o <b>modo editor</b> (botão ✎ Editar no topo) e navega pelo curso: em cada aula tens "Editar aula" para colar o link do YouTube. Os vídeos têm de estar como <b>Não listado</b> no YouTube (não "Privado"), senão não tocam aqui.</p>' +
         '<button class="btn green" data-act="edit-on">Ligar o modo editor e ir para o curso</button></div>' +
@@ -749,6 +783,8 @@
       });
     }
     else if (a === "recheck") load().then(function () { if (S.data.community) { toast("Acesso à comunidade ativo 🎉"); } else toast("Ainda não vemos o pagamento confirmado. Tenta daqui a pouco.", true); route(); });
+    else if (a === "team-out") { var nm = t.dataset.name; ask("Tirar " + nm + " da equipa? Continua com a conta de aluno, mas perde as permissões.", function () { api("team_role", { id: id, role: "" }).then(function () { toast(nm + " saiu da equipa"); renderAdminTab(); }).catch(function (er) { toast(er.message, true); }); }, "Sim, tirar"); }
+    else if (a === "team-resend") { api("team_add", { email: t.dataset.email, role: t.dataset.role }).then(function (r) { G.teamOut = r; renderAdminTab(); }).catch(function (er) { toast(er.message, true); }); }
     else if (a === "gtab") { G.tab = t.dataset.tab; pageAdmin(); }
     else if (a === "copy") { var txt = t.dataset.text; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Copiado"); }, function () { prompt("Copia:", txt); }); }
     else if (a === "grant-del") api("grant_del", { id: id }).then(function () { return api("members"); }).then(function (j) { G.data = j; renderAdminTab(); });

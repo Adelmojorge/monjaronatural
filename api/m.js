@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { q, one, getSettings, setSettings, limited, hit, clearHits } from "./_lib/db.js";
 import { clientIp, hashPassword, passwordOk } from "./_lib/auth.js";
-import { send, fail, readJson, readRaw, query, rid, clean, isEmail, safeUrl, wrap } from "./_lib/util.js";
+import { send, fail, readJson, readRaw, query, rid, clean, isEmail, safeUrl, wrap, siteUrl } from "./_lib/util.js";
 import { SEED } from "./_lib/membros-seed.js";
 import { sendEmail, accessEmail } from "./_lib/email.js";
 import { handleChat } from "./_lib/mchat.js";
@@ -70,6 +70,11 @@ async function setup() {
     }
     const av = await q(`SELECT 1 FROM information_schema.columns WHERE table_name = 'm_members' AND column_name = 'avatar_url'`);
     if (!av.length) await q(`ALTER TABLE m_members ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT ''`);
+    const rl = await q(`SELECT column_name FROM information_schema.columns WHERE table_name = 'm_members' AND column_name IN ('role','chat_banned')`);
+    if (rl.length < 2) {
+      await q(`ALTER TABLE m_members ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT ''`);
+      await q(`ALTER TABLE m_members ADD COLUMN IF NOT EXISTS chat_banned BOOLEAN NOT NULL DEFAULT false`);
+    }
     await seed();
     await ensureKit();
   })().catch((e) => { ready = null; throw e; });
@@ -164,20 +169,36 @@ async function currentMember(req) {
   if (!m || m.blocked || pwv(m.pw_hash) !== p[1]) return null;
   return m;
 }
-async function isAdmin(req) {
+// Dono = entrou com a palavra-passe do painel (Adelmo Jorge)
+async function isOwner(req) {
   const p = readCookie(req, ADMIN_COOKIE);
   if (p && p[0] === "admin") {
     const s = await getSettings();
     if (Number(p[1]) === Number(s.session_v || 1)) return true;
   }
+  return false;
+}
+async function isAdmin(req) {
+  if (await isOwner(req)) return true;
   return isMentor(await currentMember(req));
 }
 // Contas de aluno com poderes de mentor (e-mails em Definições)
 async function isMentor(m) {
   if (!m) return false;
+  if (m.role === "admin") return true;
   const c = await one(`SELECT config FROM m_courses WHERE slug = $1`, [COURSE]);
   const list = String(((c && c.config) || {}).mentor_emails || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
   return list.includes(String(m.email || "").toLowerCase());
+}
+
+/* ---------------- equipa ---------------- */
+// admin = administrador da área de membros · suporte = cuida da comunidade · grupo = admin do grupo (como no WhatsApp)
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ROLES = { admin: "Administrador", suporte: "Suporte", grupo: "Admin do grupo" };
+async function roleOf(m) {
+  if (!m) return "";
+  if (ROLES[m.role]) return m.role;
+  return (await isMentor(m)) ? "admin" : "";
 }
 
 /* ---------------- acessos ---------------- */
@@ -229,8 +250,9 @@ async function courseView(member, admin) {
   const c = await getCourse();
   const cfg = c.config || {};
   const email = member ? member.email : "";
-  const access = admin || (member ? await hasAccess(email, cfg.product_id) : false);
-  const community = admin || (member ? await hasAccess(email, cfg.community_product_id) : false);
+  const role = await roleOf(member);
+  const access = admin || role === "suporte" || (member ? await hasAccess(email, cfg.product_id) : false);
+  const community = admin || !!role || (member ? await hasAccess(email, cfg.community_product_id) : false);
   const mods = await q(`SELECT * FROM m_modules WHERE course_id = $1 ORDER BY position, id`, [c.id]);
   const lessons = mods.length ? await q(`SELECT * FROM m_lessons WHERE module_id = ANY($1::int[]) ORDER BY position, id`, ["{" + mods.map((m) => m.id).join(",") + "}"]) : [];
   const done = member ? new Set((await q(`SELECT lesson_id FROM m_progress WHERE member_id = $1`, [member.id])).map((r) => r.lesson_id)) : new Set();
@@ -243,7 +265,7 @@ async function courseView(member, admin) {
     course: { title: c.title, tagline: cfg.tagline || "", hero_url: cfg.hero_url || "", community_checkout: cfg.community_checkout || "",
       community_price: Number(cfg.community_price) || 0, support_whatsapp: cfg.support_whatsapp || "",
       ...(admin ? { product_id: cfg.product_id || 0, community_product_id: cfg.community_product_id || 0, mentor_emails: cfg.mentor_emails || "" } : {}) },
-    access, community, admin,
+    access, community, admin, role,
     modules: mods.map((m) => ({
       id: m.id, title: m.title, subtitle: m.subtitle, cover_url: m.cover_url, banner_url: m.banner_url, position: m.position,
       product_id: Number(m.product_id) || 0, locked: !!locked[m.id], unlock_url: m.unlock_url || "", unlock_price: Number(m.unlock_price) || 0,
@@ -383,9 +405,13 @@ export default wrap(async (req, res) => {
   if (a === "chat" || a.startsWith("chat_")) {
     const c = await getCourse();
     const cfg = c.config || {};
-    const allowed = admin || (member && (await hasAccess(member.email, cfg.community_product_id)));
+    const owner = await isOwner(req);
+    const role = owner ? "dono" : await roleOf(member);
+    const allowed = owner || !!role || (member && (await hasAccess(member.email, cfg.community_product_id)));
     if (!allowed) return fail(res, 402, "A comunidade é um acesso à parte.");
-    return handleChat(a, req, res, { member, admin, course: c, qs });
+    if (!owner && member && member.chat_banned && !role) return fail(res, 403, "Foste removido do grupo por um administrador. Se achas que foi engano, fala com o suporte.");
+    const mentors = String(cfg.mentor_emails || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    return handleChat(a, req, res, { member: owner ? null : member, owner, role, mentors, course: c, qs });
   }
 
   /* ----- produtos extra (order bumps, upsells e outros do Código Drop) ----- */
@@ -511,11 +537,71 @@ export default wrap(async (req, res) => {
     await q(`UPDATE m_courses SET title = $1, config = $2::text::jsonb WHERE id = $3`, [title, JSON.stringify(cfg), c.id]);
     return send(res, 200, await courseView(member, true));
   }
+  /* ----- equipa (administradores, suporte e admins do grupo) ----- */
+  if (a === "team" && req.method === "GET") {
+    await needAdmin(req);
+    const c = await getCourse();
+    const mentors = String((c.config || {}).mentor_emails || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    const rows = await q(`SELECT id, name, email, role, avatar_url, last_login, pw_hash LIKE 's1:%' AS active FROM m_members WHERE role <> '' OR email = ANY($1::text[]) ORDER BY created_at`, ["{" + mentors.map((e) => '"' + e.replace(/"/g, "") + '"').join(",") + "}"]);
+    return send(res, 200, { team: rows.map((r) => ({ ...r, role: r.role || "admin", via_mentor: !r.role })), roles: ROLES });
+  }
+  if (a === "team_add" && req.method === "POST") {
+    await needAdmin(req);
+    if (await limited("mb_team:" + ip, 30, 3600)) return fail(res, 429, "Muitos convites seguidos. Espera um pouco.");
+    await hit("mb_team:" + ip);
+    const b = await readJson(req);
+    const email = clean(b.email, 160).toLowerCase(), name = clean(b.name, 80), role = String(b.role || "");
+    if (!isEmail(email)) return fail(res, 400, "Escreve um e-mail válido.");
+    if (!ROLES[role]) return fail(res, 400, "Escolhe a função.");
+    if (role === "admin" && !(await isOwner(req))) return fail(res, 403, "Só o dono pode criar administradores.");
+    const c = await getCourse();
+    const cfg = c.config || {};
+    let m = await one(`SELECT * FROM m_members WHERE email = $1`, [email]);
+    if (m) [m] = await q(`UPDATE m_members SET role = $1, chat_banned = false, blocked = false WHERE id = $2 RETURNING *`, [role, m.id]);
+    else {
+      if (name.length < 2) return fail(res, 400, "Escreve o nome da pessoa.");
+      // Conta sem palavra-passe: a pessoa cria a sua com o código do convite
+      [m] = await q(`INSERT INTO m_members (email, name, pw_hash, proof, role) VALUES ($1,$2,$3,'convite',$4) RETURNING *`, [email, name, "!convite:" + rid(8), role]);
+    }
+    let code = "";
+    const active = String(m.pw_hash || "").startsWith("s1:");
+    if (!active) {
+      code = "EQ-" + rid(4).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6).padEnd(6, "8");
+      await q(`INSERT INTO m_grants (email, product_id, code, note) VALUES ($1,$2,$3,$4)`, [email, cfg.product_id || 0, code, "Equipa: " + ROLES[role]]);
+    }
+    const site = siteUrl(req);
+    const link = active ? site + "/aluno" : site + "/criar-conta?email=" + encodeURIComponent(email) + "&pedido=" + encodeURIComponent(code);
+    let mail = { skipped: true };
+    if (b.send !== false) {
+      const first = (m.name || name).split(" ")[0];
+      const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1a1a1a">
+<p style="font-size:13px;color:#0E7A58;font-weight:700;margin:0 0 6px">Equipa Código Drop</p>
+<h1 style="font-size:24px;margin:0 0 12px">Olá ${esc(first)}, foste adicionado à equipa</h1>
+<p style="font-size:15px;line-height:1.6;color:#444">O Adelmo Jorge adicionou-te à área de membros do Código Drop como <b>${esc(ROLES[role])}</b>.</p>
+<p style="font-size:15px;line-height:1.6;color:#444">${active ? "Entra com o teu e-mail e a tua palavra-passe de sempre." : `Cria a tua palavra-passe com este e-mail (<b>${esc(email)}</b>) e o código <b>${esc(code)}</b>.`}</p>
+<p style="margin:22px 0"><a href="${esc(link)}" style="background:#06cf9c;color:#03140c;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:10px;display:inline-block">${active ? "Entrar na área de membros" : "Criar a minha conta"}</a></p></div>`;
+      mail = await sendEmail({ to: email, subject: "Foste adicionado à equipa do Código Drop", html, fromName: "Código Drop" }).catch((e) => ({ error: e.message }));
+    }
+    return send(res, 200, { ok: true, id: m.id, code, link, active, email_sent: !!(mail && (mail.id || mail.ok)) && !mail.skipped });
+  }
+  if (a === "team_role" && req.method === "POST") {
+    await needAdmin(req);
+    const b = await readJson(req);
+    const role = String(b.role || "");
+    if (role && !ROLES[role]) return fail(res, 400, "Função inválida.");
+    const t = await one(`SELECT id, role FROM m_members WHERE id = $1`, [Number(b.id) || 0]);
+    if (!t) return fail(res, 404, "Pessoa não encontrada.");
+    if ((role === "admin" || t.role === "admin") && !(await isOwner(req))) return fail(res, 403, "Só o dono pode mudar administradores.");
+    if (member && member.id === t.id) return fail(res, 400, "Não podes mudar a tua própria função.");
+    await q(`UPDATE m_members SET role = $1 WHERE id = $2`, [role, t.id]);
+    return send(res, 200, { ok: true });
+  }
+
   if (a === "members" && req.method === "GET") {
     await needAdmin(req);
     const c = await getCourse();
     const cfg = c.config || {};
-    const rows = await q(`SELECT m.id, m.email, m.name, m.blocked, m.last_login, m.created_at,
+    const rows = await q(`SELECT m.id, m.email, m.name, m.blocked, m.last_login, m.created_at, m.role, m.chat_banned,
       (SELECT COUNT(*)::int FROM m_progress p WHERE p.member_id = m.id) AS done FROM m_members m ORDER BY m.created_at DESC LIMIT 500`);
     const grants = await q(`SELECT id, email, product_id, code, note, created_at FROM m_grants ORDER BY created_at DESC LIMIT 300`);
     const buyers = await q(`SELECT DISTINCT ON (lower(customer_email)) lower(customer_email) AS email, customer_name AS name, id AS order_id, paid_at

@@ -73,6 +73,7 @@ export async function one(text, params = []) {
 }
 
 const DEFAULT_SETTINGS = {
+  mb_admin_avatar: "", mb_chat_pin: 0, mb_group_name: "", mb_group_desc: "", mb_group_photo: "",
   business_name: "Protocolo Monjaro Natural",
   entity: "10116",
   reference: "923349722",
