@@ -61,6 +61,11 @@ async function setup() {
       await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS unlock_url TEXT NOT NULL DEFAULT ''`);
       await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS unlock_price INTEGER NOT NULL DEFAULT 0`);
     }
+    const lk = await q(`SELECT table_name FROM information_schema.columns WHERE column_name = 'mentor_lock' AND table_name IN ('m_modules', 'm_lessons')`);
+    if (lk.length < 2) {
+      await q(`ALTER TABLE m_modules ADD COLUMN IF NOT EXISTS mentor_lock BOOLEAN NOT NULL DEFAULT false`);
+      await q(`ALTER TABLE m_lessons ADD COLUMN IF NOT EXISTS mentor_lock BOOLEAN NOT NULL DEFAULT false`);
+    }
     await seed();
     await ensureKit();
   })().catch((e) => { ready = null; throw e; });
@@ -157,9 +162,18 @@ async function currentMember(req) {
 }
 async function isAdmin(req) {
   const p = readCookie(req, ADMIN_COOKIE);
-  if (!p || p[0] !== "admin") return false;
-  const s = await getSettings();
-  return Number(p[1]) === Number(s.session_v || 1);
+  if (p && p[0] === "admin") {
+    const s = await getSettings();
+    if (Number(p[1]) === Number(s.session_v || 1)) return true;
+  }
+  return isMentor(await currentMember(req));
+}
+// Contas de aluno com poderes de mentor (e-mails em Definições)
+async function isMentor(m) {
+  if (!m) return false;
+  const c = await one(`SELECT config FROM m_courses WHERE slug = $1`, [COURSE]);
+  const list = String(((c && c.config) || {}).mentor_emails || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return list.includes(String(m.email || "").toLowerCase());
 }
 
 /* ---------------- acessos ---------------- */
@@ -218,17 +232,22 @@ async function courseView(member, admin) {
   const done = member ? new Set((await q(`SELECT lesson_id FROM m_progress WHERE member_id = $1`, [member.id])).map((r) => r.lesson_id)) : new Set();
   const locked = {};
   for (const m of mods) if (Number(m.product_id) > 0 && !admin) locked[m.id] = !(member && (await hasAccess(member.email, Number(m.product_id))));
+  // Bloqueado pelo mentor: os alunos veem o título, mas não o conteúdo
+  const mlock = {};
+  for (const m of mods) if (m.mentor_lock && !admin) mlock[m.id] = true;
   return {
     course: { title: c.title, tagline: cfg.tagline || "", hero_url: cfg.hero_url || "", community_checkout: cfg.community_checkout || "",
       community_price: Number(cfg.community_price) || 0, support_whatsapp: cfg.support_whatsapp || "",
-      ...(admin ? { product_id: cfg.product_id || 0, community_product_id: cfg.community_product_id || 0 } : {}) },
+      ...(admin ? { product_id: cfg.product_id || 0, community_product_id: cfg.community_product_id || 0, mentor_emails: cfg.mentor_emails || "" } : {}) },
     access, community, admin,
     modules: mods.map((m) => ({
       id: m.id, title: m.title, subtitle: m.subtitle, cover_url: m.cover_url, banner_url: m.banner_url, position: m.position,
       product_id: Number(m.product_id) || 0, locked: !!locked[m.id], unlock_url: m.unlock_url || "", unlock_price: Number(m.unlock_price) || 0,
+      mentor_lock: !!m.mentor_lock, mlock: !!mlock[m.id],
       lessons: lessons.filter((l) => l.module_id === m.id).map((l) => ({
         id: l.id, title: l.title, position: l.position, duration: l.duration, has_video: !!l.youtube_id, done: done.has(l.id),
-        ...(access && !locked[m.id] ? { body: l.body, youtube_id: l.youtube_id } : {}),
+        mentor_lock: !!l.mentor_lock, mlock: !admin && !!(l.mentor_lock || mlock[m.id]),
+        ...(access && !locked[m.id] && !mlock[m.id] && !(l.mentor_lock && !admin) ? { body: l.body, youtube_id: l.youtube_id } : {}),
       })),
     })),
   };
@@ -398,6 +417,37 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
+  /* ----- produtos extra (order bumps, upsells e outros do Código Drop) ----- */
+  if (a === "products" && req.method === "GET") {
+    const c = await getCourse();
+    const cfg = c.config || {};
+    const cks = await q(`SELECT id, slug, product_id, config FROM checkouts WHERE active AND slug ~ '(^|-)codigo-drop$' ORDER BY id`);
+    const ids = new Set();
+    for (const k of cks) {
+      ids.add(Number(k.product_id));
+      const kc = k.config || {};
+      for (const x of Array.isArray(kc.bumps) ? kc.bumps : []) if (x.active !== false) ids.add(Number(x.product_id));
+      for (const f of ["upsell_product_id", "downsell_product_id"]) if (Number(kc[f])) ids.add(Number(kc[f]));
+    }
+    ids.delete(Number(cfg.product_id) || 0); ids.delete(0); ids.delete(NaN);
+    const list = ids.size ? await q(`SELECT id, name, description, price, image_url, delivery_url, delivery_note FROM products WHERE active AND id = ANY($1::int[]) ORDER BY id`, ["{" + [...ids].join(",") + "}"]) : [];
+    const mods = await q(`SELECT id, product_id FROM m_modules WHERE course_id = $1 AND product_id > 0`, [c.id]);
+    const out = [];
+    for (const p of list) {
+      const owned = admin || (member ? await hasAccess(member.email, p.id) : false);
+      const ck = cks.find((k) => Number(k.product_id) === p.id) || (await one(`SELECT slug FROM checkouts WHERE active AND product_id = $1 ORDER BY id LIMIT 1`, [p.id]));
+      const mod = mods.find((m) => Number(m.product_id) === p.id);
+      const isCom = p.id === Number(cfg.community_product_id);
+      out.push({
+        id: p.id, name: p.name, description: p.description || "", price: p.price, image_url: p.image_url || "", owned,
+        checkout: ck ? "https://checkout.codedropstudio.online/c/" + ck.slug : "",
+        open: isCom ? "#/comunidade" : mod ? "#/modulo/" + mod.id : "",
+        ...(owned ? { url: p.delivery_url || "", note: p.delivery_note || "" } : {}),
+      });
+    }
+    return send(res, 200, { products: out });
+  }
+
   /* ----- administração (modo editor) ----- */
   if (a === "module_save" && req.method === "POST") {
     await needAdmin(req);
@@ -405,12 +455,12 @@ export default wrap(async (req, res) => {
     const b = await readJson(req);
     const title = clean(b.title, 120);
     if (title.length < 2) return fail(res, 400, "Escreve o título do módulo.");
-    const vals = [title, clean(b.subtitle, 200), safeUrl(b.cover_url), safeUrl(b.banner_url)];
+    const vals = [title, clean(b.subtitle, 200), safeUrl(b.cover_url), safeUrl(b.banner_url), b.mentor_lock === "1" || b.mentor_lock === true];
     if (b.id) {
-      await q(`UPDATE m_modules SET title=$1, subtitle=$2, cover_url=$3, banner_url=$4 WHERE id=$5 AND course_id=$6`, [...vals, Number(b.id), c.id]);
+      await q(`UPDATE m_modules SET title=$1, subtitle=$2, cover_url=$3, banner_url=$4, mentor_lock=$5 WHERE id=$6 AND course_id=$7`, [...vals, Number(b.id), c.id]);
     } else {
       const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_modules WHERE course_id=$1`, [c.id]);
-      await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url) VALUES ($1,$2,$3,$4,$5,$6)`, [c.id, mx.p + 1, ...vals]);
+      await q(`INSERT INTO m_modules (course_id, position, title, subtitle, cover_url, banner_url, mentor_lock) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [c.id, mx.p + 1, ...vals]);
     }
     return send(res, 200, await courseView(member, true));
   }
@@ -430,13 +480,14 @@ export default wrap(async (req, res) => {
     if (yt && !vid) return fail(res, 400, "Esse link do YouTube não é válido. Copia o link do vídeo (youtube.com/watch… ou youtu.be/…).");
     const body = String(b.body || "").slice(0, 20000);
     const dur = clean(b.duration, 12);
+    const ml = b.mentor_lock === "1" || b.mentor_lock === true;
     if (b.id) {
-      await q(`UPDATE m_lessons SET title=$1, body=$2, youtube_id=$3, duration=$4 WHERE id=$5`, [title, body, vid, dur, Number(b.id)]);
+      await q(`UPDATE m_lessons SET title=$1, body=$2, youtube_id=$3, duration=$4, mentor_lock=$5 WHERE id=$6`, [title, body, vid, dur, ml, Number(b.id)]);
     } else {
       const mod = await one(`SELECT id FROM m_modules WHERE id = $1`, [Number(b.module_id) || 0]);
       if (!mod) return fail(res, 400, "Escolhe o módulo.");
       const mx = await one(`SELECT COALESCE(MAX(position),0)::int AS p FROM m_lessons WHERE module_id=$1`, [mod.id]);
-      await q(`INSERT INTO m_lessons (module_id, position, title, body, youtube_id, duration) VALUES ($1,$2,$3,$4,$5,$6)`, [mod.id, mx.p + 1, title, body, vid, dur]);
+      await q(`INSERT INTO m_lessons (module_id, position, title, body, youtube_id, duration, mentor_lock) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [mod.id, mx.p + 1, title, body, vid, dur, ml]);
     }
     return send(res, 200, await courseView(member, true));
   }
@@ -474,6 +525,7 @@ export default wrap(async (req, res) => {
     if ("support_whatsapp" in b) cfg.support_whatsapp = String(b.support_whatsapp || "").replace(/\D/g, "").slice(0, 15);
     if ("product_id" in b) cfg.product_id = Number(b.product_id) || 0;
     if ("community_product_id" in b) cfg.community_product_id = Number(b.community_product_id) || 0;
+    if ("mentor_emails" in b) cfg.mentor_emails = String(b.mentor_emails || "").toLowerCase().split(/[\s,;]+/).filter((e) => isEmail(e)).slice(0, 10).join(", ");
     const title = clean(b.title, 120) || c.title;
     await q(`UPDATE m_courses SET title = $1, config = $2::text::jsonb WHERE id = $3`, [title, JSON.stringify(cfg), c.id]);
     return send(res, 200, await courseView(member, true));
