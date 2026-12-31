@@ -880,7 +880,7 @@
           ${utm ? `<dt>Origem</dt><dd class="small">${utm}</dd>` : ""}
         </dl></div>
         ${o.status === "paid" ? `<div class="card"><h2>Entrega do acesso</h2>
-          ${(o.deliveries || []).length ? `<div class="dlog">${o.deliveries.map((d) => `<div class="${d.ok ? "ok" : "bad"}"><b>${d.channel === "email" ? "E-mail" : "WhatsApp"} ${d.ok ? "enviado" : "não enviado"}</b><span>${esc(d.to_addr || "")}${d.ok ? "" : " · " + esc(d.detail)} · ${fullDate(d.at)}</span></div>`).join("")}</div>`
+          ${(o.deliveries || []).length ? `<div class="dlog">${o.deliveries.map((d) => `<div class="${d.ok ? "ok" : "bad"}"><b>${{ email: "E-mail de acesso", whatsapp: "WhatsApp de acesso", pedido: "E-mail de pedido recebido" }[d.channel] || d.channel} ${d.ok ? "enviado" : "não enviado"}</b><span>${esc(d.to_addr || "")}${d.ok ? "" : " · " + esc(d.detail)} · ${fullDate(d.at)}</span></div>`).join("")}</div>`
             : `<p class="muted small" style="margin:0 0 10px">Ainda não há registo de envio para este pedido (vendas aprovadas antes de 31/12 não ficaram registadas).</p>`}
           <label class="f" style="margin-top:10px"><span>E-mail do cliente</span><input class="in" id="dlEmail" type="email" value="${esc(o.customer_email || "")}" placeholder="email@exemplo.com"><small>Se o cliente se enganou no e-mail, corrige aqui antes de reenviar.</small></label>
           <button class="btn gold wide" data-act="resend2">${ic("mail")} Reenviar acesso (e-mail${o.customer_phone ? " e WhatsApp" : ""})</button></div>` : ""}

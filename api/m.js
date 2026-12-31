@@ -450,6 +450,16 @@ export default wrap(async (req, res) => {
   }
 
   /* ----- administração (modo editor) ----- */
+  // Bloquear/desbloquear vários módulos e aulas de uma vez (só admin): { modules: {id: true|false}, lessons: {id: true|false} }
+  if (a === "lock_bulk" && req.method === "POST") {
+    await needAdmin(req);
+    const c = await getCourse();
+    const b = await readJson(req);
+    let n = 0;
+    for (const [id, v] of Object.entries(b.modules || {})) n += (await q(`UPDATE m_modules SET mentor_lock = $1 WHERE id = $2 AND course_id = $3 RETURNING id`, [!!v, Number(id) || 0, c.id])).length;
+    for (const [id, v] of Object.entries(b.lessons || {})) n += (await q(`UPDATE m_lessons SET mentor_lock = $1 WHERE id = $2 AND module_id IN (SELECT id FROM m_modules WHERE course_id = $3) RETURNING id`, [!!v, Number(id) || 0, c.id])).length;
+    return send(res, 200, { ok: true, updated: n });
+  }
   if (a === "module_save" && req.method === "POST") {
     await needAdmin(req);
     const c = await getCourse();

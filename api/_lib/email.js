@@ -133,6 +133,26 @@ export function welcomeEmail({ site, name }) {
   return { subject: "Bem-vindo à MidasPay ✨", html };
 }
 
+// Para o cliente, logo depois de fazer o pedido: o que comprou e como pagar
+export function orderReceivedEmail({ site, order, link, entity, reference, auto, hours }) {
+  const items = (order.items || []).map((i) => `<tr><td style="padding:6px 0;font-size:14px;color:#1C1712">${esc(i.name)}</td><td style="padding:6px 0;font-size:14px;text-align:right;white-space:nowrap">${esc(kz(i.price))}</td></tr>`).join("");
+  const brand = brandOf((order.items || [])[0] && order.items[0].name);
+  const html = layout(site, `
+<p style="margin:0 0 6px;font-size:13px;color:#C9962B;font-weight:800">Pedido recebido</p>
+<h1 style="margin:0 0 12px;font-size:25px;line-height:1.25">Olá ${esc(order.customer_name.split(" ")[0])}, recebemos o teu pedido</h1>
+<p style="margin:0 0 18px;font-size:15px;color:#4a453d">Pedido <b>${esc(order.id)}</b>. Falta só o pagamento: assim que for confirmado, recebes o acesso neste e-mail.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #eee;border-bottom:1px solid #eee;margin:0 0 18px">${items}
+${order.discount ? `<tr><td style="padding:6px 0;font-size:14px;color:#1F8A4C">Desconto${order.coupon ? " (" + esc(order.coupon) + ")" : ""}</td><td style="padding:6px 0;font-size:14px;text-align:right;color:#1F8A4C">− ${esc(kz(order.discount))}</td></tr>` : ""}
+<tr><td style="padding:8px 0;font-size:15px;font-weight:800">Total</td><td style="padding:8px 0;font-size:15px;font-weight:800;text-align:right">${esc(kz(order.total))}</td></tr></table>
+<p style="margin:0 0 8px;font-size:15px;font-weight:800">Como pagar (Multicaixa Express ou ATM)</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF6EA;border-radius:12px;padding:6px 14px">
+${row("Entidade", esc(entity))}${row("Referência", esc(reference))}${row("Valor", esc(kz(order.total)))}
+</table>
+<p style="margin:12px 0 0;font-size:13.5px;color:#4a453d;line-height:1.6">No Multicaixa Express ou no ATM, escolhe <b>Pagamentos → Pagamento por referência</b> e usa os dados acima.${auto ? " O pagamento é confirmado automaticamente." : " Depois de pagar, envia o comprovativo na página do pedido."}${hours ? ` A referência é válida durante ${hours} horas.` : ""}</p>
+<p style="margin:20px 0 0"><a href="${esc(link)}" style="display:inline-block;background:#C9962B;color:#1C1712;text-decoration:none;font-weight:800;padding:13px 20px;border-radius:12px">${auto ? "Ver o meu pedido" : "Enviar o comprovativo"}</a></p>`);
+  return { subject: `Recebemos o teu pedido ${order.id}: falta só o pagamento`, html, fromName: brand };
+}
+
 export function recoveryEmail({ site, order, productName, link, entity, reference }) {
   const html = layout(site, `
 <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">${esc(order.customer_name.split(" ")[0])}, o teu pedido ainda está à tua espera</h1>
