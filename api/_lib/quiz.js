@@ -41,7 +41,7 @@ export function cleanQuiz(c = {}) {
       o.button = clean(s.button, 40);
       const f = s.fields || {};
       o.fields = { name: f.name !== false, phone: f.phone !== false, email: !!f.email };
-      if (!o.fields.phone && !o.fields.email) o.fields.phone = true;
+      if (!o.fields.name && !o.fields.phone && !o.fields.email) o.fields.phone = true;
       o.consent = clean(s.consent, 240);
       o.optional = !!s.optional;
     }
@@ -238,7 +238,9 @@ export async function quizPublic(a, { req, res, qs }) {
       lead = { name: clean(L.name, 100), phone: normPhone(L.phone).slice(0, 15), email: clean(L.email, 160).toLowerCase() };
       if (lead.phone && !/^9\d{8}$/.test(lead.phone)) { fail(res, 400, "O WhatsApp tem 9 dígitos e começa por 9."); return true; }
       if (lead.email && !isEmail(lead.email)) { fail(res, 400, "Confirma o teu e-mail."); return true; }
-      if (!lead.phone && !lead.email) { fail(res, 400, "Escreve o teu contacto."); return true; }
+      // Só o nome chega quando o quiz tem uma etapa de contacto que pede apenas o nome
+      const nameOnly = steps.some((s) => s.type === "lead" && s.fields && s.fields.name && !s.fields.phone && !s.fields.email);
+      if (!lead.phone && !lead.email && !(nameOnly && lead.name)) { fail(res, 400, "Escreve o teu contacto."); return true; }
     }
     const utm = {}; for (const [k, v] of Object.entries(b.utm && typeof b.utm === "object" ? b.utm : {})) if (/^(utm_|fbclid|ttclid|gclid|ref|src|sck)/.test(k)) utm[clean(k, 30)] = clean(v, 200);
     await q(`INSERT INTO quiz_sessions (quiz_id, sid, answers, seen, started, finished, clicked, lead_name, lead_phone, lead_email, lead_at, utm)
