@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
 <meta charset="utf-8">
-<title>Rotina de 21 dias</title>
+<title>Segredo da Insulina</title>
 <meta name="claude:search" content="App de receitas em português com uma rotina de 21 dias, 20 shakes, 40 sobremesas, lista de compras por semana e dicas. A pessoa marca o que fez em cada dia e vê o seu progresso. Fundo creme com laranja.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,34 +41,34 @@ label.ck input{width:22px;height:22px;accent-color:var(--or);flex:none}label.ck 
 </style>
 </head>
 <body>
-<header><div><h1>Rotina de 21 dias</h1><p id="resumo"></p><div class="bar"><i></i></div></div></header>
+<header><div><h1>Segredo da Insulina</h1><p id="resumo"></p><div class="bar"><i></i></div></div></header>
 <main id="app"></main>
-<nav aria-label="Secções"><button data-tab="hoje">Rotina</button><button data-tab="receitas">Receitas</button><button data-tab="lista">Compras</button><button data-tab="dicas">Dicas</button></nav>
+<nav aria-label="Secções"><button data-tab="hoje">Rotina</button><button data-tab="receitas">Receitas</button><button data-tab="lista">Compras</button><button data-tab="dicas">O Segredo</button></nav>
 <script>
 {
 // Cada linha: nome | ingrediente=quantidade; ... | preparo
 const parse=s=>s.trim().split('\n').map(l=>{const [n,g,p]=l.split('|').map(x=>x.trim());return {n,g:g.split(';').map(x=>x.trim().split('=')),p}});
 const SHAKES=parse(`
 Banana com aveia|banana=1; leite=200 ml; aveia em flocos=2 colheres de sopa; canela=1 pitada|Bata tudo no liquidificador por 1 minuto.
-Manga com iogurte|manga=1 chávena em cubos; iogurte natural=150 g; água=100 ml|Bata até ficar cremoso e sirva fresco.
-Mamão com limão|mamão maduro=1 chávena em cubos; limão=sumo de meio; água=150 ml|Bata tudo e sirva logo.
-Ananás com hortelã|ananás=1 chávena em cubos; hortelã=5 folhas; água=200 ml|Bata bem. Não coe, para manter a fibra.
-Abacate com leite|abacate=meio; leite=250 ml; limão=1 colher de chá de sumo|Bata até ficar liso.
-Couve com maçã|couve=1 folha sem talo; maçã=1; limão=sumo de meio; água=200 ml|Lave bem a couve e bata tudo por 2 minutos.
-Banana com ginguba|banana=1; leite=200 ml; pasta de ginguba sem açúcar=1 colher de sopa|Bata tudo. Contém amendoim.
-Múcua cremosa|múcua em pó=2 colheres de sopa; banana=1; água=250 ml|Bata até a múcua dissolver.
-Melancia com gengibre|melancia=2 chávenas em cubos; gengibre=1 rodela fina; limão=sumo de meio|Retire as sementes e bata tudo.
-Maracujá com iogurte|maracujá=polpa de 1; iogurte natural=150 g; água=100 ml|Bata pouco tempo para não partir as sementes.
-Cenoura com laranja|cenoura=1 pequena; laranja=1 descascada; água=150 ml|Corte a cenoura fina e bata por 2 minutos.
+Manga com iogurte|manga=1 chávena em cubos; iogurte natural=150 g; água=100 ml; sementes de chia=1 colher de chá|Bata até ficar cremoso e sirva fresco.
+Mamão com limão|mamão maduro=1 chávena em cubos; limão=sumo de meio; água=150 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Bata tudo e sirva logo.
+Ananás com hortelã|ananás=1 chávena em cubos; hortelã=5 folhas; água=200 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Bata bem. Não coe, para manter a fibra.
+Abacate com leite|abacate=meio; leite=250 ml; limão=1 colher de chá de sumo; sementes de chia=1 colher de chá|Bata até ficar liso.
+Couve com maçã|couve=1 folha sem talo; maçã=1; limão=sumo de meio; água=200 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Lave bem a couve e bata tudo por 2 minutos.
+Banana com ginguba|banana=1; leite=200 ml; pasta de ginguba sem açúcar=1 colher de sopa; sementes de chia=1 colher de chá|Bata tudo. Contém amendoim.
+Múcua cremosa|múcua em pó=2 colheres de sopa; banana=1; água=250 ml; iogurte natural=100 g|Bata até a múcua dissolver.
+Melancia com gengibre|melancia=2 chávenas em cubos; gengibre=1 rodela fina; limão=sumo de meio; sementes de chia=1 colher de chá; iogurte natural=100 g|Retire as sementes e bata tudo.
+Maracujá com iogurte|maracujá=polpa de 1; iogurte natural=150 g; água=100 ml; sementes de chia=1 colher de chá|Bata pouco tempo para não partir as sementes.
+Cenoura com laranja|cenoura=1 pequena; laranja=1 descascada; água=150 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Corte a cenoura fina e bata por 2 minutos.
 Goiaba com aveia|goiaba=1; aveia em flocos=2 colheres de sopa; leite=200 ml|Bata e coe se não quiser as sementes.
-Pepino com limão|pepino=meio; limão=sumo de 1; hortelã=5 folhas; água=200 ml|Bata tudo e sirva com gelo.
-Cacau com banana|banana=1; cacau em pó sem açúcar=1 colher de sopa; leite=200 ml|Bata até ficar cremoso.
-Manga com cenoura|manga=meia chávena em cubos; cenoura=meia; água=200 ml|Bata por 2 minutos.
+Pepino com limão|pepino=meio; limão=sumo de 1; hortelã=5 folhas; água=200 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Bata tudo e sirva com gelo.
+Cacau com banana|banana=1; cacau em pó sem açúcar=1 colher de sopa; leite=200 ml; sementes de chia=1 colher de chá|Bata até ficar cremoso.
+Manga com cenoura|manga=meia chávena em cubos; cenoura=meia; água=200 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Bata por 2 minutos.
 Mamão com aveia|mamão maduro=1 chávena em cubos; aveia em flocos=1 colher de sopa; iogurte natural=100 g|Bata tudo e sirva fresco.
-Ananás com couve|ananás=1 chávena em cubos; couve=1 folha sem talo; água=200 ml|Lave bem a couve e bata por 2 minutos.
-Maçã com canela|maçã=1; canela=1 pitada; iogurte natural=150 g; água=50 ml|Bata com a casca bem lavada.
-Coco com banana|leite de coco=100 ml; banana=1; água=100 ml|Bata tudo e sirva com gelo.
-Beterraba com laranja|beterraba cozida=meia pequena; laranja=1 descascada; água=150 ml|Bata até ficar liso.
+Ananás com couve|ananás=1 chávena em cubos; couve=1 folha sem talo; água=200 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Lave bem a couve e bata por 2 minutos.
+Maçã com canela|maçã=1; canela=1 pitada; iogurte natural=150 g; água=50 ml; sementes de chia=1 colher de chá|Bata com a casca bem lavada.
+Coco com banana|leite de coco=100 ml; banana=1; água=100 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Bata tudo e sirva com gelo.
+Beterraba com laranja|beterraba cozida=meia pequena; laranja=1 descascada; água=150 ml; sementes de chia=1 colher de chá; iogurte natural=100 g|Bata até ficar liso.
 `);
 const DOCES=parse(`
 Banana assada com canela|banana=1; canela=1 pitada|Asse a banana com casca por 15 minutos, abra e polvilhe a canela.
@@ -132,7 +132,7 @@ const T={
  hoje:()=>`<div class="days">${Array.from({length:21},(_,k)=>k+1).map(d=>`<button data-dia="${d}" class="${full(d)?'ok':''}" aria-pressed="${d===dia}" aria-label="Dia ${d}${full(d)?', feito':''}">${d}</button>`).join('')}</div><h2>Dia ${dia}</h2><div class="card">${ck(dia+'shake','Shake: '+shk(dia).n,'',D.f[dia+'shake'])}${ck(dia+'prato','Prato: '+PRATOS[(dia-1)%7],'',D.f[dia+'prato'])}${ck(dia+'habito',HABITOS[dia-1],'',D.f[dia+'habito'])}</div><h2>Receita do dia</h2>${rec(shk(dia),1)}${dia<21?'<button class="go" data-dia="'+(dia+1)+'">Ver o dia '+(dia+1)+'</button>':''}${AVISO}`,
  receitas:()=>`<h2>Receitas</h2>${pills([['shakes','20 shakes'],['doces','40 sobremesas']],tipo,'tipo')}<input id="q" type="search" placeholder="Procurar por ingrediente" aria-label="Procurar receitas"><div id="res">${results()}</div>`,
  lista:()=>{const m={};for(let d=sem*7-6;d<=sem*7;d++)shk(d).g.forEach(([n])=>{if(n!=='água')m[n]=(m[n]||0)+1});return `<h2>Compras para os shakes</h2>${pills([[1,'Semana 1'],[2,'Semana 2'],[3,'Semana 3']],sem,'sem')}<div class="card">${Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'pt')).map(([n,q])=>ck('L'+sem+n,n,q>1?`em ${q} receitas`:'em 1 receita',D.c['L'+sem+n])).join('')}</div><p class="note">As quantidades estão em cada receita. Junte os ingredientes dos pratos que escolher.</p>`},
- dicas:()=>`<h2>Dicas para manter a rotina</h2>${DICAS.map(d=>`<div class="card"><b>${d[0]}</b><br>${d[1]}</div>`).join('')}${AVISO}`
+ dicas:()=>`<h2>O Segredo da Insulina</h2><div class="card"><b>Nunca deixe o açúcar entrar sozinho</b><p style="margin:8px 0">Fruta, pão, arroz e funge transformam-se em açúcar no sangue. A insulina é a hormona que o leva para as células. Com fibra e proteína por perto, esse açúcar tende a entrar mais devagar.</p><b>As 3 peças</b><ul><li>Fruta ou legumes</li><li>Fibra: aveia, chia ou múcua</li><li>Proteína: leite, iogurte ou ginguba</li></ul>Os 20 shakes já trazem as 3.</div><div class="card"><b>Como usar no prato</b><ul><li>Comece pelos legumes e pela proteína</li><li>Deixe o funge, o arroz ou o pão para o fim</li><li>Fruta ao lanche? Junte iogurte ou ginguba</li></ul></div><h2>Dicas para manter a rotina</h2>${DICAS.map(d=>`<div class="card"><b>${d[0]}</b><br>${d[1]}</div>`).join('')}${AVISO}`
 };
 function head(){const n=feitos();document.getElementById('resumo').textContent=n===21?'Completou os 21 dias. Parabéns!':n===1?'1 dia completo de 21':n+' dias completos de 21';document.querySelector('.bar i').style.width=n/21*100+'%'}
 function draw(){app.innerHTML=T[tab]();if(tab==='receitas')document.getElementById('q').value=busca;document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));head()}
