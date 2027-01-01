@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Rotina de 21 dias</title>
+<meta name="claude:search" content="App de receitas em português com uma rotina de 21 dias, 20 shakes, 40 sobremesas, lista de compras por semana e dicas. A pessoa marca o que fez em cada dia e vê o seu progresso. Fundo creme com laranja.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fdf7f2;--ink:#3e2a1e;--soft:#80604d;--line:#eddfd4;--or:#ff6b00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #b34700;outline-offset:2px}
+header{background:var(--or);color:#2a1200;padding:22px 16px 26px}
+header>div,main{max-width:720px;margin:auto}
+h1{font-size:30px;line-height:1.1;margin:0 0 6px}header p{margin:0 0 14px}
+.bar{height:10px;background:#ffffff70;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#2a1200;transition:width .3s}
+main{padding:20px 16px 110px}
+h2{font-size:22px;line-height:1.25;margin:26px 0 12px}
+nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;z-index:2}
+nav button{flex:1;max-width:180px;height:64px;border:0;background:none;font-weight:600;font-size:14px;color:var(--soft)}
+nav button[aria-current]{color:#9c3f00;box-shadow:inset 0 4px var(--or)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.days button{height:46px;border:2px solid var(--line);border-radius:11px;background:#fff;font-weight:700}
+.days .ok{background:#ffdcae;border-color:#ffb765}.days [aria-pressed=true]{border-color:var(--ink)}
+.card,details{background:#fff;border:1px solid var(--line);border-radius:16px;margin:0 0 12px}
+.card{padding:18px}.card small{color:var(--soft);font-size:14px;display:block}.card b{font-size:18px}
+details summary{padding:15px 18px;font-weight:600;cursor:pointer}details>div{padding:0 18px 16px}
+ul{margin:6px 0 12px;padding-left:20px}
+label.ck{display:flex;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--line)}
+label.ck input{width:22px;height:22px;accent-color:var(--or);flex:none}label.ck span{flex:1}label.ck small{color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.row button{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:99px;background:#fff;font-weight:600}
+.row [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#q{width:100%;height:50px;border:2px solid var(--line);border-radius:13px;padding:0 16px;background:#fff;margin-bottom:12px}
+.go{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--or);color:#2a1200;font-weight:700;font-size:17px}
+.note{font-size:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div><h1>Rotina de 21 dias</h1><p id="resumo"></p><div class="bar"><i></i></div></div></header>
+<main id="app"></main>
+<nav aria-label="Secções"><button data-tab="hoje">Rotina</button><button data-tab="receitas">Receitas</button><button data-tab="lista">Compras</button><button data-tab="dicas">Dicas</button></nav>
+<script>
+{
+// Cada linha: nome | ingrediente=quantidade; ... | preparo
+const parse=s=>s.trim().split('\n').map(l=>{const [n,g,p]=l.split('|').map(x=>x.trim());return {n,g:g.split(';').map(x=>x.trim().split('=')),p}});
+const SHAKES=parse(`
+Banana com aveia|banana=1; leite=200 ml; aveia em flocos=2 colheres de sopa; canela=1 pitada|Bata tudo no liquidificador por 1 minuto.
+Manga com iogurte|manga=1 chávena em cubos; iogurte natural=150 g; água=100 ml|Bata até ficar cremoso e sirva fresco.
+Mamão com limão|mamão maduro=1 chávena em cubos; limão=sumo de meio; água=150 ml|Bata tudo e sirva logo.
+Ananás com hortelã|ananás=1 chávena em cubos; hortelã=5 folhas; água=200 ml|Bata bem. Não coe, para manter a fibra.
+Abacate com leite|abacate=meio; leite=250 ml; limão=1 colher de chá de sumo|Bata até ficar liso.
+Couve com maçã|couve=1 folha sem talo; maçã=1; limão=sumo de meio; água=200 ml|Lave bem a couve e bata tudo por 2 minutos.
+Banana com ginguba|banana=1; leite=200 ml; pasta de ginguba sem açúcar=1 colher de sopa|Bata tudo. Contém amendoim.
+Múcua cremosa|múcua em pó=2 colheres de sopa; banana=1; água=250 ml|Bata até a múcua dissolver.
+Melancia com gengibre|melancia=2 chávenas em cubos; gengibre=1 rodela fina; limão=sumo de meio|Retire as sementes e bata tudo.
+Maracujá com iogurte|maracujá=polpa de 1; iogurte natural=150 g; água=100 ml|Bata pouco tempo para não partir as sementes.
+Cenoura com laranja|cenoura=1 pequena; laranja=1 descascada; água=150 ml|Corte a cenoura fina e bata por 2 minutos.
+Goiaba com aveia|goiaba=1; aveia em flocos=2 colheres de sopa; leite=200 ml|Bata e coe se não quiser as sementes.
+Pepino com limão|pepino=meio; limão=sumo de 1; hortelã=5 folhas; água=200 ml|Bata tudo e sirva com gelo.
+Cacau com banana|banana=1; cacau em pó sem açúcar=1 colher de sopa; leite=200 ml|Bata até ficar cremoso.
+Manga com cenoura|manga=meia chávena em cubos; cenoura=meia; água=200 ml|Bata por 2 minutos.
+Mamão com aveia|mamão maduro=1 chávena em cubos; aveia em flocos=1 colher de sopa; iogurte natural=100 g|Bata tudo e sirva fresco.
+Ananás com couve|ananás=1 chávena em cubos; couve=1 folha sem talo; água=200 ml|Lave bem a couve e bata por 2 minutos.
+Maçã com canela|maçã=1; canela=1 pitada; iogurte natural=150 g; água=50 ml|Bata com a casca bem lavada.
+Coco com banana|leite de coco=100 ml; banana=1; água=100 ml|Bata tudo e sirva com gelo.
+Beterraba com laranja|beterraba cozida=meia pequena; laranja=1 descascada; água=150 ml|Bata até ficar liso.
+`);
+const DOCES=parse(`
+Banana assada com canela|banana=1; canela=1 pitada|Asse a banana com casca por 15 minutos, abra e polvilhe a canela.
+Maçã no forno|maçã=1; canela=1 pitada; aveia em flocos=1 colher de sopa|Retire o centro, recheie com a aveia e asse por 25 minutos.
+Gelado de banana|banana=2|Congele em rodelas e bata até ficar cremoso.
+Gelado de manga|manga=2 chávenas em cubos; iogurte natural=3 colheres de sopa|Congele a manga e bata com o iogurte.
+Mousse de abacate e cacau|abacate=1; cacau em pó sem açúcar=2 colheres de sopa; banana=1|Bata tudo e leve ao frio por 1 hora.
+Mousse de maracujá|maracujá=polpa de 2; iogurte natural=300 g|Misture e leve ao frio por 2 horas.
+Salada de frutas|mamão maduro=1 chávena; ananás=1 chávena; laranja=sumo de 1|Corte as frutas e regue com o sumo.
+Papas de aveia com banana|aveia em flocos=4 colheres de sopa; leite=250 ml; banana=1|Cozinhe a aveia no leite por 5 minutos e junte a banana.
+Pudim de chia|sementes de chia=2 colheres de sopa; leite=200 ml; manga=meia chávena|Misture a chia e o leite, deixe no frio 4 horas e cubra com manga.
+Espetadas de fruta|ananás=6 cubos; melancia=6 cubos; manga=6 cubos|Monte em espetos e sirva bem fresco.
+Panquecas de banana|banana=1; ovo=1; aveia em flocos=3 colheres de sopa|Esmague, misture e cozinhe bem dos dois lados.
+Bolinhas de ginguba|pasta de ginguba sem açúcar=3 colheres de sopa; aveia em flocos=6 colheres de sopa; banana=meia|Misture, faça bolinhas e leve ao frio. Contém amendoim.
+Bolinhas de coco|coco ralado sem açúcar=6 colheres de sopa; banana=1; aveia em flocos=4 colheres de sopa|Amasse, faça bolinhas e leve ao frio.
+Batata-doce com canela|batata-doce=1; canela=1 pitada|Asse por 40 minutos, abra e polvilhe a canela.
+Creme de batata-doce e cacau|batata-doce=1 cozida; cacau em pó sem açúcar=1 colher de sopa; leite=100 ml|Bata tudo e sirva frio.
+Abóbora com coco|abóbora=2 chávenas em cubos; coco ralado sem açúcar=2 colheres de sopa; canela=1 pitada|Cozinhe a abóbora com pouca água e junte o resto.
+Ananás grelhado|ananás=3 rodelas; canela=1 pitada|Grelhe 3 minutos de cada lado.
+Gelatina de laranja|laranja=sumo de 4; gelatina sem sabor=1 saqueta|Hidrate a gelatina como diz a embalagem, junte o sumo e leve ao frio.
+Picolé de melancia|melancia=3 chávenas; limão=sumo de meio|Bata, ponha em formas e congele.
+Picolé de maracujá|maracujá=polpa de 2; iogurte natural=200 g|Misture, ponha em formas e congele.
+Picolé de manga e coco|manga=1 chávena; leite de coco=150 ml|Bata, ponha em formas e congele.
+Queques de banana|banana=2; ovo=2; aveia em flocos=1 chávena; fermento=1 colher de chá|Bata tudo e asse em formas por 20 minutos.
+Queques de cenoura|cenoura=1; ovo=2; aveia em flocos=1 chávena; banana=1; fermento=1 colher de chá|Bata tudo e asse por 25 minutos.
+Bolo de caneca de cacau|ovo=1; banana=meia; cacau em pó sem açúcar=1 colher de sopa; aveia em flocos=2 colheres de sopa|Misture numa caneca e cozinhe no micro-ondas 2 minutos, até firmar.
+Bolachas de aveia|banana=2; aveia em flocos=1 chávena; canela=1 pitada|Amasse, molde e asse por 15 minutos.
+Bolachas de ginguba|pasta de ginguba sem açúcar=4 colheres de sopa; ovo=1; aveia em flocos=6 colheres de sopa|Misture, molde e asse por 12 minutos. Contém amendoim.
+Iogurte com goiaba|iogurte natural=150 g; goiaba=1|Corte a goiaba e misture.
+Iogurte com mamão e chia|iogurte natural=150 g; mamão maduro=meia chávena; sementes de chia=1 colher de chá|Misture e deixe repousar 20 minutos no frio.
+Camadas de manga e aveia|manga=1 chávena; iogurte natural=150 g; aveia em flocos=3 colheres de sopa|Toste a aveia e monte em camadas.
+Creme de múcua|múcua em pó=3 colheres de sopa; iogurte natural=200 g; banana=meia|Bata tudo e leve ao frio.
+Gelado de múcua|múcua em pó=3 colheres de sopa; banana=2; leite=100 ml|Bata, congele e mexa antes de servir.
+Compota de maçã|maçã=3; canela=1 pau; água=100 ml|Cozinhe em lume brando por 20 minutos.
+Compota de goiaba|goiaba=5; água=150 ml; limão=sumo de meio|Cozinhe 25 minutos e passe pela peneira.
+Pera com gengibre|pera=2; gengibre=2 rodelas; água=300 ml|Cozinhe as peras por 15 minutos e sirva mornas.
+Arroz-doce com coco|arroz integral=meia chávena; leite de coco=200 ml; leite=300 ml; canela=1 pau|Cozinhe em lume brando até o arroz ficar macio.
+Banana com chocolate|banana=1; chocolate 70% ou mais=2 quadrados|Derreta o chocolate e cubra a banana em rodelas.
+Tâmaras recheadas|tâmaras=3; pasta de ginguba sem açúcar=1 colher de sopa|Retire o caroço e recheie. Contém amendoim.
+Crepe de aveia com fruta|ovo=1; aveia em flocos=2 colheres de sopa; leite=3 colheres de sopa; manga=meia chávena|Bata os três primeiros, cozinhe bem e recheie com manga.
+Crumble de maçã|maçã=2; aveia em flocos=6 colheres de sopa; canela=1 pitada; manteiga=1 colher de sopa|Cubra a maçã com o resto e asse por 30 minutos.
+Creme de ananás|ananás=2 chávenas; amido de milho=1 colher de sopa; água=100 ml|Bata, leve ao lume a mexer até engrossar e sirva frio.
+`);
+const PRATOS=['Peixe grelhado, batata-doce cozida e salada','Frango estufado com legumes e arroz integral','Feijão, couve salteada e ovo cozido','Peixe cozido com mandioca e quiabos','Omelete de legumes com salada','Carne magra estufada, funge e kizaca','Salada de grão com atum, tomate e cebola'];
+const HABITOS=['Deixe uma garrafa de água à vista','Coma uma refeição sem ecrãs','Caminhe 10 minutos, ao seu ritmo','Junte uma porção de legumes ao almoço','Deite-se 20 minutos mais cedo','Prepare o shake de amanhã à noite','Escreva como correu a primeira semana','Mastigue devagar numa das refeições','Troque uma bebida açucarada por água','Faça alongamentos durante 5 minutos','Experimente um legume diferente','Planeie as refeições de 3 dias','Caminhe com alguém de quem gosta','Escreva o que correu bem na segunda semana','Leve fruta para o lanche','Evite o café ao fim da tarde','Dance duas músicas','Cozinhe a dobrar e guarde uma porção','Faça uma pausa de 10 minutos só para si','Escolha as 3 receitas de que mais gostou','Decida que hábitos quer manter'];
+const DICAS=[['Comece por uma mudança','Escolha um hábito de cada vez. É mais fácil manter um passo pequeno do que mudar tudo num dia.'],['O shake não substitui as refeições todas','Use-o como lanche ou a acompanhar uma refeição. Continue a comer pratos completos.'],['Falhou um dia? Continue','Retome no dia seguinte, sem compensar nem saltar refeições.'],['Prepare com antecedência','Corte e congele a fruta em porções. De manhã basta bater.'],['Lave bem frutas e verduras','Lave em água limpa e corrente e guarde no frio o que já está cortado.'],['Atenção às alergias','Algumas receitas têm leite, ovo, aveia, coco ou amendoim. Veja os ingredientes antes de preparar.'],['Durma o suficiente','Um horário regular ajuda a ter mais disposição durante o dia.'],['Ouça o seu corpo','Se se sentir mal, pare e procure um profissional de saúde.']];
+const AVISO='<p class="note">Este guia não trata doenças nem substitui consulta, insulina ou outra medicação. Frutas e shakes também têm açúcar. Se tem diabetes ou problemas nos rins, está grávida, amamenta ou toma remédios, fale com o seu médico antes de começar.</p>';
+const KEY='rotina21';let D={};try{D=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+D.f??={};D.c??={};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch{}};
+const TAR=['shake','prato','habito'],full=d=>TAR.every(t=>D.f[d+t]);
+const feitos=()=>{let n=0;for(let d=1;d<=21;d++)n+=full(d);return n};
+let tab='hoje',dia=1,tipo='shakes',sem=1,busca='';while(dia<21&&full(dia))dia++;
+const app=document.getElementById('app'),shk=d=>SHAKES[(d-1)%SHAKES.length];
+const rec=(r,o)=>`<details${o?' open':''}><summary>${r.n}</summary><div><ul>${r.g.map(g=>`<li>${g[0]}: ${g[1]}</li>`).join('')}</ul>${r.p}</div></details>`;
+const ck=(k,t,s,on)=>`<label class="ck"><input type="checkbox" data-c="${k}"${on?' checked':''}><span>${t}</span>${s?`<small>${s}</small>`:''}</label>`;
+const pills=(a,v,n)=>`<div class="row">${a.map(([k,l])=>`<button data-${n}="${k}" aria-pressed="${k==v}">${l}</button>`).join('')}</div>`;
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const results=()=>{const a=(tipo==='shakes'?SHAKES:DOCES).filter(r=>norm(r.n+' '+r.g.map(g=>g[0]).join(' ')).includes(norm(busca)));return a.map(r=>rec(r)).join('')||'<p>Nenhuma receita encontrada. Tente outro ingrediente.</p>'};
+const T={
+ hoje:()=>`<div class="days">${Array.from({length:21},(_,k)=>k+1).map(d=>`<button data-dia="${d}" class="${full(d)?'ok':''}" aria-pressed="${d===dia}" aria-label="Dia ${d}${full(d)?', feito':''}">${d}</button>`).join('')}</div><h2>Dia ${dia}</h2><div class="card">${ck(dia+'shake','Shake: '+shk(dia).n,'',D.f[dia+'shake'])}${ck(dia+'prato','Prato: '+PRATOS[(dia-1)%7],'',D.f[dia+'prato'])}${ck(dia+'habito',HABITOS[dia-1],'',D.f[dia+'habito'])}</div><h2>Receita do dia</h2>${rec(shk(dia),1)}${dia<21?'<button class="go" data-dia="'+(dia+1)+'">Ver o dia '+(dia+1)+'</button>':''}${AVISO}`,
+ receitas:()=>`<h2>Receitas</h2>${pills([['shakes','20 shakes'],['doces','40 sobremesas']],tipo,'tipo')}<input id="q" type="search" placeholder="Procurar por ingrediente" aria-label="Procurar receitas"><div id="res">${results()}</div>`,
+ lista:()=>{const m={};for(let d=sem*7-6;d<=sem*7;d++)shk(d).g.forEach(([n])=>{if(n!=='água')m[n]=(m[n]||0)+1});return `<h2>Compras para os shakes</h2>${pills([[1,'Semana 1'],[2,'Semana 2'],[3,'Semana 3']],sem,'sem')}<div class="card">${Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0],'pt')).map(([n,q])=>ck('L'+sem+n,n,q>1?`em ${q} receitas`:'em 1 receita',D.c['L'+sem+n])).join('')}</div><p class="note">As quantidades estão em cada receita. Junte os ingredientes dos pratos que escolher.</p>`},
+ dicas:()=>`<h2>Dicas para manter a rotina</h2>${DICAS.map(d=>`<div class="card"><b>${d[0]}</b><br>${d[1]}</div>`).join('')}${AVISO}`
+};
+function head(){const n=feitos();document.getElementById('resumo').textContent=n===21?'Completou os 21 dias. Parabéns!':n===1?'1 dia completo de 21':n+' dias completos de 21';document.querySelector('.bar i').style.width=n/21*100+'%'}
+function draw(){app.innerHTML=T[tab]();if(tab==='receitas')document.getElementById('q').value=busca;document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));head()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.tab){tab=x.tab;scrollTo(0,0)}else if(x.dia)dia=+x.dia;else if(x.tipo)tipo=x.tipo;else if(x.sem)sem=+x.sem;draw()});
+app.addEventListener('change',e=>{const k=e.target.dataset.c;if(!k)return;(k[0]==='L'?D.c:D.f)[k]=e.target.checked;save();if(tab==='hoje')document.querySelector(`.days [data-dia="${dia}"]`).classList.toggle('ok',full(dia));head()});
+app.addEventListener('input',e=>{if(e.target.id==='q'){busca=e.target.value;document.getElementById('res').innerHTML=results()}});
+draw();
+window.__n=[SHAKES.length,DOCES.length,HABITOS.length,[...SHAKES,...DOCES].every(r=>r.p&&r.g.every(g=>g.length===2))];
+}
+</script>
+</body>
+</html>
