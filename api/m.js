@@ -16,6 +16,7 @@ const IMG_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
 
 /* ---------------- tabelas (criadas na primeira chamada) ---------------- */
 let ready = null;
+let abReady = false;
 async function setup() {
   if (ready) return ready;
   ready = (async () => {
@@ -372,6 +373,28 @@ export default wrap(async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
+  /* ----- teste A/B da página de links (público, só contadores anónimos) ----- */
+  if (a === "ab_hit" || a === "ab_stats") {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    if (!abReady) {
+      await q(`CREATE TABLE IF NOT EXISTS m_ab (test TEXT NOT NULL, variant TEXT NOT NULL, ev TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (test, variant, ev))`);
+      if (!process.env.MIDAS_TEST_PGLITE) await q(`ALTER TABLE m_ab ENABLE ROW LEVEL SECURITY`);
+      abReady = true;
+    }
+    if (a === "ab_stats") return send(res, 200, { rows: await q(`SELECT variant, ev, n FROM m_ab WHERE test = 'bio' ORDER BY variant, ev`) });
+    if (req.method !== "POST") return fail(res, 405, "Usa POST.");
+    if (await limited("mb_ab:" + ip, 120, 3600)) return send(res, 200, { ok: false });
+    await hit("mb_ab:" + ip);
+    let b = {};
+    try { b = JSON.parse((await readRaw(req)).toString("utf8") || "{}"); } catch (_) { b = {}; }
+    const ev = ["view", "aula", "link"].includes(b.ev) ? b.ev : "";
+    const ok = (v) => v === "a" || v === "b";
+    if (!ev || !ok(b.foto) || !ok(b.logo)) return fail(res, 400, "Dados inválidos.");
+    for (const v of ["foto-" + b.foto, "logo-" + b.logo, "combo-" + b.foto + b.logo]) {
+      await q(`INSERT INTO m_ab (test, variant, ev, n) VALUES ('bio', $1, $2, 1) ON CONFLICT (test, variant, ev) DO UPDATE SET n = m_ab.n + 1`, [v, ev]);
+    }
+    return send(res, 200, { ok: true });
+  }
   /* ----- a partir daqui é preciso sessão ----- */
   const member = await currentMember(req);
   const admin = await isAdmin(req);
